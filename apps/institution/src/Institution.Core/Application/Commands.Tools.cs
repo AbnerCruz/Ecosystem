@@ -283,11 +283,11 @@ public sealed partial class Platform
         if (x.Actor.IsOwner || r["owner_id"] as string == x.Actor.PrincipalId) return true;
         if (r["mission_id"] is string m)
         {
-            var mr = Db.Row(x.C, null, "SELECT assignee_id, created_by, organization_id FROM missions WHERE id=$i", ("$i", m));
+            var mr = Db.Row(x.C, x.Tx, "SELECT assignee_id, created_by, organization_id FROM missions WHERE id=$i", ("$i", m));
             if (mr != null && (mr["assignee_id"] as string == x.Actor.PrincipalId || mr["created_by"] as string == x.Actor.PrincipalId)) return true;
             if (mr != null && x.Allowed("missions.read", mr["organization_id"] as string)) return true;
         }
-        if (r["organization_id"] is string o) return x.Allowed("artifacts.read", o) || Db.Scalar(x.C, null, "SELECT 1 FROM memberships WHERE principal_id=$p AND organization_id=$o", ("$p", x.Actor.PrincipalId), ("$o", o)) != null;
+        if (r["organization_id"] is string o) return x.Allowed("artifacts.read", o) || Db.Scalar(x.C, x.Tx, "SELECT 1 FROM memberships WHERE principal_id=$p AND organization_id=$o AND (valid_until IS NULL OR valid_until>$now)", ("$p", x.Actor.PrincipalId), ("$o", o), ("$now", x.Now)) != null;
         return false;
     }
 

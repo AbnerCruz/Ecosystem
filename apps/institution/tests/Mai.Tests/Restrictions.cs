@@ -6,6 +6,30 @@ internal sealed partial class Fixture
 {
     private string issued="",someoneElses="",profile="";
     private string toolsListGrant="";
+    private string retainedToolAgent="",externalToolAgent="";
+    internal void ToolProfiles()
+    {
+        PrepareBoard();
+        AuthorizeBoard();
+        toolsListGrant=ManagementGrant("tools.list");
+        ManagementGrant("agents.update");
+        string Agent(string name,string org)=>db.Execute(owner,"agents.create",new(){["name"]=name,["home_org_id"]=org,
+            ["instructions"]="Preservar.",["tools"]=new JsonArray("missions.get","organizations.get"),
+            ["activation"]=new JsonObject{["on_message"]=false,["on_mission"]=false}})!["id"]!.ToString();
+        profile=Agent("Pesquisa",boardOrg);
+        retainedToolAgent=Agent("Arquivo",boardOrg);
+        externalToolAgent=Agent("Equipe externa",db.Execute(owner,"organizations.create",new(){["name"]="Outra oficina"})!["id"]!.ToString());
+    }
+    internal void WithdrawTools()=>RemoveGrant(toolsListGrant);
+    internal void VerifyToolProfiles()
+    {
+        db.Db.Read(c=>{
+            Check(Db.Scalar(c,null,"SELECT 1 FROM agents WHERE id=$id AND tools='[]' AND instructions='Preservar.' AND instructions_version=1",("$id",profile))!=null,"confirmed removal only");
+            Check(Db.Scalar(c,null,"SELECT COUNT(*) FROM agents WHERE json_array_length(tools)=2 AND (id=$id OR id=$other)",("$id",retainedToolAgent),("$other",externalToolAgent)) is 2L,"other profiles unchanged");
+            return 0;
+        });
+        Check(Queued==0 && Changes==1,"one reduction and no job");
+    }
     internal async Task CheckRestrictedRetry()
     {
         var adapter=(IOrganizationActions)Board!;

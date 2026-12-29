@@ -56,3 +56,32 @@ dotnet exec --additionalprobingpath "$NUGET_PACKAGES" "$out/build/bin/Mai.Tests/
 O primeiro cenário verifica o contrato de projeção. O segundo usa a implementação da consulta, o SQLite do produto e os comandos de gestão com dados sintéticos. A autoridade é sintética. A sessão é a implementação do servidor, exercitada no mesmo processo, sem transporte de rede. O terceiro faz a requisição do cliente atravessar um canal em memória até o delegado ASP.NET, o domínio e a projeção de volta. Só a autoridade e a conexão são substituídas. Também cobre a parada do canal direto antes de transmitir quando falta autorização. Nenhum cenário abre porta ou comprova TLS em rede, autenticação em produção, publicação ou continuidade de execução MAI-E02.
 
 Com o workload Android disponível, incluir as mesmas propriedades verificadas do modo Android de `tools/check-mai.sh`, selecionar `-p:MaiEdition=Account` e limitar a compilação a `-t:Compile`. Referências do repositório incluem ADR-0052, DEC-0077, docs/eco/15-Mai.md e docs/eco/17-Contratos.md.
+
+## Compilação e fronteira de emissão
+
+O CI usa o SDK 10.0.405 e o pacote interno verificado. A opção `--ci` de
+`tools/check-mai.sh` cria um cache vazio, reserva `Ecosystem.*` ao feed local
+e restaura as demais dependências pelo lock. O cenário portátil inicia um host
+novo e retoma a missão. No Android Account o limite do CI é `Compile`. O APK
+beta do projeto histórico não é entrada, prova nem saída dessa etapa.
+
+O alvo `ValidateUnsignedMaiInputs` confere a forma da edição Release ARM64,
+com nome estável, código Android e tag explícitos em `MaiAccountVersionName`,
+`MaiAccountVersionCode` e `MaiAccountTag`. Não deduz esses valores de
+`VERSION`, do preview ou de outra aplicação. `PackageUnsignedMaiAccount`
+está bloqueado incondicionalmente em `_AdmitMaiIssuance` (MAI006).
+Não há opção de ambiente para ativá-lo. A sequência de compilação e dex
+precede a cópia do pacote, sem chamar o alvo de assinatura.
+
+Uma futura mudança revisada terá de ligar a admissão à intenção oficial,
+ao commit integrado e perfil aprovados, ao certificado exclusivo verificado
+e ao predecessor publicado. Exigir código crescente, versão e tag únicas,
+uma única ABI e prova do manifesto e digest do arquivo sem assinatura.
+O término bem-sucedido do empacotamento deve acionar a validação diretamente.
+O registro durável deve vincular intenção, origem, versão, código, execução,
+tentativa, ID e SHA-256 do artefato. Uma entrega repetida consulta o recibo.
+Divergência, versão publicada ou tentativa iniciada sem recibo interrompem
+nova assinatura até reconciliação. Cada nova emissão exige novo ticket e
+destinatário. Agendamento serve apenas para recuperação. A assinatura isolada
+e a aprovação do titular sobre os bytes finais continuam separadas.
+Não há gatilho, cadastro, versão oficial ou credencial de emissão nesta etapa.

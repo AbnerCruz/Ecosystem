@@ -70,6 +70,7 @@ internal sealed partial class ContextJson : JsonSerializerContext
     internal const string ResultHeader = "Mai-Mission-Result";
     internal const string GuidanceHeader = "Mai-Mission-Guidance";
     internal const string CompareHeader = "Mai-Compare-Agents";
+    internal const string ProfileHeader = "Mai-Query-Profile";
     internal const string AgentHeader = "Mai-Agent-Status";
     internal const string VersionHeader = "Mai-Mission-Versions";
     internal const string CandidateHeader = "Mai-Human-Candidates";

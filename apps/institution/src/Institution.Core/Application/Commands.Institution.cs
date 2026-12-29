@@ -216,7 +216,7 @@ public sealed partial class Platform
             }, (c, tx, a) => J.Opt(a, "home_org_id")));
         Add(new("agents.update", "Edit an agent's configuration (instructions are versioned).",
             Sch.Obj(["id"], ("id", Sch.Str()), ("name", Sch.Str(max: 120)), ("description", Sch.Str()), ("instructions", Sch.Str(max: 50000)), ("provider_id", Sch.Str()), ("model", Sch.Str(max: 200)),
-                ("tools", Sch.Arr(Sch.Str(max: 120))), ("max_steps", Sch.Int()), ("activation", Sch.Any())),
+                ("tools", Sch.Arr(Sch.Str(max: 120))), ("max_steps", Sch.Int()), ("activation", Sch.Any("Optional message_fallback_trigger: ID of an event rule for the same reply, skipped when direct work exists."))),
             Mode.Mutate, Auth.Grant, (x, a) =>
             {
                 var id = J.Req(a, "id"); var row = Must(x.C, x.Tx, "agents", id); CheckVersion(row, a);
@@ -334,7 +334,7 @@ public sealed partial class Platform
                     throw new DomainException("approval_expired", "Approval expired", 403);
                 Db.Exec(x.C, x.Tx, "UPDATE approvals SET state=$s, decided_by=$d, decided_at=$t, version=version+1 WHERE id=$i", ("$s", J.Req(a, "decision")), ("$d", x.Actor.PrincipalId), ("$t", x.Now), ("$i", ap["id"]));
                 x.Event("approval.decided", (string)ap["id"]!, null, new JsonObject { ["decision"] = J.Req(a, "decision"), ["execution_id"] = ap["execution_id"] as string });
-                if (ap["execution_id"] is string ex) ResumeExecution(x.C, x.Tx!, ex, "approval " + J.Req(a, "decision"));
+                if (ap["execution_id"] is string ex) ResumeExecution(x.C, x.Tx!, ex, "approval " + J.Req(a, "decision"), approvalId: J.Req(a, "id"));
                 return new JsonObject { ["state"] = J.Req(a, "decision") };
             }, AgentTool: false));
         Add(new("approvals.list", "List approvals (default: pending).", Sch.Obj([], ("state", Sch.Str())), Mode.Query, Auth.Self, (x, a) =>
@@ -463,6 +463,20 @@ public sealed partial class Platform
         return new JsonObject { ["id"] = (string)stored["id"]!, ["conversation_id"] = conv, ["seq"] = (long)stored["seq"]! };
     }
 
+    // Deliberately narrow: complete acknowledgements only, never questions,
+    // approvals, instructions, inline evidence or messages with references.
+    private static bool Acknowledgement(string text) =>
+        text.Trim().TrimEnd('.', '!').TrimEnd().ToUpperInvariant() is
+            "ENTENDIDO" or "RECEBIDO" or "CIENTE" or "COMPREENDIDO" or "OK" or "ACKNOWLEDGED" or "UNDERSTOOD";
+
+    private static bool AckExchange(Ctx x, string run, string room, string chain, string body, JsonArray refs) =>
+        refs.Count == 0 && Acknowledgement(body) && Db.Scalar(x.C, x.Tx, """
+            SELECT m.body FROM executions e JOIN messages m ON m.id=json_extract(e.checkpoint,'$.input.message_id')
+            JOIN principals p ON p.id=m.sender_id AND p.kind='agent'
+            WHERE e.id=$run AND e.trigger='message:'||m.id AND m.conversation_id=$room
+              AND m.correlation_id=$chain AND m.refs='[]'
+            """, ("$run", run), ("$room", room), ("$chain", chain)) is string source && Acknowledgement(source);
+
     private JsonObject SendMessage(Ctx x, string conv, string body, JsonArray refs)
     {
         RequireParticipant(x, conv);
@@ -473,13 +487,50 @@ public sealed partial class Platform
             ("$i", id), ("$c", conv), ("$s", seq), ("$p", x.Actor.PrincipalId), ("$b", body), ("$r", J.S(refs)), ("$co", x.Actor.CorrelationId), ("$t", x.Now));
         x.Event("message.created", id, Db.Scalar(x.C, x.Tx, "SELECT organization_id FROM conversations WHERE id=$c", ("$c", conv)) as string,
             new JsonObject { ["conversation_id"] = conv, ["seq"] = seq, ["sender_id"] = x.Actor.PrincipalId });
+        // Keep delivery and its receipt. Suppress only another automatic wake
+        // for a repeated question/answer pair in this chain. A different
+        // question may legitimately have the same answer.
+        if (x.Actor is { Kind: "agent", ExecutionId: { } run, CorrelationId: { } chain, Depth: > 0 } &&
+            (AckExchange(x, run, conv, chain, body, refs) || Db.Scalar(x.C, x.Tx, """
+                SELECT 1 FROM executions e
+                JOIN messages src ON src.id=json_extract(e.checkpoint,'$.input.message_id')
+                JOIN principals p ON p.id=src.sender_id AND p.kind='agent'
+                JOIN messages prior ON prior.conversation_id=src.conversation_id AND prior.seq<src.seq
+                    AND prior.sender_id=src.sender_id AND prior.body=src.body AND prior.refs=src.refs
+                JOIN jobs j ON j.dedupe_key='msg:'||prior.id||':'||$sender
+                JOIN idempotency i ON i.key=json_extract(j.payload,'$.execution_id')||':final'
+                    AND i.command='messages.send' AND i.principal_id=$sender
+                JOIN messages answer ON answer.id=json_extract(i.result,'$.id')
+                WHERE e.id=$run AND e.trigger='message:'||src.id AND src.conversation_id=$room
+                  AND src.correlation_id=$chain AND prior.correlation_id=$chain
+                  AND answer.conversation_id=$room AND answer.correlation_id=$chain
+                  AND answer.sender_id=$sender AND answer.body=$body AND answer.refs=$refs
+                  AND prior.seq>COALESCE((
+                      SELECT h.seq FROM messages h JOIN principals who ON who.id=h.sender_id
+                      WHERE h.conversation_id=$room AND who.kind='human' ORDER BY h.seq DESC LIMIT 1
+                  ),0)
+                LIMIT 1
+                """, ("$room", conv), ("$sender", x.Actor.PrincipalId), ("$chain", chain),
+                ("$body", body), ("$refs", J.S(refs)), ("$run", run)) != null))
+        {
+            LogExec(x.C, x.Tx!, run, "message_echo_stopped", new JsonObject { ["message_id"] = id }, x.Now);
+            return new JsonObject { ["id"] = id, ["conversation_id"] = conv, ["seq"] = seq };
+        }
         // Message trigger: wake each agent participant (not the sender) whose policy allows it. No broadcast of the whole conversation.
         foreach (var r in Db.Rows(x.C, x.Tx, "SELECT a.id, a.activation FROM participants p JOIN agents a ON a.id=p.principal_id WHERE p.conversation_id=$c AND a.id!=$me AND a.state='active'", ("$c", conv), ("$me", x.Actor.PrincipalId)))
         {
             if (!J.Bool(J.O(r["activation"] as string), "on_message", true)) continue;
             var input = new JsonObject { ["conversation_id"] = conv, ["message_id"] = id };
-            if (AdmitMessage(x, (string)r["id"]!, conv, input))
-                EnqueueRun(x, (string)r["id"]!, null, $"message:{id}", input, dedupe: $"msg:{id}:{r["id"]}");
+            if (!AdmitMessage(x, (string)r["id"]!, conv, input)) continue;
+            try { EnqueueRun(x, (string)r["id"]!, null, $"message:{id}", input, dedupe: $"msg:{id}:{r["id"]}"); }
+            catch (DomainException ex) when (x.Actor.ExecutionId != null && ex.Code is "chain_limit" or "fanout_limit")
+            {
+                // Both checks precede any enqueue write. Delivery succeeded even
+                // though this execution cannot start additional work.
+                LogExec(x.C, x.Tx!, x.Actor.ExecutionId, "message_wake_skipped",
+                    new JsonObject { ["message_id"] = id, ["reason"] = ex.Code }, x.Now);
+                break;
+            }
         }
         return new JsonObject { ["id"] = id, ["conversation_id"] = conv, ["seq"] = seq };
     }

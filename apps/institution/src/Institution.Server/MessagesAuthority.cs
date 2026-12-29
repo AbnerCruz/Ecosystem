@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -13,8 +14,12 @@ namespace Institution.Server;
 // Optional host policy. Never provision from claims, display names, local accounts or Sync.
 internal sealed class MessagesAuthority
 {
+    private sealed record Pair(string Client, string Audience);
     private sealed record Profile(string Origin, string Instance, string Issuer, string Client,
-        string Audience, string SyncAudience, string KeyId, string PublicKey);
+        string Audience, string SyncAudience, string KeyId, string PublicKey)
+    {
+        public Pair[] AdditionalPairs { get; init; } = [];
+    }
     internal sealed record Grant(string Subject, string Participant, string Session, string TokenId);
     private sealed record Ledger(string Profile, Grant[] Grants);
     private static readonly JsonSerializerOptions Strict = new()
@@ -23,6 +28,7 @@ internal sealed class MessagesAuthority
         RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true
     };
     private readonly Profile _profile;
+    private readonly FrozenDictionary<string, string> _pairs;
     private readonly MessagesSessions? _sessions;
     private readonly string _path, _digest, _host;
     private readonly TokenValidationParameters _parameters;
@@ -49,6 +55,18 @@ internal sealed class MessagesAuthority
             !Id(p.Audience) || !Id(p.SyncAudience) || p.Audience == p.SyncAudience ||
             !Id(p.KeyId) || !p.PublicKey.StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal))
             throw new InvalidDataException("Invalid Messages profile");
+        // Only the live, revocable session authority can admit additional clients.
+        // The digest below binds both independent stores to the entire reviewed list.
+        if (sessions == null && p.AdditionalPairs.Length != 0)
+            throw new InvalidDataException("Additional clients require live sessions");
+        Pair[] pairs = [new(p.Client, p.Audience), .. p.AdditionalPairs];
+        var names = new HashSet<string>(StringComparer.Ordinal) { p.SyncAudience };
+        foreach (var pair in pairs)
+            if (pair == null || !Id(pair.Client) || !Id(pair.Audience) ||
+                pair.Client.IndexOfAny(['*', '?']) >= 0 || pair.Audience.IndexOfAny(['*', '?']) >= 0 ||
+                !names.Add(pair.Client) || !names.Add(pair.Audience))
+                throw new InvalidDataException("Expected distinct, exact Messages pairs");
+        _pairs = pairs.ToFrozenDictionary(x => x.Client, x => x.Audience, StringComparer.Ordinal);
         _host = new Uri(p.Origin).Authority;
         _digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
         _path = path + ".grants";
@@ -57,7 +75,7 @@ internal sealed class MessagesAuthority
         if (rsa.KeySize < 2048) throw new InvalidDataException();
         _parameters = new()
         {
-            ValidIssuer = p.Issuer, ValidAudience = p.Audience, ValidateIssuer = true, ValidateAudience = true,
+            ValidIssuer = p.Issuer, ValidAudiences = _pairs.Values, ValidateIssuer = true, ValidateAudience = true,
             IgnoreTrailingSlashWhenValidatingAudience = false, ValidTypes = ["at+jwt"], RequireSignedTokens = true,
             ValidAlgorithms = [SecurityAlgorithms.RsaSha256], ValidateIssuerSigningKey = true,
             IssuerSigningKey = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = p.KeyId },
@@ -130,9 +148,10 @@ internal sealed class MessagesAuthority
         catch (JsonException) { return null; }
         string? Text(string key) => claims.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
         if (claims.ValueKind != JsonValueKind.Object || Text("iss") != _profile.Issuer ||
-            Text("client_id") != _profile.Client || !claims.TryGetProperty("aud", out var aud) ||
-            !(Text("aud") == _profile.Audience || aud.ValueKind == JsonValueKind.Array && aud.GetArrayLength() == 1 &&
-              aud[0].ValueKind == JsonValueKind.String && aud[0].GetString() == _profile.Audience) ||
+            Text("client_id") is not { } client || !_pairs.TryGetValue(client, out var audience) ||
+            !claims.TryGetProperty("aud", out var aud) ||
+            !(Text("aud") == audience || aud.ValueKind == JsonValueKind.Array && aud.GetArrayLength() == 1 &&
+              aud[0].ValueKind == JsonValueKind.String && aud[0].GetString() == audience) ||
             !claims.TryGetProperty("iat", out var iat) || iat.ValueKind != JsonValueKind.Number || !iat.TryGetInt64(out var issued) ||
             !claims.TryGetProperty("exp", out var exp) || exp.ValueKind != JsonValueKind.Number || !exp.TryGetInt64(out var expires) ||
             issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() || expires <= issued) return null;
@@ -154,11 +173,14 @@ internal sealed class MessagesAuthority
             var sub = Text("sub");
             var sid = Text("sid");
             var jti = Text("jti");
-            if (!Id(sub) || !Id(sid) || !Id(jti) || Text("azp") != _profile.Client ||
+            if (!Id(sub) || !Id(sid) || !Id(jti) || Text("azp") != client ||
                 expires - issued > 300 || issued < 0) return null;
             try
             {
-                grant = await _sessions.Admit(token, sub!, sid!, jti!, issued, expires,
+                // Realm SSO can share sid across clients. Rotate within one pair only.
+                // Preserve the original single-client cache and global token uniqueness.
+                var login = _pairs.Count == 1 ? sid! : JsonSerializer.Serialize(new[] { client, sid! });
+                grant = await _sessions.Admit(token, sub!, login, jti!, issued, expires,
                     ctx.Request.Path == "/api/v1/whoami", ctx.RequestAborted);
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException
@@ -174,7 +196,7 @@ internal sealed class MessagesAuthority
         return new(actor, new JsonObject
         {
             ["you"] = grant.Participant, ["is_owner"] = false, ["instance_id"] = _profile.Instance,
-            ["iss"] = _profile.Issuer, ["aud"] = _profile.Audience, ["client_id"] = _profile.Client,
+            ["iss"] = _profile.Issuer, ["aud"] = audience, ["client_id"] = client,
             ["sub"] = grant.Subject, ["origin"] = _profile.Origin
         }, x =>
         {

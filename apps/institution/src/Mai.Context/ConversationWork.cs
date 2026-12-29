@@ -8,6 +8,7 @@ internal interface IContextSession
     ContextPerson Viewer {get;}
     CancellationToken Ended {get;}
     Task<ConversationWork> ReadAsync(string room,CancellationToken ct);
+    Task<ConversationWork> ProfileAsync(string room,string agent,CancellationToken ct)=>ReadAsync(room,ct);
     Task<ConversationWork> ResultAsync(string room,string mission,CancellationToken ct) =>
         throw new NotSupportedException();
     Task<ConversationWork> GuidanceAsync(string room,string mission,CancellationToken ct) =>
@@ -17,8 +18,12 @@ internal interface IContextSession
 // Owned by institution. A complete read model only, without transport or administrative commands.
 internal sealed record ContextPerson(string Issuer,string Subject,string Instance,string Participant);
 internal sealed record ContextPolicy(Uri Origin,string Client,string Audience);
+// Exact configured queries only. No patterns, custom names or runtime authorization.
+internal sealed record AgentQueries(bool Mission,bool Missions,bool Organization,bool Agent);
 internal sealed record AgentSetup(bool Active, bool HasProvider, bool Automatic, int MaxSteps)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AgentQueries? Queries {get;init;}
     // Scoped comparison only. Never authorizes assignment.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Compare {get;init;}

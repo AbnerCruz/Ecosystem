@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Offline preview. Use an empty private output directory and a populated ordinary NuGet cache.
+# Default: offline preview. CI restores ordinary locked dependencies into a fresh cache.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [[ ( $# == 3 || $# == 4 ) && $2 == /* && $3 == /* && -d $2 && ! -e $3 && ! -L $3 &&
-   $3 != *';'* && ( $# == 3 || ( $4 == /* && -d $4 && $4 != *';'* ) ) ]] || {
-  echo "usage: bash tools/check-mai.sh client|android|account|portable /absolute/feed /absolute/new-output [/absolute/offline-packages]" >&2
+   $3 != *';'* && ( $# == 3 || $4 == --ci || ( $4 == /* && -d $4 && $4 != *';'* ) ) ]] || {
+  echo "usage: bash tools/check-mai.sh client|android|account|portable /absolute/feed /absolute/new-output [/absolute/offline-packages|--ci]" >&2
   exit 2
 }
 feed=$2
@@ -37,7 +37,18 @@ if [[ $1 == account ]]; then
   opts+=(-p:MaiEdition=Account)
 fi
 sources=(--source "$out")
-if [[ $# == 4 ]]; then
+if [[ ${4:-} == --ci ]]; then
+  # Clear the imported RestoreSources only for this explicitly mapped, locked restore.
+  export MAI_VERIFIED_FEED="$out" NUGET_PACKAGES="$out/packages" NUGET_HTTP_CACHE_PATH="$out/http"
+  sources=(--configfile "$PWD/tools/Mai.CI.NuGet.config" -p:RestoreSources=)
+  # Match the locked runtime and the SDK used to build Identity, even on newer runners.
+  project="$PWD/$project"
+  printf '%s\n' '{"sdk":{"version":"10.0.405","rollForward":"disable"},"test":{"runner":"Microsoft.Testing.Platform"}}' > "$out/global.json"
+  cd "$out"
+  if [[ $1 == account ]]; then
+    opts+=(-p:Configuration=Release -p:AndroidBuildApplicationPackage=false)
+  fi
+elif [[ $# == 4 ]]; then
   # Start from an empty package cache when a local NuGet mirror is supplied.
   export NUGET_PACKAGES="$out/packages"
   sources+=(--source "$4")

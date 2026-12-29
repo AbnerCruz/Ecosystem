@@ -58,27 +58,81 @@ internal sealed partial class ThreadView
     private readonly Grid _attachmentBar,_pdfChip,_textChip;
     private Dictionary<string,FileLink> _links=new();
 
+    private void ReviewAttempt(Outgoing attempt,PdfPart? pdf)
+    {
+        if (!_chat.IsVisible || _sending || _disposed) return;
+        var back=Icon("BackPdfAttempt","Voltar sem alterar",BackPath);
+        back.Click+=(_,_)=>ClosePreview();
+        var head=Row("Auto,*",back,Label("Envio sem confirmação",19,bold:true));
+        head.Margin=new(6,10);
+        var panel=new StackPanel {Margin=new(18,8),Spacing=16,Children={
+            Label(_destination.Title,17,bold:true,wrap:true),
+            pdf==null ? Label("A mensagem pode ter chegado. Confira a conversa.",16,wrap:true) :
+            Label("O PDF pode ter chegado. Confira a conversa.",16,wrap:true)}};
+        if (pdf!=null) panel.Children.Insert(1,PdfCard(pdf.Name,pdf.Bytes.Length));
+        bool Current()=>_ready && !_disposed && !_sending && _host.InForeground && !_inbox.Ended.IsCancellationRequested &&
+            _preview.IsVisible && panel.IsEffectivelyVisible && ReferenceEquals(_state.Pending,attempt) && ReferenceEquals(_state.Pdf,pdf);
+        if ((pdf==null || CanAttachPdf) && _state.Quote==null)
+        {
+            var retry=ActionButton(pdf==null ? "RetryText" : "RetryPdf","Tentar novamente",true);
+            retry.Click+=async (_,_)=>{
+                if (!Current()) return;
+                ClosePreview();
+                if (pdf==null || CanAttachPdf) await UpdateAsync(send:true,retryAttempt:attempt);
+                else ReviewAttempt(attempt,pdf);
+            };
+            panel.Children.Add(retry);
+        }
+        else panel.Children.Add(Label("Nova tentativa indisponível.",16,Muted,wrap:true));
+        panel.Children.Add(Label(pdf==null ?
+            "Encerrar mantém o texto para editar. Um novo envio pode duplicar a mensagem." :
+            "Encerrar retira o PDF do rascunho e mantém o texto. Não desfaz uma entrega.",15,Muted,wrap:true));
+        var end=pdf==null ? ActionButton("EndTextAttempt","Encerrar e manter texto") :
+            ActionButton("EndPdfAttempt","Encerrar e retirar PDF");
+        end.Click+=(_,_)=>{
+            if (!Current()) return;
+            ClosePreview();
+            var audience=_state.Audience;
+            _state.Pending=null;
+            _state.Pdf=null;
+            if (!Flush())
+            {
+                _state.Pending=attempt;
+                _state.Pdf=pdf;
+                _state.Audience=audience;
+            }
+            else Notice("Tentativa encerrada neste aparelho.");
+            ControlsState();
+        };
+        panel.Children.Add(end);
+        _preview.Children.Add(Column("Auto,*",head,new ScrollViewer {Content=panel}));
+        _chat.IsVisible=false;
+        _preview.IsVisible=true;
+        back.Focus();
+    }
+
+    private readonly Button _removePdf=Icon("RemovePdf","Remover PDF",Close);
     private Grid PdfBar()
     {
-        var clear=Icon("RemovePdf","Remover PDF",Close);
-        clear.Click+=(_,_)=>{
+        _removePdf.Click+=(_,_)=>{
             if (_state.Pending!=null || _sending) return;
             _state.Pdf=null;
             Flush();
             ControlsState();
         };
-        return ComposerChip(DocumentIcon,_pdfTitle,clear);
+        return ComposerChip(DocumentIcon,_pdfTitle,_removePdf);
     }
 
     private void ShowAttachment()
     {
+        _removePdf.IsVisible=_state.Pending==null;
         _pdfChip.IsVisible=_state.Pdf!=null;
         _textChip.IsVisible=_state.Pdf==null && _state.Insertion!=null && _state.Pending==null;
         _textTitle.Text=_state.Insertion?.Name;
         _attachmentBar.IsVisible=_pdfChip.IsVisible || _textChip.IsVisible;
         _attachmentBar.IsEnabled=_state.Pending==null && !_sending;
         _pdfTitle.Text=_state.Pdf?.Name;
-        if (_state.Pdf!=null && !CanAttachPdf)
+        if (_state.Pdf!=null && _state.Pending==null && !CanAttachPdf)
         {
             _send.IsEnabled=_resend.IsEnabled=false;
             Notice("Envio de PDF indisponível.");

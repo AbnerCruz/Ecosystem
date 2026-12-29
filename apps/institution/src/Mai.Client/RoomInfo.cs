@@ -121,6 +121,7 @@ internal sealed partial class ThreadView
         _info.IsVisible=false;
         _roomError.IsVisible=false;
         _chat.IsVisible=true;
+        if(!_disposed) ResumeBar();
         _files.Children.Clear();
     }
 

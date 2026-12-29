@@ -15,7 +15,15 @@ internal sealed partial class ThreadView
     private void ResultAction(StackPanel actions,Line prompt,MessagesInbox.Work work)
     {
         if (!_inbox.CanReadWork || !prompt.Mine || work.State!="completed") return;
-        bool text=_host.FinalReplies?.Supports(Address(prompt,work))==true;
+        bool text;
+        try { text=ReplySession(Address(prompt,work))!=null; }
+        catch(Exception e) when(e is not OutOfMemoryException)
+        {
+            var retry=ActionButton("RetryReceipts","Consultar resposta novamente");
+            retry.Click+=(_,_)=>{ if(!_disposed && _host.InForeground && _details.IsVisible) RenderDetails(); };
+            actions.Children.Add(retry);
+            text=false;
+        }
         if (!text && !_inbox.MentionsArtifacts) return;
         var find=ActionButton("FindResult",text ? "Buscar resposta" : "Buscar documento",true);
         find.HorizontalAlignment=HorizontalAlignment.Stretch;

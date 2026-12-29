@@ -24,7 +24,7 @@ internal sealed record ConfirmedContext(ContextPolicy Profile, ContextPerson Vie
 internal sealed record ContextProfile(ContextPolicy Policy, string Issuer, string Instance,
     string MessagesClient, string MessagesAudience);
 
-internal sealed class ContextQuery : IContextSession
+internal sealed partial class ContextQuery : IContextSession
 {
     private readonly Platform domain;
     private readonly IContextProof authority;
@@ -72,15 +72,15 @@ internal sealed class ContextQuery : IContextSession
 
     public Task<ConversationWork> ReadAsync(string room, CancellationToken ct) => ReadAsync(room, ct, false);
 
-    internal async Task<ConversationWork> ReadAsync(string room, CancellationToken ct, bool candidates, bool versions=false, bool agents=false, bool compare=false, bool guidance=false, string? mission=null, bool results=false, string? resultId=null)
+    internal async Task<ConversationWork> ReadAsync(string room, CancellationToken ct, bool candidates, bool versions=false, bool agents=false, bool compare=false, bool guidance=false, string? mission=null, bool results=false, string? resultId=null, string? profile=null)
     {
         using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended);
-        var result = await Task.Run(() => Read(room, pending.Token, candidates, versions, agents, compare, guidance, mission, results, resultId), pending.Token).ConfigureAwait(false);
+        var result = await Task.Run(() => Read(room, pending.Token, candidates, versions, agents, compare, guidance, mission, results, resultId, profile), pending.Token).ConfigureAwait(false);
         pending.Token.ThrowIfCancellationRequested();
         return result;
     }
 
-    private ConversationWork Read(string room, CancellationToken ct, bool candidates, bool versions, bool agents, bool compare, bool guidance, string? mission, bool results, string? resultId)
+    private ConversationWork Read(string room, CancellationToken ct, bool candidates, bool versions, bool agents, bool compare, bool guidance, string? mission, bool results, string? resultId, string? profile)
     {
         ct.ThrowIfCancellationRequested();
         if (!Id(room)) throw new UnauthorizedAccessException();
@@ -126,6 +126,27 @@ internal sealed class ContextQuery : IContextSession
             }
             if(results) result=WithResults(c,tx,result,resultId);
             if (agents) result=AgentStatus(c, tx, result);
+            if (agents && results && authority is IAgentEvidenceV1 proposal)
+                result=AgentEvidence(c,tx,result,resultId,proposal,true);
+            if(agents && Id(profile) && mission==null && resultId==null &&
+                result.Members.Any(m=>m.Id==profile && m.Agent!=null) &&
+                Direct(c,tx,new Actor(Viewer.Participant,false,"human"),"tools.list",result.OrganizationId))
+            {
+                // AgentStatus just checked the active principal and current home membership
+                // in this same snapshot. Do not return global catalog or shared profiles.
+                var raw=Db.Scalar(c,tx,"""
+                    SELECT tools FROM agents a WHERE a.id=$id AND a.home_org_id=$o
+                      AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.principal_id=a.id AND m.organization_id<>$o)
+                    """,("$id",profile),("$o",result.OrganizationId)) as string;
+                if(raw!=null && J.P(raw) is System.Text.Json.Nodes.JsonArray {Count:<=12} items &&
+                    items.All(v=>v?.ToString() is "missions.get" or "missions.list" or "organizations.get" or "agents.get"))
+                {
+                    bool Has(string name)=>items.Any(v=>v?.ToString()==name);
+                    var queries=new AgentQueries(Has("missions.get"),Has("missions.list"),Has("organizations.get"),Has("agents.get"));
+                    result=result with {Members=result.Members.Select(m=>m.Id==profile && m.Agent is {} setup
+                        ? m with {Agent=setup with {Queries=queries}} : m).ToArray()};
+                }
+            }
             if (!candidates || !result.Missions.Any(m => m.State == "open" && m.Responsible == null && !m.HiddenResponsible) ||
                 !Direct(c, tx, new Actor(Viewer.Participant, false, "human"), "missions.assign", result.OrganizationId))
                 return result;
@@ -142,6 +163,19 @@ internal sealed class ContextQuery : IContextSession
             return result with { Members=result.Members.Select(m=>m with { HumanCandidate=ids.Contains(m.Id),
                 Agent=compare && m.Agent is {} setup ? setup with {Compare=true} : m.Agent }).ToArray() };
         });
+        if (agents && results && authority is IAgentEvidenceV1 proposal && resultId!=null &&
+            result.Missions.Any(m=>m.Id==resultId && m.Parts!=null && result.Members.Any(p=>p.Id==m.Responsible && p.Agent!=null)))
+        {
+            RequireCurrent();
+            domain.Db.Read(c=>{
+                using var tx=c.BeginTransaction(deferred:true);
+                if(Require(c,tx,room,Viewer).Org!=result.OrganizationId ||
+                    !AgentEvidence(c,tx,result,resultId,proposal,false).Missions.Any(m=>m.Id==resultId && m.HasResult))
+                    throw new UnauthorizedAccessException();
+                return 0;
+            });
+            RequireCurrent();
+        }
         ct.ThrowIfCancellationRequested();
         return result;
     }
@@ -273,6 +307,7 @@ internal sealed class ContextQuery : IContextSession
         var block=status=="failed" && reason?.StartsWith("approval_expired:",StringComparison.Ordinal)==true
             ? "approval_expired" : status!="waiting" ? null : reason?.Split(':',2)[0] switch {
             "approval"=>"approval",
+            "progress_required"=>"progress",
             "budget_required" or "budget_unavailable" or "budget_suspended" or "budget_insufficient"=>"budget",
             "no_provider" or "provider_disabled" or "mission_provider" or "no_model" or "credentials_missing"=>"provider",
             "mission_dependency"=>"dependency",

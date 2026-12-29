@@ -32,6 +32,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
     private readonly TextBlock _quoted = Label("",14,Accent);
     private readonly Grid _quote;
     private readonly TextBlock _empty = Label("Buscando mensagens…",15,Muted,wrap:true);
+    private DateTimeOffset? _workChecked;
     private readonly Dictionary<string,List<MessagesInbox.Work>> _tasks = new();
     private bool _busy, _ready, _more, _disposed, _sending, _pendingRead;
     private readonly DispatcherTimer _save = new() { Interval=TimeSpan.FromMilliseconds(400) };
@@ -101,11 +102,11 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         };
         _draft.KeyDown+=async (_,e)=>{
             if (e.Key==Key.Enter && e.KeyModifiers==KeyModifiers.Control && _send.IsEnabled)
-            { e.Handled=true; await UpdateAsync(send:true); }
+            { e.Handled=true; await ResolveOrSendAsync(); }
         };
         _saving.IsVisible=false;
         _resend.IsVisible=false;
-        _resend.Click+=async (_,_)=>await UpdateAsync(send:true);
+        _resend.Click+=async (_,_)=>await ResolveOrSendAsync();
         _send.Click+=async (_,_)=>await UpdateAsync(send:true);
         _saveLocally.IsVisible=false;
         AutomationProperties.SetLiveSetting(_notice,AutomationLiveSetting.Polite);
@@ -115,7 +116,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         unquote.Click+=(_,_)=>{ _state.Quote=null; ClearHighlight(); Flush(); ControlsState(); };
         _quote=ComposerChip(Reply,_quoted,unquote);
         _quote.IsVisible=false;
-        _attach.Click+=async (_,_)=>await PickTextAsync();
+        _attach.Click+=async (_,_)=>await ChooseSourceAsync();
         _pdfChip=PdfBar();
         _textChip=TextBar();
         _attachmentBar=new Grid { Children={_pdfChip,_textChip} };
@@ -195,15 +196,29 @@ internal sealed partial class ThreadView : UserControl, IDisposable
 
     internal void Suspend()
     {
-        // Android may terminate the process after pause. Remember only the
-        // navigation target and require a fresh read before showing any work.
-        if(_editing==null && _snapshot is {} data && _path.TryPeek(out var id) &&
-            data.Missions.Any(m=>m.Id==id) && _inbox.Drafts.Remember(_room,new(id,_resources,_timeline)))
-            ResumeBar();
-        if(_board!=null && (_missionPicker || _authorPicker && _editing?.Op==OrgOp.Submit))
+        ResetPastWork();
+        // A review resumes at the delivery, never inside a confirmation or command.
+        var retry=false;
+        if(_snapshot is {} data && _path.TryPeek(out var id) && data.Missions.Any(m=>m.Id==id) &&
+            (_editing==null || _editing.Target==id && _editing.Op is (OrgOp.Submit or OrgOp.Accept or OrgOp.Return)))
         {
-            StoreReviewDrafts();
+            if(RememberWork(id)) ResumeBar();
+            else
+            {
+                retry=true;
+                _orgNotice="Não foi possível salvar a retomada. Mantenha a missão aberta.";
+            }
+        }
+        if(_board!=null && (retry || _missionPicker || _authorPicker && _editing?.Op==OrgOp.Submit))
+        {
+            // Keep unsaved input in memory until a fresh, authorized read on foreground.
             _board.IsVisible=false;
+            if(retry)
+            {
+                _review?.Cancel();
+                _review=null;
+                _snapshot=null;
+            }
         }
         else CloseBoard();
         ClearJumpContext();
@@ -245,13 +260,16 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         _send.IsEnabled=_ready && !_sending && !_storageError && (_state.Pdf!=null || !string.IsNullOrWhiteSpace(_state.Draft));
         _send.IsVisible=!pending;
         _resend.IsVisible=pending && _ready;
+        var retry=_state.Pdf==null && _state.Quote!=null ? "Revisar" : "Resolver";
+        _resend.Content=retry;
+        AutomationProperties.SetName(_resend,retry);
         _resend.IsEnabled=_send.IsEnabled;
         ShowAttachment();
         _older.IsEnabled=_newer.IsEnabled=_jump.IsEnabled=_loadFiles.IsEnabled=_laterFiles.IsEnabled=!_busy;
-        _infoButton.IsEnabled=_ready && !_sending;
+        _infoButton.IsEnabled=_resumeBar.IsEnabled=_ready && !_sending;
         _quote.IsVisible=_ready && _state.Quote!=null;
         _quote.IsEnabled=!pending && !_sending;
-        if (_state.Quote is {} q) _quoted.Text=q.Author+" · "+SharedConversation.Excerpt(q.Body);
+        if (_state.Quote is {} q) _quoted.Text=(pending ? "Envio anterior" : "Só no rascunho")+" · "+q.Author+" · "+SharedConversation.Excerpt(q.Body);
         if (!_state.Fits) { _send.IsEnabled=false; Notice("Reduza o texto ou retire a citação."); }
         else if (_notice.Text=="Reduza o texto ou retire a citação.") Notice();
         UpdateReplies();
@@ -270,7 +288,14 @@ internal sealed partial class ThreadView : UserControl, IDisposable
     // Foreground-only reads; a user send queued behind an outstanding read is frozen
     // until that read finishes. An ambiguous POST never triggers an automatic retry.
     private Task _reading=Task.CompletedTask;
-    internal async Task UpdateAsync(bool send=false,bool older=false)
+    private async Task ResolveOrSendAsync()
+    {
+        if (_state.Pending is {} attempt && (_state.Quote==null || _state.Pdf!=null))
+            ReviewAttempt(attempt,_state.Pdf);
+        else await UpdateAsync(send:true,retryAttempt:_state.Pending);
+    }
+
+    internal async Task UpdateAsync(bool send=false,bool older=false,Outgoing? retryAttempt=null)
     {
         if (_disposed || _sending) return;
         if (_reader.IsVisible)
@@ -283,6 +308,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         if (send)
         {
             if (!_ready || !_send.IsEnabled) return;
+            if (!ReferenceEquals(_state.Pending,retryAttempt)) return;
             if (!Flush()) return;
             _sending=true;
             _saving.IsVisible=send;
@@ -309,7 +335,10 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         {
             if (send)
             {
+                // Old attempts without a recipient snapshot need explicit review.
+                if (_state.Pending!=null) _state.Audience??=string.Empty;
                 if (!await CheckAudienceAsync(ct)) return;
+                _state.Audience??=AudienceOf(_destination);
                 await _state.SendAsync(ct,_host.Files);
                 ct.ThrowIfCancellationRequested();
                 confirmed=true;
@@ -388,7 +417,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             {
                 Dictionary<string,List<MessagesInbox.Work>>? result=null;
                 _unreachable=true;
-                try { result=await _inbox.RecentWorkAsync(ct); _unreachable=false; }
+                try { result=await _inbox.RecentWorkAsync(ct); _unreachable=result==null; }
                 catch (HttpRequestException e) when (e.StatusCode!=HttpStatusCode.Unauthorized) { }
                 catch (Exception e) when (e is OperationCanceledException or InvalidDataException or System.Text.Json.JsonException) { }
                 ct.ThrowIfCancellationRequested();
@@ -400,6 +429,8 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 if (_focus is {} shown && result?.TryGetValue(shown.Line.Id,out var current)==true &&
                     current.Any(w=>w.ExecutionId==shown.Execution && w.AgentId==shown.Agent))
                     _uncertain=false;
+                ResetPastWork();
+                _workChecked=result==null?null:DateTimeOffset.Now;
                 var relevant=_lines.Where(x=>x.Mine && result?.ContainsKey(x.Id)==true)
                     .ToDictionary(l=>l.Id,l=>result![l.Id]);
                 if (relevant.Count!=_tasks.Count || relevant.Any(x=>!_tasks.TryGetValue(x.Key,out var t) || !t.SequenceEqual(x.Value)))
@@ -436,7 +467,12 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 _jump.Content="Novas mensagens ↓";
                 _jump.IsVisible=true;
             }
-            Notice(staleTarget ? "O pedido não está mais disponível." : null);
+            var missing=_unreachable && _inbox.CanReadWork &&
+                _inbox.Drafts.Bookmarks.Any(b=>b.Room==_room && b.At=="");
+            _retry.Content=missing?"Atualizar":"Tentar novamente";
+            AutomationProperties.SetName(_retry,missing?"Atualizar andamento sem reenviar":"Tentar novamente");
+            Notice(missing ? "Mensagem enviada. Andamento indisponível." :
+                staleTarget ? "Andamento não confirmado na consulta recente." : null,retry:missing);
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested) { }
         catch(Exception e) when(e is not OutOfMemoryException)
@@ -485,6 +521,11 @@ internal sealed partial class ThreadView : UserControl, IDisposable
     {
         if (_disposed) return;
         ClearJumpContext();
+        ResetPastWork();
+        var history=HistoryForRoom();
+        WatchPastWork(history);
+        var known=history==null ? null : _inbox.Drafts.Bookmarks.Where(b=>b.Room==_room && b.At.Length>0)
+            .ToDictionary(b=>b.Message);
         _messages.Children.Clear();
         _replies.Clear();
         _byMessage.Clear();
@@ -528,6 +569,8 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             }
             if (line.Mine && _tasks.TryGetValue(line.Id,out var tasks))
                 foreach(var task in tasks) Work(details,line,task);
+            else if(line.Mine && history!=null && known?.GetValueOrDefault(line.Id) is {} anchor &&
+                anchor.Sequence==line.Sequence) PastWork(details,history,anchor);
             var bubble = new Border { Child=details, Padding=new(14,11), CornerRadius=line.Mine ?
                 new(18,18,4,18) : new(18,18,18,4), Background=line.Mine ? Tint : Brushes.White,
                 MaxWidth=540, HorizontalAlignment=line.Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left };
@@ -553,6 +596,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                     Place(line.Id,true);
                 }
                 _selected=null;
+                IncludeAudience(_destination);
                 _state.Quote=new(SharedConversation.Excerpt(line.Author),SharedConversation.Excerpt(line.Body));
                 Flush();
                 ControlsState();
@@ -637,6 +681,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
 
     internal void CloseDocument()
     {
+        _answerEnd.Dispose();
         _readingFile?.Cancel();
         _readingFile=null;
         _verifyOpen=null;
@@ -687,7 +732,14 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             if (result.Final is {} answer && query!=null)
             {
                 content.Children.Clear();
+                if(answer.Revoked.IsCancellationRequested) { CloseDocument(); RenderDetails(); return; }
                 _verifyOpen=async ct=>await ReadFinalAsync(query,ct)==answer;
+                var current=_verifyOpen;
+                _answerEnd=answer.Revoked.Register(()=>Dispatcher.UIThread.Post(()=>{
+                    if(_disposed || _verifyOpen!=current) return;
+                    CloseDocument();
+                    RenderDetails();
+                }));
                 _host.Arm(false,reading:true);
                 LocateAnswer(actions,query,answer.Reply);
                 content.Children.Add(Label(answer.Reply.Author+" · Agente",14,Muted,true,true));
@@ -767,6 +819,8 @@ internal sealed partial class ThreadView : UserControl, IDisposable
     {
         if (_disposed) return;
         _disposed=true;
+        _pastRevocation.Dispose();
+        ResetPastWork();
         CloseDocument();
         CloseDetails();
         CloseInfo();

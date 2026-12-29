@@ -9,7 +9,7 @@ using Mai.Client;
 namespace Mai.AndroidHost;
 
 internal sealed record Installation(string Package, string CertificateSha256, string Instance,
-    ManagementHost? Management = null);
+    ManagementHost? Management = null, FinalReplyFactory? FinalReplies = null);
 
 internal static class DeviceAccount
 {

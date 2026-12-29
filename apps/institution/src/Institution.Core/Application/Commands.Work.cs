@@ -56,14 +56,14 @@ public sealed partial class Platform
                 x.Event("mission.created", id, org, new JsonObject { ["title"] = J.Req(a, "title") });
                 if (J.Opt(a, "assignee_id") is string who) Assign(x, id, who);
                 else Refresh(x, id);
-                return GetMission(x.C, x.Tx, id);
+                return VisibleMission(x, GetMission(x.C, x.Tx, id));
             }, (c, tx, a) => J.Opt(a, "organization_id")));
         Add(new("missions.assign", "Assign (or delegate) a mission to a principal. Assigning across organizations requires authority in both.",
             Sch.Obj(["id", "assignee_id"], ("id", Sch.Str()), ("assignee_id", Sch.Str())), Mode.Mutate, Auth.Grant, (x, a) =>
             {
                 var row = Must(x.C, x.Tx, "missions", J.Req(a, "id")); CheckVersion(row, a);
                 Assign(x, J.Req(a, "id"), J.Req(a, "assignee_id"));
-                return GetMission(x.C, x.Tx, J.Req(a, "id"));
+                return VisibleMission(x, GetMission(x.C, x.Tx, J.Req(a, "id")));
             }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
         Add(new("missions.update", "Edit title, description, acceptance, priority, due date.", Sch.Obj(["id"], ("id", Sch.Str()), ("title", Sch.Str(max: 300)), ("description", Sch.Str(max: 50000)),
             ("acceptance", Sch.Str(max: 10000)), ("priority", Sch.Int()), ("due_at", Sch.Str())), Mode.Mutate, Auth.Grant, (x, a) =>
@@ -74,12 +74,18 @@ public sealed partial class Platform
                 if (J.Opt(a,"description") is {} text && text!=row["description"] as string)
                     RecordGuidance(x,(string)row["id"]!,text);
                 x.Event("mission.updated", (string)row["id"]!, row["organization_id"] as string, new JsonObject());
-                return GetMission(x.C, x.Tx, (string)row["id"]!);
+                return VisibleMission(x, GetMission(x.C, x.Tx, (string)row["id"]!));
             }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
         Add(new("missions.add_dependency", "Mission 'id' depends on 'depends_on'. Cycles are rejected.", Sch.Obj(["id", "depends_on"], ("id", Sch.Str()), ("depends_on", Sch.Str())), Mode.Mutate, Auth.Grant, (x, a) =>
         {
-            AddDependency(x, J.Req(a, "id"), J.Req(a, "depends_on")); Refresh(x, J.Req(a, "id"));
-            return GetMission(x.C, x.Tx, J.Req(a, "id"));
+            var id = J.Req(a, "id");
+            // A review can keep its state while the plan it covers changes.
+            if (AddDependency(x, id, J.Req(a, "depends_on"), a))
+            {
+                Db.Exec(x.C, x.Tx, "UPDATE missions SET version=version+1, updated_at=$n WHERE id=$i", ("$n", x.Now), ("$i", id));
+                Refresh(x, id);
+            }
+            return VisibleMission(x, GetMission(x.C, x.Tx, J.Req(a, "id")));
         }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
         Add(new("missions.cancel", "Cancel a mission and its running executions.", Sch.Obj(["id"], ("id", Sch.Str()), ("reason", Sch.Str(max: 2000))), Mode.Mutate, Auth.Grant, (x, a) =>
         {
@@ -88,7 +94,7 @@ public sealed partial class Platform
             SetMissionState(x, (string)row["id"]!, "cancelled", J.Opt(a, "reason"));
             foreach (var e in Db.Rows(x.C, x.Tx, "SELECT id FROM executions WHERE mission_id=$m AND state IN ('queued','acquired','running','waiting')", ("$m", row["id"])))
                 CancelExecution(x, (string)e["id"]!, "mission cancelled");
-            return GetMission(x.C, x.Tx, (string)row["id"]!);
+            return VisibleMission(x, GetMission(x.C, x.Tx, (string)row["id"]!));
         }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
         Add(new("missions.submit", "Assignee submits a result with evidence (artifact ids, URLs). Completes the mission or sends it to review.",
             Sch.Obj(["id", "result"], ("id", Sch.Str()), ("result", Sch.Str(max: 50000)), ("evidence", Sch.Arr(Sch.Str()))), Mode.Mutate, Auth.Self, (x, a) =>
@@ -96,13 +102,13 @@ public sealed partial class Platform
                 var row = Must(x.C, x.Tx, "missions", J.Req(a, "id"));
                 if (row["assignee_id"] as string != x.Actor.PrincipalId) x.Require("missions.submit", row["organization_id"] as string);
                 if (!OpenMissionStates.Contains((string)row["state"]!) || (string)row["state"]! == "waiting_dependency") throw new DomainException("invalid_transition", $"Mission is {row["state"]}", 409);
+                RequireDependenciesDone(x, (string)row["id"]!);
                 var ev = (a["evidence"] as JsonArray) ?? new JsonArray();
                 if ((long)row["requires_evidence"]! == 1 && ev.Count == 0) throw new DomainException("evidence_required", "This mission requires evidence", 422);
-                foreach (var e in ev) if (e!.ToString().StartsWith("art_") && Db.Scalar(x.C, x.Tx, "SELECT 1 FROM artifacts WHERE id=$i", ("$i", e.ToString())) == null)
-                        throw new DomainException("invalid_evidence", $"Artifact {e} does not exist", 422);
+                RequireEvidenceAccess(x, (string)row["id"]!, ev);
                 Db.Exec(x.C, x.Tx, "UPDATE missions SET result=$r, evidence=$e, updated_at=$n, version=version+1 WHERE id=$i", ("$r", J.Req(a, "result")), ("$e", J.S(ev)), ("$n", x.Now), ("$i", row["id"]));
                 SetMissionState(x, (string)row["id"]!, (long)row["requires_human_acceptance"]! == 1 ? "review" : "done", null);
-                return GetMission(x.C, x.Tx, (string)row["id"]!);
+                return VisibleMission(x, GetMission(x.C, x.Tx, (string)row["id"]!));
             }));
         Add(new("missions.review", "Accept or reject a submitted mission. Rejection returns it to the assignee with feedback.",
             Sch.Obj(["id", "decision"], ("id", Sch.Str()), ("decision", Sch.Enum("", "accept", "reject")), ("feedback", Sch.Str(max: 10000))), Mode.Mutate, Auth.Grant, (x, a) =>
@@ -112,14 +118,21 @@ public sealed partial class Platform
                 if ((long)row["requires_human_acceptance"]! == 1 && Db.Scalar(x.C, x.Tx, "SELECT kind FROM principals WHERE id=$i", ("$i", x.Actor.PrincipalId)) as string != "human")
                     throw new DomainException("human_acceptance_required", "This mission requires acceptance by a human", 403);
                 if (row["assignee_id"] as string == x.Actor.PrincipalId) throw new DomainException("forbidden", "The assignee cannot review its own delivery", 403);
-                if (J.Req(a, "decision") == "accept") SetMissionState(x, (string)row["id"]!, "done", J.Opt(a, "feedback"));
+                if (J.Req(a, "decision") == "accept")
+                {
+                    RequireDependenciesDone(x, (string)row["id"]!);
+                    RequireEvidenceAccess(x, (string)row["id"]!, J.A(row["evidence"] as string));
+                    SetMissionState(x, (string)row["id"]!, "done", J.Opt(a, "feedback"));
+                }
                 else
                 {
                     SetMissionState(x, (string)row["id"]!, "in_progress", J.Opt(a, "feedback"));
                     if (row["assignee_id"] is string asg && asg.StartsWith("agt_"))
                         EnqueueRun(x, asg, (string)row["id"]!, "mission.rejected", new JsonObject { ["feedback"] = J.Opt(a, "feedback") });
+                    // Hold the original correction (including feedback) before the job becomes visible.
+                    Refresh(x, (string)row["id"]!);
                 }
-                return GetMission(x.C, x.Tx, (string)row["id"]!);
+                return VisibleMission(x, GetMission(x.C, x.Tx, (string)row["id"]!));
             }, (c, tx, a) => OrgOf(c, tx, "missions", J.Opt(a, "id") ?? "")));
         Add(new("missions.list", "List missions you can see; filter by state, assignee, organization.",
             Sch.Obj([], ("state", Sch.Str()), ("assignee_id", Sch.Str()), ("organization_id", Sch.Str()), ("open_only", Sch.Bool()), ("q", Sch.Str(max: 200)), ("limit", Sch.Int())), Mode.Query, Auth.Self, (x, a) =>
@@ -131,7 +144,7 @@ public sealed partial class Platform
                     ORDER BY CASE WHEN m.state IN ('done','cancelled','failed') THEN 1 ELSE 0 END, m.priority DESC, m.updated_at DESC LIMIT $l
                     """, ("$s", J.Opt(a, "state")), ("$a", J.Opt(a, "assignee_id")), ("$o", J.Opt(a, "organization_id")), ("$q", J.Opt(a, "q")), ("$ql", "%" + J.Opt(a, "q") + "%"), ("$l", Math.Clamp(J.Int(a, "limit", 200), 1, 1000)));
                 return new JsonArray(rows.Where(r => r["assignee_id"] as string == x.Actor.PrincipalId || r["created_by"] as string == x.Actor.PrincipalId || x.Allowed("missions.read", r["organization_id"] as string))
-                    .Select(r => (JsonNode)J.RowToJson(r, "evidence")).ToArray());
+                    .Select(r => (JsonNode)VisibleMission(x, J.RowToJson(r, "evidence"))).ToArray());
             }));
         Add(new("missions.get", "Mission details with dependencies, executions and artifacts.", Sch.Obj(["id"], ("id", Sch.Str())), Mode.Query, Auth.Self, (x, a) =>
         {
@@ -141,7 +154,7 @@ public sealed partial class Platform
             // Sub-missions the team created under this one (status of delegated work at a glance).
             m["children"] = new JsonArray(Db.Rows(x.C, null, "SELECT m.id, m.title, m.state, m.assignee_id, p.name AS assignee_name, m.updated_at FROM missions m LEFT JOIN principals p ON p.id=m.assignee_id WHERE m.parent_id=$i ORDER BY m.created_at", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
             m["artifacts"] = new JsonArray(Db.Rows(x.C, null, "SELECT id, name, version, sha256, size, media_type, source FROM artifacts WHERE mission_id=$i ORDER BY created_at", ("$i", J.Req(a, "id"))).Select(r => (JsonNode)J.RowToJson(r)).ToArray());
-            return m;
+            return VisibleMission(x, m);
         }));
 
         // ---------- Executions ----------
@@ -215,6 +228,8 @@ public sealed partial class Platform
     private void Assign(Ctx x, string missionId, string assignee)
     {
         var m = Must(x.C, x.Tx, "missions", missionId);
+        if (m["state"] is "review" or "done" or "cancelled")
+            throw new DomainException("invalid_transition", "Cannot change the assignee of a submitted or closed mission", 409);
         var p = Must(x.C, x.Tx, "principals", assignee);
         if ((string)p["kind"]! == "agent")
         {
@@ -225,6 +240,8 @@ public sealed partial class Platform
         }
         var prev = (string)m["state"]!;
         var prevAssignee = m["assignee_id"] as string;
+        if (prev == "blocked" && p["kind"] is "agent")
+            Authz.EnsureActive(x.C, x.Tx, new Actor(assignee, false, "agent"));
         if (prevAssignee == assignee && prev == "ready" && PendingActivation(x, missionId, assignee) != null)
             return; // Repeating a live assignment must not create a new version and wake.
         if (prevAssignee != null && prevAssignee != assignee)
@@ -241,7 +258,7 @@ public sealed partial class Platform
                 var waiting = Db.Rows(x.C, x.Tx, $"SELECT id FROM executions e WHERE mission_id=$m AND state='waiting' AND agent_id=$a AND {SameAssignment}", ("$m", missionId), ("$a", assignee));
                 if (waiting.Count > 0)
                 {
-                    foreach (var e in waiting) ResumeExecution(x.C, x.Tx!, (string)e["id"]!, "mission reassigned");
+                    foreach (var e in waiting) ResumeExecution(x.C, x.Tx!, (string)e["id"]!, "mission reassigned", replan: x.Actor.Kind == "human");
                 }
                 else
                 {
@@ -260,11 +277,46 @@ public sealed partial class Platform
         Refresh(x, missionId, wake: true);
     }
 
-    private void AddDependency(Ctx x, string id, string dep)
+    // A reference never grants access. Standalone organization files can be shared,
+    // but a mission attachment stays with that mission even within the same team.
+    private bool CanUseEvidence(Ctx x, string mission, string reference)
     {
-        Must(x.C, x.Tx, "missions", id); Must(x.C, x.Tx, "missions", dep);
+        if (!reference.StartsWith("art_", StringComparison.Ordinal)) return true;
+        var file = Db.Row(x.C, x.Tx, """
+            SELECT a.owner_id,a.mission_id,a.organization_id FROM artifacts a JOIN missions m ON m.id=$m
+            WHERE a.id=$id AND a.organization_id IS m.organization_id
+              AND (a.mission_id=m.id OR (a.mission_id IS NULL AND m.organization_id IS NOT NULL))
+            """, ("$m", mission), ("$id", reference));
+        return file != null && CanReadArtifact(x, file);
+    }
+
+    private void RequireEvidenceAccess(Ctx x, string mission, JsonArray evidence)
+    {
+        if (evidence.Any(e => !CanUseEvidence(x, mission, e!.ToString())))
+            throw new DomainException("invalid_evidence", "Evidence unavailable for this mission", 422);
+    }
+
+    // Redact only the returned projection. Preserve the original material and receipt.
+    private JsonObject VisibleMission(Ctx x, JsonObject mission)
+    {
+        if (mission["evidence"] is JsonArray evidence &&
+            evidence.Any(e => !CanUseEvidence(x, mission["id"]!.ToString(), e!.ToString())))
+        {
+            mission["evidence"] = new JsonArray();
+            mission["result"] = null;
+        }
+        return mission;
+    }
+
+    private bool AddDependency(Ctx x, string id, string dep, JsonObject? change = null)
+    {
+        var mission = Must(x.C, x.Tx, "missions", id);
+        if (change != null) CheckVersion(mission, change);
+        if (!OpenMissionStates.Contains((string)mission["state"]!))
+            throw new DomainException("invalid_transition", "Cannot change dependencies of a closed mission", 409);
+        Must(x.C, x.Tx, "missions", dep);
         if (id == dep || Reachable(x.C, x.Tx, dep, id)) throw new DomainException("dependency_cycle", "Dependency would create a cycle", 409);
-        Db.Exec(x.C, x.Tx, "INSERT OR IGNORE INTO mission_deps(mission_id, depends_on) VALUES($m,$d)", ("$m", id), ("$d", dep));
+        return Db.Exec(x.C, x.Tx, "INSERT OR IGNORE INTO mission_deps(mission_id, depends_on) VALUES($m,$d)", ("$m", id), ("$d", dep)) > 0;
     }
 
     private static bool Reachable(SqliteConnection c, SqliteTransaction? tx, string from, string to)
@@ -330,32 +382,59 @@ public sealed partial class Platform
         x.Event("execution.waiting", run, null, reason);
     }
 
+    private static bool HasPendingDependency(Ctx x, string id) =>
+        Db.Scalar(x.C, x.Tx, """
+            SELECT 1 FROM mission_deps d LEFT JOIN missions p ON p.id=d.depends_on
+            WHERE d.mission_id=$i AND p.state IS NOT 'done' LIMIT 1
+            """, ("$i", id)) != null;
+
+    // Review and execution holds retain their own state even when the graph changes.
+    private static void RequireDependenciesDone(Ctx x, string id)
+    {
+        if (HasPendingDependency(x, id))
+            throw new DomainException("invalid_transition", "A mission dependency is not complete", 409);
+    }
+
     /// <summary>Recompute readiness from dependencies; wakes the assignee when it becomes ready.</summary>
     private void Refresh(Ctx x, string id, bool wake = false)
     {
         var m = Must(x.C, x.Tx, "missions", id);
         var st = (string)m["state"]!;
         if (!OpenMissionStates.Contains(st) || st is "review" or "waiting_approval" or "blocked") return;
-        var pending = Convert.ToInt64(Db.Scalar(x.C, x.Tx, "SELECT COUNT(*) FROM mission_deps d JOIN missions o ON o.id=d.depends_on WHERE d.mission_id=$i AND o.state!='done'", ("$i", id)));
         var assignee = m["assignee_id"] as string;
-        var target = pending > 0 ? "waiting_dependency" : st == "in_progress" ? "in_progress" : assignee != null ? "ready" : "open";
-        if (target != st) SetMissionState(x, id, target, null);
-        if (target == "waiting_dependency" && assignee != null && st != target)
-            foreach (var run in UnstartedActivations(x, id, assignee)) HoldActivation(x, run);
+        var target = HasPendingDependency(x, id) ? "waiting_dependency" : st == "in_progress" ? "in_progress" : assignee != null ? "ready" : "open";
+        bool? automatic = null;
         if (target == "ready" && (wake || st == "waiting_dependency") && assignee != null && assignee.StartsWith("agt_"))
         {
             var act = J.O(Db.Scalar(x.C, x.Tx, "SELECT activation FROM agents WHERE id=$i", ("$i", assignee)) as string);
+            automatic = J.Bool(act, "on_mission", true);
+            // One unavailable successor must not roll back acceptance or its siblings.
+            if (automatic.Value && st == "waiting_dependency")
+            {
+                try { Authz.EnsureActive(x.C, x.Tx, new Actor(assignee, false, "agent")); }
+                catch (DomainException e) when (e.Code is "agent_suspended" or "principal_inactive" or "org_suspended")
+                {
+                    SetMissionState(x, id, "blocked", e.Code);
+                    return;
+                }
+            }
+        }
+        if (target != st) SetMissionState(x, id, target, null);
+        if (target == "waiting_dependency" && assignee != null && st != target)
+            foreach (var run in UnstartedActivations(x, id, assignee)) HoldActivation(x, run);
+        if (automatic is bool enabled && assignee != null)
+        {
             if (PendingActivation(x, id, assignee) is { } existing)
             {
                 if (existing["wait_reason"] as string == "mission_dependency")
                 {
-                    if (J.Bool(act, "on_mission", true))
+                    if (enabled)
                         ResumeExecution(x.C, x.Tx!, (string)existing["id"]!, "dependency resolved", dependencyReleased: true);
                     else CancelExecution(x, (string)existing["id"]!, "automatic activation disabled");
                 }
                 return;
             }
-            if (J.Bool(act, "on_mission", true)) EnqueueRun(x, assignee, id, st == "waiting_dependency" ? "dependency.resolved" : "mission.assigned", new JsonObject(), dedupe: $"mission:{id}:{assignee}:{m["version"]}");
+            if (enabled) EnqueueRun(x, assignee, id, st == "waiting_dependency" ? "dependency.resolved" : "mission.assigned", new JsonObject(), dedupe: $"mission:{id}:{assignee}:{m["version"]}");
         }
     }
 
@@ -428,6 +507,9 @@ public sealed partial class Platform
     {
         var agent = Must(x.C, x.Tx, "agents", agentId);
         if ((string)agent["state"]! != "active") throw new DomainException("agent_inactive", "Agent is not active", 409);
+        if (dedupe != null && Db.Scalar(x.C, x.Tx,
+            "SELECT json_extract(payload,'$.execution_id') FROM jobs WHERE dedupe_key=$d", ("$d", dedupe)) is string existing)
+            return existing;
         var depth = x.Actor.Depth + (x.Actor.Kind == "agent" ? 1 : 0);
         if (depth > Options.MaxChainDepth) throw new DomainException("chain_limit", $"Causal chain depth limit ({Options.MaxChainDepth}) reached; not waking {agentId}", 429);
         if (x.Actor.ExecutionId != null)
@@ -435,12 +517,13 @@ public sealed partial class Platform
             var spawned = Convert.ToInt64(Db.Scalar(x.C, x.Tx, "SELECT COUNT(*) FROM exec_log WHERE execution_id=$e AND kind='spawn'", ("$e", x.Actor.ExecutionId)));
             if (spawned >= Options.MaxFanOutPerRun) throw new DomainException("fanout_limit", $"Fan-out limit ({Options.MaxFanOutPerRun}) reached for this run", 429);
         }
-        if (dedupe != null && Db.Scalar(x.C, x.Tx, "SELECT 1 FROM jobs WHERE dedupe_key=$d", ("$d", dedupe)) != null)
-            return (string)Db.Scalar(x.C, x.Tx, "SELECT json_extract(payload,'$.execution_id') FROM jobs WHERE dedupe_key=$d", ("$d", dedupe))!;
         var id = Ids.New("exe");
         // Bind at enqueue, never on retry. An ordinary worker cannot adopt this job after restart.
         if (missionId != null && LocalMissions != null) input["worker_pin"] = WorkerPin;
         var cp = new JsonObject { ["input"] = input, ["messages"] = new JsonArray() };
+        // Server-owned causal link, outside the agent-provided input. It survives
+        // a lease change and avoids scanning the entire execution log on every event.
+        if (x.Actor.ExecutionId is {} parent) cp["spawned_by"] = parent;
         Db.Exec(x.C, x.Tx, "INSERT INTO executions(id,agent_id,mission_id,trigger,correlation_id,depth,provider_id,model,checkpoint,created_at,updated_at) VALUES($i,$a,$m,$t,$c,$d,$p,$mo,$cp,$n,$n)",
             ("$i", id), ("$a", agentId), ("$m", missionId), ("$t", trigger), ("$c", x.Actor.CorrelationId ?? Ids.New("cor")), ("$d", depth),
             ("$p", agent["provider_id"]), ("$mo", agent["model"]), ("$cp", J.S(cp)), ("$n", x.Now));
@@ -483,15 +566,26 @@ public sealed partial class Platform
             if (Authz.Ancestors(x.C, x.Tx, (string)r["home_org_id"]!).Contains(org)) CancelExecution(x, (string)r["id"]!, reason);
     }
 
-    internal void ResumeExecution(SqliteConnection c, SqliteTransaction tx, string execId, string why, bool dependencyReleased = false)
+    internal static string ApprovalWait(string id) => "approval: waiting for decision on " + id;
+
+    private static bool WaitingOnApproval(SqliteConnection c, SqliteTransaction tx, string execId, string id) =>
+        Db.Scalar(c, tx, """
+            SELECT 1 FROM executions e JOIN approvals a ON a.execution_id=e.id AND a.requester_id=e.agent_id
+            WHERE e.id=$i AND a.id=$a AND e.state='waiting' AND e.wait_reason=$r
+            """, ("$i", execId), ("$a", id), ("$r", ApprovalWait(id))) != null;
+
+    internal void ResumeExecution(SqliteConnection c, SqliteTransaction tx, string execId, string why, bool dependencyReleased = false, string? approvalId = null, bool replan = false)
     {
-        // A provider update may wake other waits, but never a dependency hold.
+        if (approvalId != null && !WaitingOnApproval(c, tx, execId, approvalId)) return;
+        // Provider or assignment updates cannot substitute for an approval decision.
         var n = Db.Exec(c, tx, """
             UPDATE jobs SET state='queued', run_at=CASE WHEN $dep THEN MAX(run_at,$n) ELSE $n END, updated_at=$n
             WHERE json_extract(payload,'$.execution_id')=$i AND state='waiting'
             AND EXISTS (SELECT 1 FROM executions WHERE id=$i AND state='waiting'
+                        AND ($replan OR wait_reason IS NOT 'progress_required')
+                        AND ($approval IS NOT NULL OR COALESCE(wait_reason,'') NOT LIKE 'approval:%')
                         AND (wait_reason IS 'mission_dependency')=$dep)
-            """, ("$n", Ids.Ts(Clock.Now)), ("$i", execId), ("$dep", dependencyReleased ? 1 : 0));
+            """, ("$n", Ids.Ts(Clock.Now)), ("$i", execId), ("$replan", replan ? 1 : 0), ("$approval", approvalId), ("$dep", dependencyReleased ? 1 : 0));
         if (n > 0)
         {
             Db.Exec(c, tx, "UPDATE executions SET state='queued', wait_reason=NULL, updated_at=$n, version=version+1 WHERE id=$i AND state='waiting'", ("$n", Ids.Ts(Clock.Now)), ("$i", execId));
@@ -526,6 +620,7 @@ public sealed partial class Platform
 
     private void EndWaitingForExpiredApproval(SqliteConnection c, SqliteTransaction tx, string execId, string approvalId, string now)
     {
+        if (!WaitingOnApproval(c, tx, execId, approvalId)) return;
         var ended = Db.Exec(c, tx, """
             UPDATE jobs SET state='done', lease_owner=NULL, lease_until=NULL, updated_at=$n
             WHERE json_extract(payload,'$.execution_id')=$i AND state='waiting'
@@ -540,7 +635,7 @@ public sealed partial class Platform
             Journal.Event(c, tx, Clock, "execution.failed", null, execId, null, new JsonObject { ["error"] = "approval_expired", ["approval_id"] = approvalId });
         }
 
-        if (!CurrentAssignment(c, tx, execId)) return;
+        if (ended == 0 || !CurrentAssignment(c, tx, execId)) return;
         var mid = Db.Scalar(c, tx, "SELECT mission_id FROM executions WHERE id=$i", ("$i", execId)) as string;
         if (mid == null) return;
         var m = Db.Row(c, tx, "SELECT state, organization_id FROM missions WHERE id=$i", ("$i", mid));

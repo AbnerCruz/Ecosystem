@@ -37,12 +37,15 @@ internal sealed class ContextConsultation(MessagesBinding account,ContextPerson 
         Read(binding,room,mission,ct);
     public Task<OrgView> ReadResultAsync(MessagesBinding binding,string room,string mission,CancellationToken ct)=>
         Read(binding,room,null,ct,mission);
-    private async Task<OrgView> Read(MessagesBinding binding,string room,string? mission,CancellationToken ct,string? resultId=null)
+    internal Task<OrgView> ReadProfileAsync(MessagesBinding binding,string room,string agent,CancellationToken ct)=>
+        Read(binding,room,null,ct,profileId:agent);
+    private async Task<OrgView> Read(MessagesBinding binding,string room,string? mission,CancellationToken ct,string? resultId=null,string? profileId=null)
     {
         if(!Supports(binding,room)) throw new UnauthorizedAccessException();
         using var pending=CancellationTokenSource.CreateLinkedTokenSource(ct,ended,Revoked);
         pending.Token.ThrowIfCancellationRequested();
-        var work=resultId!=null ? await session.ResultAsync(room,resultId,pending.Token)
+        var work=profileId!=null ? await session.ProfileAsync(room,profileId,pending.Token)
+            : resultId!=null ? await session.ResultAsync(room,resultId,pending.Token)
             : mission==null ? await session.ReadAsync(room,pending.Token)
             : await session.GuidanceAsync(room,mission,pending.Token);
         pending.Token.ThrowIfCancellationRequested();

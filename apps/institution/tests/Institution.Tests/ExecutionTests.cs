@@ -219,6 +219,7 @@ public class BudgetTests
     {
         using var t = new Inst();
         t.Do("providers.update", new() { ["id"] = t.ProviderId, ["cost_policy"] = "priced", ["currency"] = "USD", ["price_in_per_mtok"] = "1", ["price_out_per_mtok"] = "2" });
+        t.Do("resources.create_account", new() { ["scope"] = "instance", ["unit"] = "USD", ["amount"] = "1" });
         var ag = t.Agent("A");
         t.Do("resources.create_account", new() { ["scope"] = "instance", ["unit"] = "tokens", ["amount"] = "10000" });
         var prov = t.P.Db.Read(c => Institution.Core.Storage.Db.Row(c, null, "SELECT * FROM providers WHERE id=$i", ("$i", t.ProviderId)))!;
@@ -229,7 +230,7 @@ public class BudgetTests
             if (h != null) Interlocked.Increment(ref ok);
         });
         Assert.Equal(5, ok); // 5 × 2000 = 10000; never more
-        var acc = ((JsonArray)t.Do("resources.list", new())!)[0]!;
+        var acc = ((JsonArray)t.Do("resources.list", new())!).Single(x => x!["unit"]!.ToString() == "tokens")!;
         Assert.Equal("0", acc["available"]!.ToString());
         // Fresh accounts: a run reserves, then reconciles to actual usage (120 tokens) and releases the rest.
         using var t2 = new Inst();

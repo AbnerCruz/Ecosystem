@@ -34,6 +34,8 @@ public sealed class AgentRunner(Platform p)
         if (exec == null || (string)exec["state"]! is "cancelled" or "completed" or "failed") { Finish(lease, "done"); return; }
         var agentId = (string)exec["agent_id"]!;
         var cp = J.O((string)exec["checkpoint"]!);
+        var agenda = cp["agenda"] as JsonObject;
+        var offline = p.ModelAdapterFactory;
         var corr = (string)exec["correlation_id"]!;
         var actor = new Actor(agentId, false, "agent", lease.ExecutionId, corr, (int)(long)exec["depth"]!);
 
@@ -48,7 +50,8 @@ public sealed class AgentRunner(Platform p)
                 {
                     Authz.EnsureActive(c, tx, actor);
                     Worker.RequireEventAuthority(c, tx, p.Clock, origin[eventPrefix.Length..],
-                        agentId, cp["input"]?["event"] as JsonObject);
+                        agentId, cp["input"]?["event"] as JsonObject,
+                        Db.Scalar(c, tx, "SELECT dedupe_key FROM jobs WHERE id=$j", ("$j", lease.JobId)) as string);
                 });
             }
             else db.Read(c => { Authz.EnsureActive(c, null, actor); return 0; });
@@ -56,6 +59,13 @@ public sealed class AgentRunner(Platform p)
         catch (DomainException ex) { Wait(lease, ex.Code + ": " + ex.Message); return; }
 
         if (PauseDelivery(lease)) return;
+
+        if (agenda != null)
+        {
+            var current = false;
+            Fenced(lease, (c, tx) => current = p.AgendaCurrent(c, tx, agenda, agentId));
+            if (!current || offline == null || cp["final_reply"] != null || cp["reconcile_key"] != null) { Wait(lease, "progress_required"); return; }
+        }
 
         // The final provider result was settled and safely checkpointed before delivery.
         // Resume delivery with the original idempotency key, even if the provider is now offline.
@@ -88,10 +98,14 @@ public sealed class AgentRunner(Platform p)
             return;
         }
 
-        if (step >= (long)agent["max_steps"]!) { Complete(lease, "failed", null, $"step_limit: reached {agent["max_steps"]} steps without finishing"); return; }
+        if (agenda == null && step >= (long)agent["max_steps"]!) { Complete(lease, "failed", null, $"step_limit: reached {agent["max_steps"]} steps without finishing"); return; }
 
-        if (messages.Count == 0) messages = BuildInitialContext(exec, agent, actor);
-        var tools = ToolSchemas(agent);
+        if (agenda != null)
+            messages = new JsonArray(new JsonObject { ["role"] = "user",
+                ["content"] = "Use missions.create once with these exact arguments: " + J.S(Platform.NextMission(agenda)) });
+        else if (messages.Count == 0) messages = BuildInitialContext(exec, agent, actor);
+        var tools = agenda == null ? ToolSchemas(agent) : new JsonArray(ToolSchemas(agent)
+            .Where(t => t?["function"]?["name"]?.ToString() == FnName("missions.create")).Select(t => t!.DeepClone()).ToArray());
         var maxOut = p.LocalMissions?.MaxOutputTokens ?? p.MessageWorker?.MaxOutputTokens ??
             (int.TryParse(p.Setting("runs.default_max_tokens"), out var mt) ? mt : 2048);
         var estIn = (messages.ToJsonString().Length + tools.ToJsonString().Length) / 3 + 64;
@@ -107,6 +121,7 @@ public sealed class AgentRunner(Platform p)
             }
             if (p.WorkerPin != null && (why = p.BeforeWorkerCall(c, tx, lease.ExecutionId, (long)provider["version"]!)) != null)
                 return;
+            if (agenda != null && !p.AgendaCurrent(c, tx, agenda, agentId)) { why = "progress_required"; return; }
             (holds, why) = p.Reserve(c, tx, lease.ExecutionId, agentId, provider, estIn, maxOut);
             if (holds == null) return;
             cp["messages"] = messages;
@@ -127,20 +142,27 @@ public sealed class AgentRunner(Platform p)
             p.NotifyEvents();
             // Revocation or budget suspension can land after reservation. A
             // refused dispatch releases the hold and consumes no model call.
-            if (p.WorkerPin != null || exec["mission_id"] != null)
             {
                 var active = FencedModelSettlement(lease, (c, tx, running) =>
                 {
                     if (running && exec["mission_id"] != null && !Platform.CurrentAssignment(c, tx, lease.ExecutionId))
                         why = "assignment_changed";
                     else if (running) why = p.BeforeWorkerCall(c, tx, lease.ExecutionId, (long)provider["version"]!);
+                    if (running && agenda != null && (!ReferenceEquals(offline, p.ModelAdapterFactory) || !p.AgendaCurrent(c, tx, agenda, agentId))) why = "progress_required";
+                    if (running && why == null && Db.Scalar(c, tx,
+                        "SELECT 1 FROM providers WHERE id=$p AND version=$v AND state='active'",
+                        ("$p", providerId), ("$v", provider["version"])) == null)
+                        why = "provider_changed";
+                    if (running && why == null &&
+                        !Platform.WorkerHoldsCurrent(c, tx, lease.ExecutionId, agentId, holds, provider["cost_policy"] as string == "priced" ? provider["currency"] as string : null))
+                        why = "budget_unavailable";
                     if (!running || why != null) p.ReleaseHolds(c, tx, holds);
                 });
                 if (!active) return;
                 if (why == "assignment_changed") { Complete(lease, "failed", null, why); return; }
                 if (why != null) { Wait(lease, why); return; }
             }
-            var adapter = ChatCompletionsAdapter.Resolve(p, provider);
+            var adapter = agenda == null ? ChatCompletionsAdapter.Resolve(p, provider) : offline!(provider);
             cts.Token.ThrowIfCancellationRequested();
             dispatched = true;
             reply = await adapter.CompleteAsync(model, messages, tools, maxOut, cts.Token);
@@ -194,7 +216,7 @@ public sealed class AgentRunner(Platform p)
                     ["id"] = tc?["id"]?.ToString() ?? $"call_{step}_{i}", ["fn"] = tc?["function"]?["name"]?.ToString(), ["args"] = tc?["function"]?["arguments"]?.ToString() ?? "{}",
                     ["key"] = $"{lease.ExecutionId}:{step}:{i}", ["state"] = "intent",
                 }).ToArray());
-            else
+            else if (agenda == null)
                 cp["final_reply"] = msg["content"]?.ToString() ?? "";
             Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp, usage=$u, step=step+1, updated_at=$n, version=version+1 WHERE id=$i", ("$cp", J.S(cp)), ("$u", J.S(usage)), ("$n", now()), ("$i", lease.ExecutionId));
             Platform.LogExec(c, tx, lease.ExecutionId, "model_reply", new JsonObject
@@ -208,6 +230,7 @@ public sealed class AgentRunner(Platform p)
 
         if (calls is { Count: > 0 }) { await ExecuteToolCalls(lease, actor, cp, (JsonArray)cp["pending"]!, agent, exec["mission_id"] as string, stop); return; }
 
+        if (agenda != null) { Wait(lease, "progress_required"); return; }
         CompleteWithReply(lease, actor, cp, cp["final_reply"]!.GetValue<string>());
     }
 
@@ -226,7 +249,16 @@ public sealed class AgentRunner(Platform p)
         if (input["conversation_id"]?.ToString() is string conv && !string.IsNullOrWhiteSpace(text) && cp["replied"] is null)
         {
             try { p.SendFinalReply(actor, lease, conv, text); }
-            catch (DomainException ex) { Fenced(lease, (c, tx) => Platform.LogExec(c, tx, lease.ExecutionId, "error", new JsonObject { ["reply_failed"] = ex.Message }, Ids.Ts(p.Clock.Now))); }
+            catch (DomainException ex)
+            {
+                // A crash may have left a final receipt before authority was
+                // withdrawn. Do not disclose its body or infer non-delivery.
+                var recorded = p.Db.Read(c => Db.Scalar(c, null, """
+                    SELECT 1 FROM idempotency WHERE key=$key AND principal_id=$agent AND command='messages.send'
+                    """, ("$key", lease.ExecutionId + ":final"), ("$agent", actor.PrincipalId))) != null;
+                Complete(lease, "failed", null, (recorded ? "reply_unconfirmed: " : "reply_failed: ") + ex.Code);
+                return;
+            }
         }
         Complete(lease, "completed", text, null);
     }
@@ -305,6 +337,12 @@ public sealed class AgentRunner(Platform p)
     private async Task ExecuteToolCalls(Lease lease, Actor actor, JsonObject cp, JsonArray pending, Dictionary<string, object?> agent, string? missionId, CancellationToken stop)
     {
         var messages = (JsonArray)cp["messages"]!;
+        var agenda = cp["agenda"] as JsonObject;
+        if (agenda != null && (pending.Count != 1 || pending[0] is not JsonObject))
+        { Wait(lease, "progress_required"); return; }
+        // Server checkpoint, scoped to this execution. Model call IDs change on retries.
+        if (cp["effects"] is not JsonObject effects) cp["effects"] = effects = new();
+        if (cp["observations"] is not JsonObject seen) cp["observations"] = seen = new();
         foreach (var call in pending.OfType<JsonObject>())
         {
             if (call["state"]?.ToString() == "done") continue;
@@ -322,6 +360,25 @@ public sealed class AgentRunner(Platform p)
             }
             else command = fn.Replace("__", ".");
 
+            if (agenda != null && (command != "missions.create" || !JsonNode.DeepEquals(args, Platform.NextMission(agenda))))
+            { Wait(lease, "progress_required"); return; }
+            var identity = (JsonObject)args.DeepClone();
+            // Same normalization as ExecuteCore. Transport keys are not new intent.
+            identity.Remove("approval_id");
+            identity.Remove("idempotency_key");
+            foreach (var k in identity.Where(pair => pair.Value == null).Select(pair => pair.Key).ToList()) identity.Remove(k);
+            var effect = Ids.Sha256(command + "\n" + J.Canonical(identity));
+            var writes = p.Commands.TryGetValue(command, out var definition) && definition.Mode != Mode.Query;
+            var uncertainExternal = definition?.Mode == Mode.External && IsExternalEffect(command, args);
+            // A reversible edit can restore a prior value after an intervening edit.
+            // Track the last write per target and the transitions already observed.
+            var targetKey = definition?.Mode == Mode.Mutate && J.Opt(identity, "id") is string idTarget
+                ? Ids.Sha256(command.Split('.')[0] + "\n" + idTarget)
+                : command == "files.write" ? Ids.Sha256(command + "\n" + J.Canonical(identity["workspace"]) + "\n" + J.Canonical(identity["path"])) : effect;
+            var prior = effects[targetKey] as JsonObject;
+            var transition = Ids.Sha256(effect + "\nok\n" + J.Canonical(prior?["effect"]));
+            var unresolved = effects[effect]?["status"]?.ToString() == "indeterminate";
+            var recovering = call["state"]?.ToString() == "started";
             if (PauseDelivery(lease)) return;
             if (p.LocalMissions != null && (command != "missions.submit" || missionId == null ||
                 args["id"] is not JsonValue target || !target.TryGetValue<string>(out var mission) || mission != missionId))
@@ -329,18 +386,31 @@ public sealed class AgentRunner(Platform p)
             if (!p.DeliveryTool(lease.ExecutionId, command, args))
             { output = new JsonObject { ["error"] = "outside_delivery" }; status = "denied"; goto record; }
             var allowed = J.A(agent["tools"] as string).Select(x => x!.ToString()).ToList();
-            var resumed = call["state"]?.ToString() == "started";
+            if (writes && !recovering && (unresolved || prior?["effect"]?.ToString() == effect || seen.ContainsKey(transition)))
+            {
+                // Never replay old content (authority may have changed).
+                status = "duplicate";
+                output = new JsonObject { ["error"] = unresolved ? "reconciliation_required" : "effect_already_recorded" };
+                goto record;
+            }
             if (call["approval_id"]?.ToString() is string apr)
             {
-                var st = p.Db.Read(c => Db.Scalar(c, null, "SELECT state FROM approvals WHERE id=$i", ("$i", apr)) as string);
-                if (st == "pending") { Wait(lease, "approval: waiting for decision on " + apr); return; }
+                string? st = null;
+                Fenced(lease, (c, tx) =>
+                {
+                    st = Db.Scalar(c, tx, "SELECT state FROM approvals WHERE id=$i AND execution_id=$e AND requester_id=$a",
+                        ("$i", apr), ("$e", lease.ExecutionId), ("$a", actor.PrincipalId)) as string;
+                    if (st == "pending") Wait(c, tx, lease, Platform.ApprovalWait(apr));
+                });
+                if (st == "pending") { p.NotifyEvents(); return; }
+                if (st == null) { output = new JsonObject { ["error"] = "approval_mismatch" }; status = "denied"; goto record; }
                 if (st == "rejected") { output = new JsonObject { ["error"] = "approval_rejected", ["approval_id"] = apr }; status = "rejected"; goto record; }
                 if (st == "expired") { output = new JsonObject { ["error"] = "approval_expired", ["approval_id"] = apr }; status = "expired"; goto record; }
                 if (st == "approved") args["approval_id"] = apr;
             }
             if (!fn.StartsWith("custom__") && !allowed.Any(pt => Authz.ActionMatches(pt, command)))
             { output = new JsonObject { ["error"] = "tool_not_enabled", ["message"] = $"'{command}' is not in this agent's tool list" }; status = "denied"; goto record; }
-            if (resumed && p.Commands.TryGetValue(command, out var dd) && dd.Mode == Mode.External && IsExternalEffect(command, args))
+            if (recovering && uncertainExternal)
             {
                 // The process died while an external effect was in flight: never repeat it blindly.
                 output = new JsonObject { ["error"] = "indeterminate", ["message"] = "The previous attempt may or may not have taken effect; reconciliation required before retrying." };
@@ -372,16 +442,23 @@ public sealed class AgentRunner(Platform p)
                 }
                 catch (ApprovalRequiredException ar)
                 {
-                    var id = p.RequestApproval(actor, ar.Action, ar.Scope, ar.Args, $"Agent {agent["name"]} wants to run {ar.Action}");
-                    call["approval_id"] = id;
-                    call["state"] = "intent";
                     Fenced(lease, (c, tx) =>
                     {
+                        var id = p.RequestApproval(c, tx, actor, ar.Action, ar.Scope, ar.Args, $"Agent {agent["name"]} wants to run {ar.Action}");
+                        call["approval_id"] = id;
+                        call["state"] = "intent";
                         Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp WHERE id=$i", ("$cp", J.S(cp)), ("$i", lease.ExecutionId));
                         Platform.LogExec(c, tx, lease.ExecutionId, "approval_requested", new JsonObject { ["tool"] = command, ["approval_id"] = id }, Ids.Ts(p.Clock.Now));
+                        Wait(c, tx, lease, Platform.ApprovalWait(id));
                     });
-                    Wait(lease, "approval: waiting for decision on " + id);
+                    p.NotifyEvents();
                     return;
+                }
+                catch (Exception ex) when (uncertainExternal && ex is TimeoutException or OperationCanceledException or DomainException { Code: "tool_timeout" })
+                {
+                    status = "indeterminate";
+                    output = new JsonObject { ["error"] = "reconciliation_required" };
+                    Fenced(lease, (c, tx) => Journal.Event(c, tx, p.Clock, "execution.reconcile_required", actor, lease.ExecutionId, null, new JsonObject { ["tool"] = command, ["key"] = key }));
                 }
                 catch (DomainException ex) { output = new JsonObject { ["error"] = ex.Code, ["message"] = ex.Message }; status = "error"; }
                 catch (Exception ex) { output = new JsonObject { ["error"] = "internal", ["message"] = ex.Message }; status = "error"; }
@@ -389,6 +466,14 @@ public sealed class AgentRunner(Platform p)
             }
             if (p.Db.Read(c => Db.Scalar(c, null, "SELECT state FROM executions WHERE id=$i", ("$i", lease.ExecutionId)) as string) == "cancelled") { Finish(lease, "cancelled"); return; }
         record:
+            if (writes && status is "ok" or "indeterminate")
+                effects[status == "indeterminate" ? effect : targetKey] = new JsonObject { ["effect"] = effect, ["status"] = status };
+            // Queries may change. Only a new observation, not another call ID, is evidence.
+            var evidence = status == "ok" ? output : (output as JsonObject)?["error"];
+            var observation = writes && status == "ok" ? transition :
+                Ids.Sha256(effect + "\n" + status + "\n" + J.Canonical(evidence));
+            call["progress"] = status != "duplicate" && (recovering || !seen.ContainsKey(observation));
+            if (status != "duplicate") seen[observation] = true;
             var text = p.Secrets.Scrub(J.S(output));
             if (text.Length > 24000) text = text[..24000] + "…(truncated)";
             call["state"] = "done";
@@ -414,6 +499,31 @@ public sealed class AgentRunner(Platform p)
         // Next step is a new job turn: the worker is released between steps.
         Fenced(lease, (c, tx) =>
         {
+            if (agenda != null)
+            {
+                var key = pending[0]!["key"]!.ToString();
+                if (!Platform.ConfirmMission(c, tx, agenda, lease.ExecutionId, key))
+                {
+                    // A conflicting receipt must stay available for reconciliation.
+                    if (Db.Scalar(c, tx, "SELECT 1 FROM idempotency WHERE principal_id=$a AND key=$k",
+                        ("$a", actor.PrincipalId), ("$k", key)) != null) cp["reconcile_key"] = key;
+                    Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp WHERE id=$i", ("$cp", J.S(cp)), ("$i", lease.ExecutionId));
+                    Wait(c, tx, lease, "progress_required");
+                    return;
+                }
+                if (agenda["remaining"]!.AsArray().Count == 0)
+                {
+                    Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp WHERE id=$i", ("$cp", J.S(cp)), ("$i", lease.ExecutionId));
+                    Complete(c, tx, lease, "completed", "Missões registradas sem atribuição.", null);
+                    return;
+                }
+            }
+            else if (pending.OfType<JsonObject>().All(item => item["progress"]?.GetValue<bool>() == false))
+            {
+                Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp WHERE id=$i", ("$cp", J.S(cp)), ("$i", lease.ExecutionId));
+                Wait(c, tx, lease, "progress_required");
+                return;
+            }
             Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp, state='queued', updated_at=$n, version=version+1 WHERE id=$i", ("$cp", J.S(cp)), ("$n", Ids.Ts(p.Clock.Now)), ("$i", lease.ExecutionId));
             Db.Exec(c, tx, "UPDATE jobs SET state='queued', run_at=$n, attempts=0, lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
         });
@@ -525,15 +635,17 @@ public sealed class AgentRunner(Platform p)
 
     private void Wait(Lease lease, string reason)
     {
-        Fenced(lease, (c, tx) =>
-        {
-            Db.Exec(c, tx, "UPDATE executions SET state='waiting', wait_reason=$r, updated_at=$n, version=version+1 WHERE id=$i", ("$r", reason), ("$n", Ids.Ts(p.Clock.Now)), ("$i", lease.ExecutionId));
-            Db.Exec(c, tx, "UPDATE jobs SET state='waiting', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
-            Platform.LogExec(c, tx, lease.ExecutionId, "waiting", new JsonObject { ["reason"] = reason }, Ids.Ts(p.Clock.Now));
-            Journal.Event(c, tx, p.Clock, "execution.waiting", null, lease.ExecutionId, null, new JsonObject { ["reason"] = reason });
-            p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "waiting", reason);
-        });
+        Fenced(lease, (c, tx) => Wait(c, tx, lease, reason));
         p.NotifyEvents();
+    }
+
+    private void Wait(SqliteConnection c, SqliteTransaction tx, Lease lease, string reason)
+    {
+        Db.Exec(c, tx, "UPDATE executions SET state='waiting', wait_reason=$r, updated_at=$n, version=version+1 WHERE id=$i", ("$r", reason), ("$n", Ids.Ts(p.Clock.Now)), ("$i", lease.ExecutionId));
+        Db.Exec(c, tx, "UPDATE jobs SET state='waiting', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
+        Platform.LogExec(c, tx, lease.ExecutionId, "waiting", new JsonObject { ["reason"] = reason }, Ids.Ts(p.Clock.Now));
+        Journal.Event(c, tx, p.Clock, "execution.waiting", null, lease.ExecutionId, null, new JsonObject { ["reason"] = reason });
+        p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "waiting", reason);
     }
 
     private void Requeue(Lease lease, DateTimeOffset at, string reason)
@@ -550,15 +662,17 @@ public sealed class AgentRunner(Platform p)
 
     private void Complete(Lease lease, string state, string? result, string? error)
     {
-        Fenced(lease, (c, tx) =>
-        {
-            Db.Exec(c, tx, "UPDATE executions SET state=$s, result=$r, error=$e, wait_reason=NULL, updated_at=$n, version=version+1 WHERE id=$i", ("$s", state), ("$r", result), ("$e", error), ("$n", Ids.Ts(p.Clock.Now)), ("$i", lease.ExecutionId));
-            Db.Exec(c, tx, "UPDATE jobs SET state='done', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
-            Platform.LogExec(c, tx, lease.ExecutionId, state, new JsonObject { ["result"] = result is null ? null : Platform.Truncate(result, 4000), ["error"] = error }, Ids.Ts(p.Clock.Now));
-            Journal.Event(c, tx, p.Clock, "execution." + state, null, lease.ExecutionId, null, new JsonObject { ["error"] = error });
-            if (state == "failed") p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "failed", error);
-        });
+        Fenced(lease, (c, tx) => Complete(c, tx, lease, state, result, error));
         p.NotifyEvents();
+    }
+
+    private void Complete(SqliteConnection c, SqliteTransaction tx, Lease lease, string state, string? result, string? error)
+    {
+        Db.Exec(c, tx, "UPDATE executions SET state=$s, result=$r, error=$e, wait_reason=NULL, updated_at=$n, version=version+1 WHERE id=$i", ("$s", state), ("$r", result), ("$e", error), ("$n", Ids.Ts(p.Clock.Now)), ("$i", lease.ExecutionId));
+        Db.Exec(c, tx, "UPDATE jobs SET state='done', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE id=$j", ("$n", Ids.Ts(p.Clock.Now)), ("$j", lease.JobId));
+        Platform.LogExec(c, tx, lease.ExecutionId, state, new JsonObject { ["result"] = result is null ? null : Platform.Truncate(result, 4000), ["error"] = error }, Ids.Ts(p.Clock.Now));
+        Journal.Event(c, tx, p.Clock, "execution." + state, null, lease.ExecutionId, null, new JsonObject { ["error"] = error });
+        if (state == "failed") p.ApplyMissionFromExecution(c, tx, lease.ExecutionId, "failed", error);
     }
 
     private void Finish(Lease lease, string jobState)

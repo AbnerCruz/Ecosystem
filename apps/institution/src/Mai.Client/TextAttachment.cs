@@ -109,8 +109,8 @@ internal sealed partial class ThreadView
 
     private void UpdateAttach()
     {
-        _attach.IsVisible=_host.SelectText!=null || TopLevel.GetTopLevel(this)?.StorageProvider.CanOpen==true;
-        var label=CanAttachPdf ? "Anexar texto, Markdown ou PDF" : "Anexar texto ou Markdown";
+        _attach.IsVisible=CanPickFile || HasPersonalMissions;
+        var label=HasPersonalMissions ? "Adicionar ao rascunho" : CanAttachPdf ? "Anexar texto, Markdown ou PDF" : "Anexar texto ou Markdown";
         AutomationProperties.SetName(_attach,label);
         ToolTip.SetTip(_attach,label);
         _attach.IsEnabled=_state.Pdf==null && _ready && !_sending && !_choosing && !_confirmedUnsaved && _state.Pending==null;
@@ -164,8 +164,8 @@ internal sealed partial class ThreadView
                     _state.Draft!=draft || !_state.FitsWith(candidate)) return;
                 if (data.File!=null && !CanAttachPdf) return;
                 ClosePreview();
+                IncludeAudience(recipients);
                 _state.Pdf=data.File;
-                _state.Audience=AudienceOf(recipients);
                 _draft.Text=candidate;
                 if(data.File==null && _state.Draft==candidate)
                     _state.Insertion=new(data.Name,draft.Length,candidate.Length);

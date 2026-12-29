@@ -147,7 +147,11 @@ public sealed partial class Platform
     {
         var amounts = new Dictionary<string, decimal> { ["tokens"] = estIn + maxOut };
         var policy = provider["cost_policy"] as string ?? "unknown";
-        if (policy == "unknown") return (null, "cost_unknown: provider price is not declared; set cost_policy 'priced' or 'declared_free'");
+        if (policy is not ("priced" or "declared_free")) return (null, "cost_unknown: provider price is not declared; set cost_policy 'priced' or 'declared_free'");
+        if (policy == "priced" && (string.IsNullOrWhiteSpace(provider["currency"] as string) ||
+            string.Equals((provider["currency"] as string)?.Trim(), "tokens", StringComparison.OrdinalIgnoreCase) ||
+            Cost(provider, estIn, maxOut) <= 0))
+            return (null, "cost_unknown: verify pricing or explicitly declare a free provider");
         if (policy == "priced") amounts[(string)provider["currency"]!] = Cost(provider, estIn, maxOut);
         // A refusal is a normal return, so the caller commits the transaction.
         // Validate every scope before writing the first hold.
@@ -162,6 +166,9 @@ public sealed partial class Platform
                 if ((long)acc["hard"]! == 1 && avail < amt) return (null, $"budget_insufficient: {scope} has {DecS(avail)} {unit}, step needs up to {DecS(amt)}");
                 planned.Add((acc, unit, amt));
             }
+        if (policy == "priced" && !planned.Any(a => a.Unit == (string)provider["currency"]! &&
+            (long)a.Account["hard"]! == 1))
+            return (null, "budget_required: hard monetary account");
         var holds = new List<Hold>();
         foreach (var (acc, unit, amt) in planned)
         {
@@ -172,6 +179,32 @@ public sealed partial class Platform
             holds.Add(new Hold(rid, (string)acc["id"]!, amt, unit));
         }
         return (holds, null);
+    }
+
+    // Recheck all applicable limits after reservation, immediately before dispatch.
+    internal static bool WorkerHoldsCurrent(SqliteConnection c, SqliteTransaction tx,
+        string execution, string agent, List<Hold> holds, string? currency = null)
+    {
+        var remaining = holds.ToDictionary(h => h.AccountId);
+        foreach (var scope in BudgetScopes(c, tx, agent))
+        foreach (var unit in currency == null ? new[] { "tokens" } : new[] { "tokens", currency })
+        {
+            var account = Db.Row(c, tx, """
+                SELECT id,state,hard,balance,reserved FROM resource_accounts
+                WHERE scope=$scope AND unit=$unit
+                """, ("$scope", scope), ("$unit", unit));
+            if (account == null) continue;
+            if (!remaining.Remove((string)account["id"]!, out var hold) ||
+                account["state"] is not "active" || Dec(account["reserved"]) < hold.Amount ||
+                (long)account["hard"]! == 1 && Dec(account["balance"]) < Dec(account["reserved"]) ||
+                Db.Scalar(c, tx, """
+                    SELECT 1 FROM reservations WHERE id=$id AND account_id=$account
+                    AND execution_id=$run AND state='held' AND amount=$amount
+                    """, ("$id", hold.ReservationId), ("$account", hold.AccountId),
+                    ("$run", execution), ("$amount", DecS(hold.Amount))) == null)
+                return false;
+        }
+        return remaining.Count == 0;
     }
 
     internal static decimal Cost(Dictionary<string, object?> provider, long inTok, long outTok)

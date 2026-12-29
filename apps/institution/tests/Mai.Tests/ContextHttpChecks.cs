@@ -15,7 +15,7 @@ internal sealed partial class Fixture
         internal override ContextHttpProfile Profile => profile;
         internal override ContextPerson Viewer => person;
         internal override CancellationToken Ended => ended;
-        internal int Requests;
+        internal int Requests, ProfileRequests;
         internal string? LastRoom;
         internal int LastStatus;
         internal long BodyLength;
@@ -46,6 +46,8 @@ internal sealed partial class Fixture
                 ctx.Request.Headers[ContextJson.GuidanceHeader]=guidance.Single();
             if (request.Headers.TryGetValues(ContextJson.CompareHeader, out var comparison))
                 ctx.Request.Headers[ContextJson.CompareHeader] = comparison.Single();
+            if(request.Headers.TryGetValues(ContextJson.ProfileHeader,out var profileIds))
+                { ProfileRequests++; ctx.Request.Headers[ContextJson.ProfileHeader]=profileIds.Single(); }
             if (request.Headers.TryGetValues(ContextJson.AgentHeader, out var agents))
                 ctx.Request.Headers[ContextJson.AgentHeader] = agents.Single();
             if (request.Headers.TryGetValues(ContextJson.VersionHeader, out var versions))
@@ -61,6 +63,11 @@ internal sealed partial class Fixture
             await handle(ctx);
             LastStatus = ctx.Response.StatusCode;
             BodyLength = result.Length;
+            if(request.Headers.Contains(ContextJson.ProfileHeader))
+            {
+                var payload=System.Text.Encoding.UTF8.GetString(result.ToArray());
+                Check(!payload.Contains("private_") && !payload.Contains("missions.get") && !payload.Contains("Externo"),"redacted response");
+            }
             if (DropReceipt && LastStatus == 200 && ctx.Request.Headers.ContainsKey("Idempotency-Key"))
             {
                 DroppedKey=Guid.Parse(ctx.Request.Headers["Idempotency-Key"].ToString());
@@ -236,6 +243,44 @@ internal sealed partial class Fixture
         Check(writes.Requests>0 && Queued==0, "only a capacity check");
     }
 
+    internal async Task CheckEvidenceScope()
+    {
+        PrepareBoard();
+        DeliveryCase();
+        await Respond(OrgOp.Submit,title:"Catálogo",detail:"Ficha da coleção",self:true);
+        await Respond(OrgOp.Accept);
+        var file=db.Execute(owner,"artifacts.create",new(){["name"]="Ficha de revisão",["content"]="Registro",
+            ["organization_id"]=boardOrg})!["id"]!.ToString();
+        var task=db.Execute(owner,"missions.create",new(){["title"]="Conferência",["organization_id"]=boardOrg,
+            ["assignee_id"]=peer.PrincipalId,["requires_human_acceptance"]=true,["requires_evidence"]=true})!["id"]!.ToString();
+        db.Execute(peer,"missions.submit",new(){["id"]=task,["result"]="Ficha conferida",["evidence"]=new System.Text.Json.Nodes.JsonArray(file)});
+        const string note="Página de abertura";
+        await Respond(OrgOp.Submit,"assigned",items:[new("Capa",0,"Revisão editorial",note)]);
+        using var read=new CancellationTokenSource();
+        var binding=Bound(me,"fixture");
+        var (policy,auth)=TestReader(binding,read.Token);
+        var reader=new ContextHttpProfile(policy.Policy,new(policy.Policy.Origin,"read"),binding.Issuer,Instance);
+        var handle=ContextHttpHandler.Prepare(db,reader,policy,(_,_)=>Task.FromResult<IContextProof?>(auth))!;
+        using var channel=new MemoryChannel(reader,auth.Bound.Viewer,read.Token,handle);
+        var session=ContextHttpSession.Prepare(reader,channel)!.Open(auth.Bound.Viewer,read.Token)!;
+        var visible=await session.ResultAsync(orgRoom,theirs,default);
+        Check(visible.Missions.Single(m=>m.Id==theirs).Parts!.Single().Evidence==note &&
+            !JsonSerializer.Serialize(visible).Contains(file),"only contextual evidence");
+        ExpireMembership(true);
+        try { await session.ResultAsync(orgRoom,theirs,default); throw new Exception("expired membership"); }
+        catch(UnauthorizedAccessException) { Check(channel.LastStatus==403 && channel.BodyLength==0,"empty response"); }
+        try { db.Execute(me,"missions.review",new(){["id"]=task,["decision"]="accept"}); throw new Exception("expired artifact access"); }
+        catch(Institution.Core.DomainException e) when(e.Code=="invalid_evidence") {}
+        Check(db.Execute(owner,"missions.get",new(){["id"]=task})!["state"]!.ToString()=="review" && Queued==0,"review preserved");
+        ExpireMembership(false);
+        db.Execute(me,"missions.review",new(){["id"]=task,["decision"]="accept"});
+        await Respond(OrgOp.Accept,"assigned",self:true);
+        var accepted=await session.ResultAsync(orgRoom,theirs,default);
+        Check(accepted.Missions.Single(m=>m.Id==theirs).Parts!.Single() is {Accepted:true} part &&
+            part.Evidence==note && Queued==0,"accepted evidence restored");
+        Console.WriteLine("PASS SQLite HTTP evidence, membership expiry, empty 403, review held, restored receipt, zero jobs");
+    }
+
     internal async Task CheckResultReview(Func<ManagementFactory,Action,Task> journey)
     {
         PrepareBoard();
@@ -317,7 +362,29 @@ internal sealed partial class Fixture
         PrepareBoard();
         AuthorizeBoard();
         db.Execute(owner,"memberships.add",new(){["principal_id"]=lia.PrincipalId,["organization_id"]=boardOrg,["role"]="Produção"});
+        bool roster=scenario=="--team-choice";
+        string AddClara(string role)
+        {
+            var id=db.Execute(owner,"principals.create_human",new(){["name"]="Clara"})!["id"]!.ToString();
+            db.Execute(owner,"memberships.add",new(){["principal_id"]=id,["organization_id"]=boardOrg,["role"]=role});
+            db.Execute(owner,"conversations.add_participant",new(){["conversation_id"]=orgRoom,["principal_id"]=id});
+            return id;
+        }
+        var curator=roster ? AddClara("Pesquisa"):null;
+        if(roster)
+            foreach(var name in new[]{"Imagem","Texto","Créditos","Arquivo","Som"})
+                db.Execute(owner,"agents.create",new(){["name"]=name,["home_org_id"]=boardOrg});
         bool rename=scenario=="--rename-open";
+        string? tools=null,runs=null;
+        if(scenario=="--agent-workload")
+        {
+            tools=ManagementGrant("tools.list");
+            runs=ManagementGrant("executions.read");
+            var agent=db.Db.Read(c=>(string)Db.Scalar(c,null,
+                "SELECT assignee_id FROM missions WHERE organization_id=$o AND title='Revisar legendas'",("$o",boardOrg))!);
+            foreach(var title in new[]{"Conferir títulos","Conferir autoria"})
+                db.Execute(owner,"missions.create",new(){["organization_id"]=boardOrg,["title"]=title,["assignee_id"]=agent});
+        }
         if(scenario=="--agent-options")
         {
             string Agent(string name,string org)=>db.Execute(owner,"agents.create",new(){["name"]=name,
@@ -339,7 +406,7 @@ internal sealed partial class Fixture
         void Allow()=>grant=db.Execute(owner,"grants.create",new(){["subject_id"]=me.PrincipalId,
             ["scope"]="org:"+boardOrg,["action"]=rename?"missions.update":"missions.assign"})!["id"]!.ToString();
         void Withdraw()=>db.Execute(owner,"grants.revoke",new(){["id"]=grant});
-        if (rename || scenario=="--assign-human")
+        if (roster || rename || scenario=="--assign-human")
         {
             using var write = new CancellationTokenSource();
             var writer = reader with { Policy=new(reader.Policy.Origin,"lab-writer","lab-commands"),
@@ -354,6 +421,15 @@ internal sealed partial class Fixture
             async Task<VisibleMission> Current(string title)=>
                 (await session.ReadAsync(orgRoom,default)).Missions.Single(m=>m.Title==title);
             var before=await Current("Montar exposição");
+            if(roster)
+            {
+                await journey(ManagementHost.Select(Instance,host)!,Allow,()=>AddClara("Produção"));
+                var assigned=await Current(before.Title);
+                Check(!commands.DropReceipt && assigned.Responsible==curator && assigned.State=="ready" &&
+                    db.Db.Read(c=>(long)Db.Scalar(c,null,"SELECT COUNT(*) FROM events WHERE type='mission.assigned' AND subject_id=$m",("$m",before.Id))!)==1 &&
+                    Queued==0,"only the confirmed Clara assigned once");
+                return;
+            }
             await journey(ManagementHost.Select(Instance,host)!,Allow,Withdraw);
             if(rename)
             {
@@ -412,7 +488,12 @@ internal sealed partial class Fixture
             Check(results.Count(v=>v)==1 && (await Current(race.Title)).State=="ready" && Queued==0,"one winner");
             return;
         }
-        await journey(ManagementHost.Select(Instance,new(reader,channel))!,Allow,Withdraw);
+        await journey(ManagementHost.Select(Instance,new(reader,channel))!,Allow,()=>{
+            if(tools!=null) RemoveGrant(tools);
+            if(runs!=null) RemoveGrant(runs);
+            Withdraw();
+        });
+        if(scenario=="--agent-workload") Check(channel.ProfileRequests>=2 && Keys.Count==0,"explicit profile reads only");
         var work=await ContextQuery.Open(db,policy,auth)!.ReadAsync(orgRoom,default);
         Check(work.Missions.Single(m=>m.Title=="Montar exposição") is { State:"open", Responsible:null } &&
             Queued==0,"consultation never assigns or starts");
@@ -461,7 +542,41 @@ internal sealed partial class Fixture
         };
     }
 
-    internal async Task CheckAgentState(bool cycle,bool approval,Func<ManagementFactory,Action,Action,Action,Task> journey)
+    internal async Task QueryProfiles(Func<ManagementFactory,Action,Action,Task> journey)
+    {
+        PrepareBoard(); AuthorizeBoard();
+        string AddAgent(string name,string org,string tool)=>db.Execute(owner,"agents.create",new(){
+            ["name"]=name,["home_org_id"]=org,["instructions"]="private_instruction",
+            ["tools"]=new System.Text.Json.Nodes.JsonArray("missions.get",tool),
+            ["activation"]=new System.Text.Json.Nodes.JsonObject{["on_message"]=false,["on_mission"]=false}})!["id"]!.ToString();
+        var agent=AddAgent("Pesquisa",boardOrg,"organizations.get");
+        var other=AddAgent("Externo",db.Execute(owner,"organizations.create",new(){["name"]="Externa"})!["id"]!.ToString(),"agents.get");
+        var custom=AddAgent("Arquivo",boardOrg,"private_custom");
+        var binding=Bound(me,"fixture");
+        using var read=new CancellationTokenSource();
+        var (policy,auth)=TestReader(binding,read.Token);
+        var reader=new ContextHttpProfile(policy.Policy,new(policy.Policy.Origin,"read"),binding.Issuer,Instance);
+        var handle=ContextHttpHandler.Prepare(db,reader,policy,(_,_)=>Task.FromResult<IContextProof?>(auth))!;
+        using var channel=new MemoryChannel(reader,auth.Bound.Viewer,read.Token,handle);
+        var board=(ContextConsultation)ContextHttpSession.Prepare(reader,channel)!.Bind(binding,read.Token)!;
+        async Task Hidden(string target)
+        {
+            var view=await board.ReadProfileAsync(binding,orgRoom,target,default);
+            Check(view.People.All(p=>p.Agent?.Queries==null && p.Id!=other),"no unauthorized projection");
+        }
+        await Hidden(agent);
+        var grant=ManagementGrant("tools.list");
+        await Hidden(other); await Hidden(custom);
+        var profileView=await board.ReadProfileAsync(binding,orgRoom,agent,default);
+        Check(profileView.People.Single(p=>p.Agent?.Queries!=null).Id==agent,"only requested agent");
+        Check((await board.ReadAsync(binding,orgRoom,default)).People.All(p=>p.Agent?.Queries==null),"no directory exposure");
+        int before=channel.ProfileRequests;
+        await journey(ManagementHost.Select(Instance,new(reader,channel))!,()=>RemoveGrant(grant),
+            ()=>Check(channel.ProfileRequests==before,"human profile sends no agent header"));
+        await Hidden(agent);
+        Check(Queued==0 && Changes==0 && Keys.Count==0,"read only");
+    }
+    internal async Task CheckAgentState(bool cycle,bool approval,bool progress,Func<ManagementFactory,Action,Action,Action,Task> journey)
     {
         PrepareBoard();
         AuthorizeBoard();
@@ -476,11 +591,14 @@ internal sealed partial class Fixture
             ["scope"]="org:"+boardOrg,["action"]="executions.read"})!["id"]!.ToString();
         void Withdraw()=>db.Execute(owner,"grants.revoke",new(){["id"]=grant});
         // Historical fixture only. No jobs, provider, worker or active lease.
-        void Waiting()=>db.Db.Write((c,t)=>Db.Exec(c,t,"""
+        void Waiting()=>db.Db.Write((c,t)=>{
+            if(progress) Db.Exec(c,t,"UPDATE missions SET state='blocked',result='progress_required' WHERE organization_id=$o AND title='Revisar legendas'",("$o",boardOrg));
+            return Db.Exec(c,t,"""
             INSERT INTO executions(id,agent_id,mission_id,trigger,correlation_id,state,wait_reason,created_at,updated_at)
-            SELECT 'test_wait',assignee_id,id,'manual','test','waiting','budget_required: hard agent tokens',$n,$n
+            SELECT 'test_wait',assignee_id,id,'manual','test','waiting',$reason,$n,$n
             FROM missions WHERE organization_id=$o AND title='Revisar legendas'
-            """,("$o",boardOrg),("$n",Institution.Core.Ids.Ts(db.Clock.Now))));
+            """,("$o",boardOrg),("$reason",progress?"progress_required":"budget_required: hard agent tokens"),("$n",Institution.Core.Ids.Ts(db.Clock.Now)));
+        });
         Check(ContextQuery.Observe("running",false,"date",null).State=="unconfirmed" &&
             ContextQuery.Observe("running",true,"date",null).State=="running" &&
             ContextQuery.Observe("waiting",false,"date","credentials_missing: private").Block=="provider",

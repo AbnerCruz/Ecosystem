@@ -57,10 +57,27 @@ internal sealed class LocalFiles : IConversationFiles
                     Db.Exec(x.C,x.Tx,"INSERT INTO mai_local_files VALUES ($p,$k,$r,$n,$h,$b)",
                         ("$p",actor.PrincipalId),("$k",intent),("$r",room),("$n",pdf.Name),("$h",pdf.Hash),("$b",pdf.Bytes));
                 }
-                else if((string)prior["room"]! != room || (string)prior["name"]! != pdf.Name || (string)prior["hash"]! != pdf.Hash)
+                else if(Db.Scalar(x.C,x.Tx,"SELECT 1 FROM idempotency WHERE principal_id=$p AND key=$k",
+                    ("$p",actor.PrincipalId),("$k",intent))==null ||
+                    (string)prior["room"]! != room || (string)prior["name"]! != pdf.Name || (string)prior["hash"]! != pdf.Hash)
                     throw new InvalidDataException();
             }) as JsonObject ?? throw new InvalidDataException();
-            receipt["file_sha256"]=pdf.Hash;
+            // Reconcile the canonical message receipt with its committed attachment, including on replay.
+            receipt["file_sha256"]=host.Db.Read(c=>{
+                var x=new Ctx(host,actor,c,null);
+                Require(x,b,chat);
+                var row=Db.Row(c,null,"SELECT f.name,f.hash,f.bytes "+Join+
+                    " AND f.owner=$p AND f.request=$k AND m.body=$body AND m.seq=$seq"+
+                    " AND json_extract(i.result,'$.seq')=m.seq AND json_extract(i.result,'$.conversation_id')=f.room",
+                    ("$r",room),("$m",receipt["id"]!.ToString()),("$p",actor.PrincipalId),("$k",intent),
+                    ("$body",body),("$seq",receipt["seq"]!.GetValue<long>())) ?? throw new InvalidDataException();
+                var saved=new PdfPart((string)row["name"]!,(byte[])row["bytes"]!,(string)row["hash"]!);
+                if (!saved.Valid() || saved.Name!=pdf.Name || saved.Hash!=pdf.Hash ||
+                    !saved.Bytes.AsSpan().SequenceEqual(pdf.Bytes)) throw new InvalidDataException();
+                ct.ThrowIfCancellationRequested();
+                Require(x,b,chat);
+                return saved.Hash;
+            });
             return (JsonNode)receipt;
         },ct);
     }

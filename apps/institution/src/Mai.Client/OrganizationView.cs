@@ -66,6 +66,30 @@ internal sealed partial class ThreadView
     private Action? _cancelChoice;
     private Mai.Context.MissionRename? _renameCheck, _renameDraft;
     private string? _compareMission;
+    private string _agentFilter="";
+    // Keep only navigation and filter state. Re-read both views under current authority.
+    private (string[] Path,string? Comparison)? _profileOrigin;
+    private static bool SameLabel(string left,string right)
+    {
+        static string Clean(string s)=>string.Join(" ",s.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
+        return System.Globalization.CultureInfo.GetCultureInfo("pt-BR").CompareInfo.Compare(Clean(left),Clean(right),
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace)==0;
+    }
+
+    private static string MemberName(OrgMember person,OrgMember[] directory)=>
+        directory.Any(other=>other.Id!=person.Id && SameLabel(person.Name,other.Name))
+            ? person.Name+" · "+person.Role : person.Name;
+
+    private static bool Ambiguous(OrgMember person,OrgMember[] directory)=>directory.Any(other=>
+        other.HumanCandidate && other.Id!=person.Id && SameLabel(person.Name,other.Name) && SameLabel(person.Role,other.Role));
+
+    private void InspectAgent(string id,string? comparison=null)
+    {
+        _profileOrigin=(_path.ToArray(),comparison);
+        _path.Clear();
+        _members=_agentProfile=true;
+        _personId=id;
+    }
     private (string Mission,string Person,long Version)? _assignmentCheck;
     private Grid? _board;
     private CancellationTokenRegistration _contextEnd;
@@ -73,7 +97,7 @@ internal sealed partial class ThreadView
     private OrgView? _snapshot;
     private bool _timeline, _guidance, _resultView;
     private readonly Stack<string> _path=new();
-    private bool _members;
+    private bool _members, _agentProfile;
     private string? _teamId,_personId;
     private bool _allWork;
     private string? _roleId;
@@ -126,6 +150,7 @@ internal sealed partial class ThreadView
     private void CloseBoard()
     {
         if (_board==null) return;
+        _directBoard=false;
         _cancelChoice=null;
         _assignmentCheck=null;
         _contextEnd.Dispose();
@@ -140,7 +165,7 @@ internal sealed partial class ThreadView
         _snapshot=null;
         _path.Clear(); _resultView=_guidance=_timeline=false; _resources=false;
         _compareMission=null; _renameCheck=_renameDraft=null;
-        _members=false; _peopleQuery=""; _allWork=false; _teamId=_personId=null;
+        _profileOrigin=null; _agentFilter=""; _members=false; _peopleQuery=""; _allWork=false; _teamId=_personId=null;
         _browsers.Clear();
         _info.Children.Remove(_board);
         _reviewDrafts.Clear();
@@ -166,6 +191,14 @@ internal sealed partial class ThreadView
             else if(_timeline) _timeline=false;
             else if(_resources) _resources=false;
             else if(_path.Count>0) _path.Pop();
+            else if(_profileOrigin is {} origin)
+            {
+                _profileOrigin=null;
+                _personId=null;
+                _members=_agentProfile=false;
+                _compareMission=origin.Comparison;
+                foreach(var id in origin.Path.Reverse()) _path.Push(id);
+            }
             else if(_allWork) _allWork=false;
             else if(_personId!=null) _personId=null;
             else if(_teamId!=null) _teamId=null;
@@ -176,6 +209,7 @@ internal sealed partial class ThreadView
         {
             StoreReviewDrafts();
             if(_draftsChanged) DrawBoard(_snapshot);
+            else if(_directBoard) CloseInfo();
             else CloseBoard();
         }
     }
@@ -199,7 +233,9 @@ internal sealed partial class ThreadView
         try
         {
             if(!SupportsManagement()) throw new UnauthorizedAccessException();
-            var data=_resultView && _path.TryPeek(out var observed) && source is ContextConsultation consultation
+            var data=_members && _agentProfile && _path.Count==0 && _personId is {} agentId && source is ContextConsultation profiles
+                ? await profiles.ReadProfileAsync(_inbox.BoundAccount,_room,agentId,pending.Token)
+                : _resultView && _path.TryPeek(out var observed) && source is ContextConsultation consultation
                 ? await consultation.ReadResultAsync(_inbox.BoundAccount,_room,observed,pending.Token)
                 : _guidance && _path.TryPeek(out var guided)
                 ? await source.ReadGuidanceAsync(_inbox.BoundAccount,_room,guided,pending.Token)
@@ -253,7 +289,7 @@ internal sealed partial class ThreadView
                     if(latest.Version==check.Version && latest.Person==null && data.Assignments!=null &&
                         data.People.Any(p=>p.Id==check.Person && p.HumanCandidate)) _assignmentCheck=check;
                     _orgNotice=latest.Person==check.Person && latest.Version>check.Version
-                        ? "Responsável confirmado · "+latest.Assignee
+                        ? "Responsável confirmado · "+MemberName(data.People.Single(p=>p.Id==check.Person),data.People)
                         : latest.Version!=check.Version ? "A missão mudou. Confira os dados atuais."
                         : "Atribuição sem confirmação. Confira a missão antes de tentar novamente.";
                 }
@@ -269,7 +305,7 @@ internal sealed partial class ThreadView
             _editing=null;
             _snapshot=null;
             _path.Clear(); _resultView=_guidance=_timeline=false; _resources=false;
-            _members=false; _peopleQuery=""; _allWork=false; _teamId=_personId=null;
+            _profileOrigin=null; _agentFilter=""; _members=false; _peopleQuery=""; _allWork=false; _teamId=_personId=null;
             StoreReviewDrafts();
             _draftsChanged=false;
             _browsers.Clear();
@@ -414,6 +450,7 @@ internal sealed partial class ThreadView
         static string RunText(Mai.Context.RunObservation? run)=>run?.State switch {
             null or "unconfirmed"=>"Execução sem confirmação",
             "none"=>"Nenhuma execução registrada nesta atribuição",
+            "waiting" when run.Block=="progress"=>"Sem avanço · Revise o plano fora desta conversa.",
             "waiting" when run.Block=="approval"=>"Execução em espera · A decisão cabe ao titular fora desta conversa.",
             "failed" when run.Block=="approval_expired"=>"Execução encerrada · O pedido de autorização expirou.",
             "waiting" when run.Block=="budget"=>"Última execução em espera por limite de recursos",
@@ -421,16 +458,18 @@ internal sealed partial class ThreadView
                 "dependency"=>" · Dependência pendente",
                 "provider"=>" · Provedor indisponível",_=>""})
         };
-        void AgentDetails(Mai.Context.AgentSetup agent)
+        static string MissionStart(Mai.Context.AgentSetup agent)=>agent.Automatic?
+            "Início automático em missões configurado":"Início automático em missões desativado";
+        void AgentDetails(Mai.Context.AgentSetup agent,bool profile=false)
         {
             var note=Label(Setup(agent),15,Muted,wrap:true);
             note.Name="AgentSetup";
             body.Children.Add(note);
-            var auto=agent.Automatic?"Início automático configurado":"Início automático desativado";
+            var auto=MissionStart(agent);
             var limit=agent.MaxSteps==1?"1 passo":agent.MaxSteps+" passos";
-            body.Children.Add(Label(auto+" · "+"Limite de "+limit+" por execução",14,Muted,wrap:true));
+            body.Children.Add(Label(profile?auto+"\nConfiguração por etapas · "+limit:auto,14,Muted,wrap:true));
         }
-        if(assignedAgent==null && !_resources && !_timeline && active?.Closed()!=true)
+        if(assignedAgent==null && personView?.LocalOnly!=true && !(active==null && data.People.Any(p=>p.Agent!=null)) && !_resources && !_timeline && active?.Closed()!=true)
             body.Children.Add(Label("Atribuições e etapas registradas. Execução atual sem confirmação.",14,Muted,wrap:true));
         string DeadlineText(OrgMission m)
         {
@@ -447,6 +486,11 @@ internal sealed partial class ThreadView
         bool NeedsAttention(OrgMission m)=>!m.Closed() && blocked.Contains(m.Id);
         string Status(OrgMission m)
         {
+            if(m.State=="review" && m.Dependencies.Any(id=>data.Missions.Any(d=>d.Id==id && d.State!="done")))
+                return "Em revisão · Aceite aguarda etapa";
+            if(m.State=="blocked" && m.Dependencies.Length>0 &&
+                m.Dependencies.All(id=>data.Missions.Any(d=>d.Id==id && d.State=="done")))
+                return "Bloqueada · Dependências concluídas";
             if(NeedsAttention(m)) return m.State=="blocked"?"Bloqueada":"Bloqueada por etapa anterior";
             if (_reviewDrafts.TryGetValue(m.Id,out var draft))
                 return draft.Op switch {
@@ -468,7 +512,7 @@ internal sealed partial class ThreadView
         bool Available(OrgMission m)=>(m.State=="open" && m.Person==null && !m.HiddenAssignee ||
             m.State=="ready" && m.Person==data.Binding.PrincipalId) &&
             m.Dependencies.All(id=>data.Missions.Any(d=>d.Id==id && d.State=="done"));
-        string Owner(OrgMission m)=>data.People.FirstOrDefault(p=>p.Id==m.Person)?.Name??m.Assignee;
+        string Owner(OrgMission m)=>data.People.FirstOrDefault(p=>p.Id==m.Person) is {} p ? MemberName(p,data.People):m.Assignee;
         string Progress(OrgMission[] work)
         {
             if(work.Length==0) return "Sem missões visíveis";
@@ -479,11 +523,13 @@ internal sealed partial class ThreadView
                 (stopped>0?$" · {stopped} com bloqueio":"")+(waiting>0?$" · {waiting} em espera":"")+(review>0?$" · {review} em revisão":"");
         }
         string Teams(string id)=>string.Join(", ",controls?.Units.Where(t=>t.Includes(id)).Select(t=>t.Name)??[]);
+        OrgRestriction? ToolList(string id)=>Can(OrgOp.RemoveTools)
+            ? controls!.Restrictions.SingleOrDefault(r=>r.Op==OrgOp.RemoveTools && r.Person==id) : null;
         Button PersonCard(OrgMember person,OrgMission[] work)
         {
             var profile=controls?.Profiles.SingleOrDefault(p=>p.Id==person.Id);
             var functions=controls?.Links.Where(l=>l.Person==person.Id).Select(l=>l.Role)??[];
-            string caption=string.Join(" · ",functions.Prepend(person.Role).Distinct())+
+            string caption=string.Join(" · ",functions.Prepend(person.Role=="member" ? person.Agent==null?"Integrante":"Agente" : person.Role).Distinct())+
                 (profile==null?"":$" · Instruções v{profile.Revision}");
             if(team!=null)
             {
@@ -497,16 +543,19 @@ internal sealed partial class ThreadView
             }
             else if(Teams(person.Id) is {Length:>0} names) caption+="\nSubequipes · "+names;
             if(person.Agent is {} setup) caption+=" · "+Setup(setup);
-            if(team==null || work.Length>0) caption+="\n"+Progress(work);
+            if((team==null || work.Length>0) && !(person.Agent!=null && work.Length==1 && !work[0].Closed())) caption+="\n"+Progress(work);
             var pending=work.Where(m=>!m.Closed()).ToArray();
             if(pending.Length>0)
             {
-                var first=pending.OrderByDescending(NeedsAttention).ThenByDescending(m=>m.State=="review")
+                var first=pending.OrderByDescending(NeedsAttention)
+                    .ThenByDescending(m=>m.Observation is {State:"waiting",Block:"budget"})
+                    .ThenByDescending(m=>m.State=="review")
                     .ThenByDescending(m=>m.Priority).First();
                 caption+="\n"+first.Title+" · "+Status(first);
+                if(person.Agent!=null) caption+="\n"+RunText(first.Observation);
                 if(pending.Length>1) caption+=$" · +{pending.Length-1}";
             }
-            return Entry("OrgMember",person.Name,caption,()=>_personId=person.Id);
+            return Entry("OrgMember",person.Name,caption,()=>{ _personId=person.Id; _agentProfile=person.Agent!=null; });
         }
         void Browse(OrgMission[] missions,bool main)
         {
@@ -522,9 +571,16 @@ internal sealed partial class ThreadView
                     personView==null?Owner(m):TeamOf(m)?.Name??(controls==null?"":"Sem equipe definida");
                 string caption=(main && !m.Closed() && m.Priority!=0?PriorityLabel(m.Priority)+" · ":"")+WorkCaption(m);
                 if(!m.Closed() && data.People.FirstOrDefault(p=>p.Id==m.Person)?.Agent is {} setup)
-                    context+=" · "+(m.Observation is {State:not ("none" or "unconfirmed")} ? RunText(m.Observation) : Setup(setup));
+                    context+=(context==""?"":" · ")+(m.Observation?.State switch {
+                        null or "unconfirmed"=>"Execução sem confirmação",
+                        "none"=>personView==null && (!setup.Active || !setup.HasProvider)?Setup(setup):"Sem execução registrada",
+                        "waiting" when m.Observation.Block=="progress"=>"Sem avanço",
+                        "waiting" when m.Observation.Block=="approval"=>"Aguarda decisão",
+                        "waiting" when m.Observation.Block=="budget"=>"Aguarda recursos",
+                        _=>"Execução · "+MissionRun.Caption(m.Observation.State)
+                    });
                 if(m.Closed() && DateTimeOffset.TryParse(m.Updated,out var at)) caption+=" · "+at.LocalDateTime.ToString("dd/MM/yyyy");
-                if(graph.First(m)) context+=(context==""?"":" · ")+(graph.Waiting(m)==1?"1 etapa aguarda":$"{graph.Waiting(m)} etapas aguardam");
+                if(graph.First(m)) context+=(context==""?"":" · ")+(graph.Waiting(m)==1?"1 etapa depende desta":$"{graph.Waiting(m)} etapas aguardam esta missão");
                 return caption+(context==""?"":"\n"+context)+(m.Parent==null?"":"\n↳ "+ParentTitle(m));
             }
             var current=missions.Where(m=>!m.Closed()).OrderByDescending(m=>main && _reviewDrafts.ContainsKey(m.Id))
@@ -542,8 +598,34 @@ internal sealed partial class ThreadView
             body.Children.Add(Label(personView?.Name??team!.Name,20,bold:true,wrap:true));
             if(personView!=null)
             {
-                if(personView.Agent is {} setup) AgentDetails(setup);
+                if(personView.Agent is {} setup) AgentDetails(setup,profile:true);
                 else body.Children.Add(Label(personView.Role,15,Muted,wrap:true));
+                // Only the local adapter certifies these restricted profiles. Absence
+                // from the projection is not evidence that an agent has no tools.
+                if(ToolList(personView.Id) is {} tools)
+                {
+                    body.Children.Add(Label("Ferramentas do perfil",16,bold:true));
+                    body.Children.Add(Label("Uso bloqueado · Sem permissões ativas",14,Muted,wrap:true));
+                    foreach(var command in tools.Label.Split(", "))
+                        body.Children.Add(Row("Auto,*",Glyph("M6 10 V7 A6 6 0 0 1 18 7 V10 M4 10 H20 V22 H4 Z M12 14 V18",Muted,18),
+                            Label(command,15,wrap:true)));
+                    Edit(OrgOp.RemoveTools,"Revisar remoção de ferramentas",tools.Id);
+                }
+                else if(personView.Agent?.Queries is {} configured)
+                {
+                    var namesOfQueries=new List<string>();
+                    if(configured.Mission) namesOfQueries.Add("Consultar missão");
+                    if(configured.Missions) namesOfQueries.Add("Listar missões");
+                    if(configured.Organization) namesOfQueries.Add("Consultar organização");
+                    if(configured.Agent) namesOfQueries.Add("Consultar agente");
+                    body.Children.Add(Label(namesOfQueries.Count==0?"Nenhuma ferramenta configurada":"Consultas configuradas",16,bold:true,wrap:true));
+                    foreach(var name in namesOfQueries)
+                        body.Children.Add(Row("Auto,*",Glyph("M3 4 H21 V20 H3 Z M7 9 H17 M7 14 H13",Muted,18),Label(name,15,wrap:true)));
+                    body.Children.Add(Label("Uso e histórico indisponíveis nesta consulta.",14,Muted,wrap:true));
+                }
+                else if(personView.LocalOnly || personView.Agent!=null)
+                    body.Children.Add(Label(Can(OrgOp.RemoveTools) && controls!.Profiles.Any(p=>p.Id==personView.Id)
+                        ? "Nenhuma ferramenta configurada" : "Lista de ferramentas indisponível",15,Muted,wrap:true));
                 var names=Teams(personView.Id);
                 if(controls?.Units.Length>0)
                     body.Children.Add(Label(names==""?"Sem subequipe":"Subequipes · "+names,15,wrap:true));
@@ -635,13 +717,15 @@ internal sealed partial class ThreadView
             }
             Edit(OrgOp.CreateUnit,"Criar subequipe");
             body.Children.Add(Label("Pessoas e agentes",16,bold:true));
-            var find=Input("OrgFindPerson","Nome, função, missão ou subequipe");
+            var find=Input("OrgFindPerson",controls?.Restrictions.Any(r=>r.Op==OrgOp.RemoveTools)==true
+                ? "Nome, função, missão ou ferramenta" : "Nome, função, missão ou estado");
             find.Text=_peopleQuery;
             body.Children.Add(find);
             var people=data.People.Select(p=>{
                 var work=data.Missions.Where(m=>m.Person==p.Id).ToArray();
                 var roles=controls?.Units.SelectMany(t=>t.Seats.Where(s=>s.Person==p.Id).Select(s=>s.Label))??[];
-                return (Card:PersonCard(p,work),string.Join(" ",roles.Concat(work.Where(m=>!m.Closed()).Select(m=>m.Title))));
+                return (Card:PersonCard(p,work),string.Join(" ",roles.Append(ToolList(p.Id)?.Label??"").Concat(work.Select(m=>m.Title)).Concat(
+                    work.Where(m=>p.Agent!=null && !m.Closed()).Select(m=>RunText(m.Observation)))));
             }).ToArray();
             var none=Label("Nenhuma pessoa ou agente encontrado.",15,Muted,wrap:true);
             AutomationProperties.SetLiveSetting(none,AutomationLiveSetting.Polite);
@@ -793,7 +877,9 @@ internal sealed partial class ThreadView
                 else if(active.State=="waiting_dependency") body.Children.Add(Label("Confira a etapa bloqueada em Depende de.",15,Muted,wrap:true));
             }
             if(active.Priority!=0) body.Children.Add(Label(PriorityLabel(active.Priority),14,Muted,true));
-            body.Children.Add(Label(active.Person==null?active.Assignee:"Responsável · "+Owner(active),15,wrap:true));
+            if(assignedAgent!=null && !_members)
+                Entry("AssignedProfile",Owner(active),"Perfil e missões do agente",()=>InspectAgent(active.Person!));
+            else body.Children.Add(Label(active.Person==null?active.Assignee:"Responsável · "+Owner(active),15,wrap:true));
             if(assignedAgent!=null)
             {
                 AgentDetails(assignedAgent);
@@ -803,6 +889,16 @@ internal sealed partial class ThreadView
                 run.Name="AgentRun";
                 AutomationProperties.SetLiveSetting(run,AutomationLiveSetting.Polite);
                 body.Children.Add(run);
+                if(active.State=="review" && !active.HasResult && controls==null)
+                    body.Children.Add(Label("Revisão indisponível nesta conversa.",14,Muted,wrap:true));
+                if(active.State=="blocked" && assignedAgent.Active &&
+                    active.Observation is {State:"none"} or {State:"waiting",Block:"dependency"} &&
+                    active.Dependencies.Length>0 && active.Dependencies.All(id=>data.Missions.Any(d=>d.Id==id && d.State=="done")))
+                {
+                    var hint=Label("Agente ativo. A retomada exige reatribuição autorizada.",14,Muted,wrap:true);
+                    hint.Name="RecoveryHint";
+                    body.Children.Add(hint);
+                }
             }
             var agents=data.People.Where(p=>p.Agent?.Compare==true).ToArray();
             if(active.State=="open" && Available(active) && (agents.Length>0 || data.People.Any(p=>p.HumanCandidate)))
@@ -815,51 +911,71 @@ internal sealed partial class ThreadView
                 var assign=active.Version>0 ? data.Assignments : null;
                 var hint=Label(assign!=null?"Escolha uma pessoa para confirmar a atribuição.":"Pessoas da conversa com vínculo ativo na organização. A atribuição não está disponível aqui.",14,Muted,wrap:true);
                 list.Children.Add(hint);
-                var find=Input("FindCandidate","Nome ou função");
+                var find=Input("FindCandidate","Nome, função ou missão");
+                var workByPerson=data.Missions.Where(m=>m.Person!=null && !m.Closed()).ToLookup(m=>m.Person);
+                bool Found(OrgMember p)=>Matches(p.Name+" "+p.Role,find.Text??"") ||
+                    workByPerson[p.Id].Any(m=>Matches(m.Title,find.Text??""));
                 if(Math.Max(people.Length,agents.Length)>5) list.Children.Add(find);
                 var rows=new StackPanel {Spacing=10};
                 list.Children.Add(rows);
+                var humanHint=hint.Text;
                 void RenderCandidates()
                 {
                     rows.Children.Clear();
                     if(comparing)
                     {
-                        foreach(var p in agents.Where(p=>Matches(p.Name+" "+p.Role,find.Text??"")))
+                        foreach(var p in agents.Where(Found))
                         {
                             var setup=p.Agent!;
-                            var work=data.Missions.Where(m=>m.Person==p.Id && !m.Closed()).ToArray();
+                            var work=workByPerson[p.Id].ToArray();
                             var count=work.Length switch {0=>"Sem missões abertas aqui",1=>"1 missão aberta aqui",_=>$"{work.Length} missões abertas aqui"};
                             var title=Label(p.Name+" · "+Setup(setup),15,bold:true,wrap:true);
                             title.Name="AgentOption";
                             rows.Children.Add(title);
-                            var mode=setup.Automatic?"Início automático configurado":"Início automático desativado";
-                            rows.Children.Add(Label(mode+"\n"+count,14,Muted,wrap:true));
-                            foreach(var m in work.Take(2))
-                                Entry("AgentWork",m.Title,Status(m)+(m.Observation?.Block is null?"":"\n"+RunText(m.Observation)),
-                                    ()=>{ _compareMission=active.Id; Follow(m.Id); },rows);
+                            rows.Children.Add(Label(MissionStart(setup),14,Muted,wrap:true));
+                            if(!_members)
+                            {
+                                var waiting=work.Count(m=>m.State=="waiting_dependency" || m.Observation?.State=="waiting");
+                                if(waiting>0) count+=$" · {waiting} em espera";
+                                var profile=Entry("AgentProfile","Perfil e missões",count,()=>{ _agentFilter=find.Text??""; InspectAgent(p.Id,active.Id); },rows);
+                                AutomationProperties.SetName(profile,"Perfil de "+p.Name+". "+count);
+                                if(work.Length>1) continue;
+                            }
+                            else rows.Children.Add(Label(count,14,Muted,wrap:true));
+                            foreach(var m in work)
+                                Entry("AgentWork",m.Title,Status(m)+"\n"+RunText(m.Observation),
+                                    ()=>{ _agentFilter=find.Text??""; _compareMission=active.Id; Follow(m.Id); },rows);
                         }
                         if(rows.Children.Count==0) rows.Children.Add(Label("Nenhum agente encontrado.",15,Muted));
                         return;
                     }
-                    foreach(var p in people.Where(p=>Matches(p.Name+" "+p.Role,find.Text??"")))
+                    var filtered=people.Where(Found).ToArray();
+                    hint.Text=assign!=null && filtered.All(p=>Ambiguous(p,people))
+                        ? find.Parent!=null ? "Altere a busca para escolher outra pessoa." : "Não há uma escolha inequívoca."
+                        : humanHint;
+                    if(assign!=null && filtered.Any(p=>Ambiguous(p,people)))
+                        rows.Children.Add(Label("Pessoas com o mesmo nome e função não podem ser escolhidas aqui.",14,Muted,wrap:true));
+                    foreach(var p in filtered)
                     {
-                        var work=data.Missions.Where(m=>m.Person==p.Id && !m.Closed()).ToArray();
+                        var work=workByPerson[p.Id].ToArray();
                         var count=work.Length switch { 0=>"Nenhuma missão aberta aqui",1=>"1 missão aberta aqui",_=>$"{work.Length} missões abertas aqui" };
                         var name=p.Id==data.Binding.PrincipalId?p.Name+" (você)":p.Name;
                         var row=Label(name+" · "+p.Role+"\n"+count+(work.Length>0?" · "+work[0].Title:""),15,wrap:true);
                         row.Name="Candidate";
                         rows.Children.Add(row);
                         var retry=_assignmentCheck is {} pending && pending.Mission==active.Id;
-                        if(assign!=null && (!retry || _assignmentCheck?.Person==p.Id) && people.Count(other=>string.Equals(other.Name,p.Name,StringComparison.OrdinalIgnoreCase))==1)
+                        if(assign!=null && (!retry || _assignmentCheck?.Person==p.Id) && !Ambiguous(p,people))
                         {
+                            var target=MemberName(p,data.People)+(p.Id==data.Binding.PrincipalId?" (você)":"");
                             var choose=ActionButton("ChooseHuman",(retry?"Retomar atribuição a ":"Escolher ")+name);
+                            AutomationProperties.SetName(choose,(retry?"Retomar atribuição a ":"Escolher ")+target);
                             choose.Click+=(_,_)=>{
                                 rows.Children.Clear();
                                 compare.IsVisible=toggle.IsVisible=hint.IsVisible=find.IsVisible=false;
-                                var question=Label($"Atribuir “{active.Title}” a {name}?",16,bold:true,wrap:true);
+                                var question=Label($"Atribuir “{active.Title}” a {target}?",16,bold:true,wrap:true);
                                 AutomationProperties.SetLiveSetting(question,AutomationLiveSetting.Polite);
                                 var confirm=ActionButton("ConfirmHuman","Confirmar",true);
-                                AutomationProperties.SetName(confirm,"Confirmar atribuição a "+name);
+                                AutomationProperties.SetName(confirm,"Confirmar atribuição a "+target);
                                 var cancel=ActionButton("CancelHuman","Cancelar");
                                 _cancelChoice=()=>{
                                     _cancelChoice=null;
@@ -880,12 +996,24 @@ internal sealed partial class ThreadView
                                     _orgSave=saving;
                                     confirm.IsEnabled=cancel.IsEnabled=toggle.IsEnabled=false;
                                     question.Text="Conferindo atribuição…";
+                                    var attempted=false;
                                     try
                                     {
+                                        // Names and roles only help the human distinguish candidates.
+                                        // The command still uses the original principal and mission revision.
+                                        var fresh=await assign.ReadAsync(_room,saving.Token);
+                                        var directory=ContextConsultation.Project(fresh).People;
+                                        if(fresh.Viewer!=assign.Viewer || fresh.Room!=_room ||
+                                            !directory.Any(other=>other.Id==p.Id && other.HumanCandidate && other.Name==p.Name && other.Role==p.Role) ||
+                                            !fresh.Missions.Any(m=>m.Id==active.Id && m.Version==active.Version && m.State=="open" && m.Responsible==null && !m.HiddenResponsible) ||
+                                            Ambiguous(p,directory) || MemberName(p,directory)!=MemberName(p,data.People) ||
+                                            !ReferenceEquals(data,_snapshot) || !_host.InForeground || !SupportsManagement()) return;
+                                        saving.Token.ThrowIfCancellationRequested();
                                         var choice=new Mai.Context.HumanAssignment(active.Id,p.Id,active.Version);
                                         // The same choice against the same revision has one stable key, even after restart.
                                         var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {assign.Viewer,_room,choice});
                                         var key=new Guid(System.Security.Cryptography.SHA256.HashData(bytes).AsSpan(0,16));
+                                        attempted=true;
                                         await assign.AssignAsync(_room,key,choice,saving.Token);
                                     }
                                     catch(Exception e) when(e is not OutOfMemoryException) { /* Consult the live mission even after response loss. */ }
@@ -896,7 +1024,12 @@ internal sealed partial class ThreadView
                                             _orgSave=null;
                                             if(ReferenceEquals(data,_snapshot) && _host.InForeground)
                                             {
-                                                _assignmentCheck=(active.Id,p.Id,active.Version);
+                                                if(attempted) _assignmentCheck=(active.Id,p.Id,active.Version);
+                                                else
+                                                {
+                                                    _assignmentCheck=null;
+                                                    _orgNotice="Atribuição não enviada. Confira a equipe e a missão.";
+                                                }
                                                 await NavigateAsync();
                                             }
                                         }
@@ -909,7 +1042,6 @@ internal sealed partial class ThreadView
                     if(rows.Children.Count==0) rows.Children.Add(Label("Nenhuma pessoa encontrada.",15,Muted));
                 }
                 find.TextChanged+=(_,_)=>RenderCandidates();
-                var humanHint=hint.Text;
                 void ShowOptions(bool agent)
                 {
                     if(_cancelChoice!=null) return;
@@ -924,7 +1056,12 @@ internal sealed partial class ThreadView
                     find.Text="";
                     if(list.IsVisible) RenderCandidates();
                 }
-                if(_compareMission==active.Id && agents.Length>0) ShowOptions(true);
+                if(_compareMission==active.Id && agents.Length>0)
+                {
+                    ShowOptions(true);
+                    if(Math.Max(people.Length,agents.Length)>5) find.Text=_agentFilter;
+                    _agentFilter="";
+                }
                 toggle.Click+=(_,_)=>ShowOptions(false);
                 compare.Click+=(_,_)=>ShowOptions(true);
                 if(people.Length>0 && agents.Length>0) body.Children.Add(Row("*,*",toggle,compare));

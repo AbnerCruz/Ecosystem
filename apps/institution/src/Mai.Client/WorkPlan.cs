@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Mai.Client;
 
-// Personal work in a conversation, not an organization's remote command queue.
+// Personal work on this device, not an organization's remote command queue.
 // There is deliberately no principal, grant, provider, tool, budget or send path
 // in this schema. Only the bound human can record their own work here.
 internal sealed class PlanError(string reason) : Exception(reason);
@@ -143,17 +143,25 @@ internal sealed record WorkPlan(string Name,SuggestedRole[] Team,Mission[] Missi
 internal sealed partial class DraftBook
 {
     private Dictionary<string,WorkPlan> _plans=new();
-    internal bool HasPlans=>_plans.Count>0;
-    internal WorkPlan? Plan(string room)=>_plans.GetValueOrDefault(room);
+    // The session plan has no room identifier and survives changes to the roster.
+    private WorkPlan? _soloPlan;
+    internal bool HasPlans=>_soloPlan!=null || _plans.Count>0;
+    internal WorkPlan? Plan(string? room)=>room==null?_soloPlan:_plans.GetValueOrDefault(room);
 
-    internal void CommitPlan(string room,WorkPlan? original,WorkPlan next)
+    internal void CommitPlan(string? room,WorkPlan? original,WorkPlan next)
     {
         if (_items==null || !ReferenceEquals(Plan(room),original))
             throw new PlanError("O plano mudou. Volte e abra novamente.");
-        var changed=new Dictionary<string,WorkPlan>(_plans){[room]=next.Checked()};
-        if (JsonSerializer.SerializeToUtf8Bytes(changed).Length>256*1024)
+        next.Checked();
+        var changed=room==null?_plans:new Dictionary<string,WorkPlan>(_plans){[room]=next};
+        var solo=room==null?next:_soloPlan;
+        if (JsonSerializer.SerializeToUtf8Bytes(changed).Length+
+            (solo==null?0:JsonSerializer.SerializeToUtf8Bytes(solo).Length)>256*1024)
             throw new PlanError("Limite de planos no aparelho atingido.");
-        Write(_items,Bookmarks,_positions,_pins,changed);
+        var previous=_soloPlan;
+        _soloPlan=solo;
+        try { Write(_items,Bookmarks,_positions,_pins,changed); }
+        catch { _soloPlan=previous; throw; }
         _plans=changed;
     }
 }

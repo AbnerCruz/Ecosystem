@@ -20,7 +20,7 @@ public sealed partial class MainView
         active?.Dispose();
     }
 
-    private async Task NewRoomAsync()
+    private async Task NewRoomAsync(bool resumeOrganization=false)
     {
         if (_inbox is not {} inbox || _creating!=null || _disposed || Content!=_home || _busy) return;
         _timer.Stop();
@@ -65,14 +65,22 @@ public sealed partial class MainView
         Content=view;
         if(pending==null && CreationFor(inbox) is {} local)
         {
-            if(!inbox.OffersCreation)
+            if(!inbox.OffersCreation || resumeOrganization && inbox.Drafts.OrganizationName!=null)
             {
                 StartOrganization(inbox,local,null,ct);
                 return;
             }
-            var start=ActionButton("OrgStart","Criar organização");
+            string StartLabel()=>inbox.Drafts.OrganizationName==null?"Criar organização":"Retomar organização";
+            var start=ActionButton("OrgStart",StartLabel());
             start.HorizontalAlignment=HorizontalAlignment.Stretch;
-            start.Click+=(_,_)=>StartOrganization(inbox,local,view,ct);
+            start.Click+=(_,_)=>{
+                if(CreationFor(inbox) is not {} current) { Back(); return; }
+                StartOrganization(inbox,current,()=>{
+                    start.Content=StartLabel();
+                    AutomationProperties.SetName(start,StartLabel());
+                    Content=view;
+                },ct);
+            };
             form.Children.Insert(0,start);
         }
         title.Text=pending?.Title;

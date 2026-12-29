@@ -94,3 +94,23 @@ jobs:
         with:
           name: institution-apk-beta
           path: apps/institution/src/Institution.Android/bin/Release/net10.0-android/*-Signed.apk
+      # Separate from the legacy package above. No Android packaging or upload for Mai.
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        if: steps.present.outputs.yes == 'true'
+        with:
+          dotnet-version: '10.0.405'
+      - name: Mai — SDK interno, cliente, testes portáteis e compilação Account ARM64
+        if: steps.present.outputs.yes == 'true'
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          python3 -B platform/eco-sync/tools/pack-identity.py "$work/feed"
+          bash apps/institution/tools/check-mai.sh portable "$work/feed" "$work/portable" --ci
+          bash apps/institution/tools/check-mai.sh account "$work/feed" "$work/account" --ci
+          test -s "$work/portable/build/bin/Mai.Client/debug/Mai.Client.dll"
+          test -n "$(find "$work/account/build/obj/Mai.Android" -name Mai.Android.dll -type f -size +0c -print -quit)"
+          test -z "$(find "$work" -type f \( -iname '*.apk' -o -iname '*.aab' \) -print -quit)"

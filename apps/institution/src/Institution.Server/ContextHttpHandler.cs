@@ -81,7 +81,8 @@ internal static class ContextHttpHandler
                         req.Headers[ContextJson.AgentHeader].ToString() == "1",
                         req.Headers[ContextJson.CompareHeader].ToString() == "1",
                         req.Headers[ContextJson.GuidanceHeader].ToString() == "1",request.GuidanceMission,
-                        req.Headers[ContextJson.ResultHeader].ToString() == "1",request.ResultMission);
+                        req.Headers[ContextJson.ResultHeader].ToString() == "1",request.ResultMission,
+                        req.Headers[ContextJson.ProfileHeader].ToString());
                     response = JsonSerializer.SerializeToUtf8Bytes(new ContextResult(data), ContextJson.Strict.ContextResult);
                 }
                 if (response.Length > ContextJson.MaxResponse) { res.StatusCode = 503; return; }

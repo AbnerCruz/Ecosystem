@@ -85,7 +85,8 @@ internal sealed class ContextHttpSession : IContextSession
     public Task<ConversationWork> ReadAsync(string room, CancellationToken ct)=>Read(room,null,ct);
     public Task<ConversationWork> GuidanceAsync(string room,string mission,CancellationToken ct)=>Read(room,mission,ct);
     public Task<ConversationWork> ResultAsync(string room,string mission,CancellationToken ct)=>Read(room,null,ct,mission);
-    private async Task<ConversationWork> Read(string room,string? mission,CancellationToken ct,string? resultId=null)
+    public Task<ConversationWork> ProfileAsync(string room,string agent,CancellationToken ct)=>Read(room,null,ct,profileId:agent);
+    private async Task<ConversationWork> Read(string room,string? mission,CancellationToken ct,string? resultId=null,string? profileId=null)
     {
         if (!Current() || string.IsNullOrWhiteSpace(room) || room.Length > 256)
             throw new UnauthorizedAccessException();
@@ -93,13 +94,14 @@ internal sealed class ContextHttpSession : IContextSession
         var token = cancel.Token;
         token.ThrowIfCancellationRequested();
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new ContextRequest(room){GuidanceMission=mission,ResultMission=resultId}, ContextJson.Strict.ContextRequest);
-        var result = JsonSerializer.Deserialize(await Post(bytes, null, token, candidates:true).ConfigureAwait(false),
+        var result = JsonSerializer.Deserialize(await Post(bytes, null, token, candidates:true,profileId:profileId).ConfigureAwait(false),
             ContextJson.Strict.ContextResult)?.Data ?? throw new InvalidDataException();
-        if (result.Viewer != Viewer || result.Room != room) throw new UnauthorizedAccessException();
+        if (result.Viewer != Viewer || result.Room != room ||
+            result.Members.Any(m=>m.Agent?.Queries!=null && m.Id!=profileId)) throw new UnauthorizedAccessException();
         return result;
     }
 
-    private async Task<byte[]> Post(byte[] bytes, Guid? key, CancellationToken token, bool candidates=false)
+    private async Task<byte[]> Post(byte[] bytes, Guid? key, CancellationToken token, bool candidates=false,string? profileId=null)
     {
         if (!Current()) throw new UnauthorizedAccessException();
         if (bytes.Length > ContextJson.MaxRequest) throw new InvalidDataException();
@@ -111,6 +113,8 @@ internal sealed class ContextHttpSession : IContextSession
             request.Headers.Add(ContextJson.GuidanceHeader, "1");
             request.Headers.Add(ContextJson.CandidateHeader, "1");
             request.Headers.Add(ContextJson.CompareHeader, "1");
+            if(profileId is {Length:>0 and <=256} && profileId.All(c=>char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                request.Headers.Add(ContextJson.ProfileHeader,profileId);
             request.Headers.Add(ContextJson.AgentHeader, "1");
             request.Headers.Add(ContextJson.VersionHeader, "1");
         }
@@ -154,6 +158,7 @@ internal sealed class ContextHttpSession : IContextSession
         public CancellationToken Ended => reader.Ended;
         public Task<ConversationWork> ReadAsync(string id, CancellationToken ct) => reader.ReadAsync(id, ct);
 
+        public Task<ConversationWork> ProfileAsync(string room,string agent,CancellationToken ct)=>reader.ProfileAsync(room,agent,ct);
         public Task<ConversationWork> ResultAsync(string room,string mission,CancellationToken ct)=>reader.ResultAsync(room,mission,ct);
         public Task<ConversationWork> GuidanceAsync(string room,string mission,CancellationToken ct)=>reader.GuidanceAsync(room,mission,ct);
         public Task<bool> CanCreateAsync(ConversationWork work, CancellationToken ct) => Probe(work, false, ct);

@@ -87,6 +87,14 @@ internal sealed partial class ThreadView
             AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
             stack.Children.Add(Row("Auto,*",Avatar(work.Agent),new StackPanel { Spacing=3,Children={
                 Label(work.Agent,19,bold:true),status }}));
+            if (!_unreachable && !_uncertain && !_sending && _workChecked is {} seen)
+            {
+                // Only the status was observed. The request timestamp is not agent activity.
+                var info=Label("Consulta em "+seen.ToString("dd/MM · HH:mm")+
+                    (work.State=="waiting"?"\nMotivo da espera indisponível nesta conversa.":""),14,Muted,wrap:true);
+                info.Name="WorkChecked";
+                stack.Children.Add(info);
+            }
         }
         var stamp=DateTimeOffset.TryParse(target.Line.At,out var at) ?
             at.ToLocalTime().ToString("dd/MM/yyyy · HH:mm") : "";
@@ -114,9 +122,11 @@ internal sealed partial class ThreadView
             }
             return;
         }
-        if (work.State=="completed")
+        if (work.State is "completed" or "succeeded")
         {
             ResultAction(actions,target.Line,work);
+            if(!actions.Children.OfType<Button>().Any(b=>b.Name=="FindResult"))
+                actions.Children.Add(Label("Resultado sem confirmação nesta conversa.",15,Muted,wrap:true));
             return;
         }
         if (!Allowed(_tasks[target.Line.Id],work)) { QueueButton(actions,work); return; }

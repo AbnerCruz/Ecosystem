@@ -93,7 +93,10 @@ internal sealed partial class ThreadView
             return;
         }
         var done=mission.State=="done";
-        var status=Label(done?"Entrega aceita":"Em revisão",15,Accent,true,true);
+        var agent=remote!=null && _snapshot?.People.Any(p=>p.Id==mission.Person && p.Agent!=null)==true;
+        var pending=agent && mission.Dependencies.Any(id=>_snapshot!.Missions.Any(d=>d.Id==id && d.State!="done"));
+        var status=Label(done ? agent ? $"Entrega aceita por você · Revisão {mission.Version}" : "Entrega aceita"
+            : pending ? "Em revisão · Aceite aguarda etapa" : "Em revisão",15,Accent,true,true);
         status.Name="ResultStatus";
         body.Children.Add(status);
         body.Children.Add(Label("Responsável pela entrega · "+mission.Assignee,14,Muted,wrap:true));

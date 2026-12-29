@@ -1,0 +1,46 @@
+<Project>
+  <!-- Pure input checks. Passing these checks never authorizes an issuance. -->
+  <Target Name="ValidateUnsignedMaiInputs">
+    <Error Condition="'$(MaiEdition)' != 'Account' or '$(Product)' != 'institution' or
+                      !$([System.String]::Equals('$(ApplicationId)', 'com.abicruz.mai')) or
+                      '$(AndroidManifest)' != 'AndroidManifest.xml' or '$(ApplicationTitle)' != 'Mai'"
+           Text="MAI001: unexpected product, edition or Android identity." />
+    <Error Condition="'$(Configuration)' != 'Release' or '$(TargetFramework)' != 'net10.0-android' or
+                      '$(RuntimeIdentifier)' != 'android-arm64' or ('$(RuntimeIdentifiers)' != '' and '$(RuntimeIdentifiers)' != 'android-arm64') or
+                      '$(AndroidPackageFormats)' != 'apk' or '$(AndroidPackageFormat)' != 'apk' or
+                      '$(AndroidCreatePackagePerAbi)' != 'false' or '$(AndroidBuildApplicationPackage)' != 'false' or
+                      '$(EmbedAssembliesIntoApk)' != 'true' or '$(AndroidUseSharedRuntime)' != 'false'"
+           Text="MAI002: standalone Release APK for ARM64 required." />
+    <Error Condition="'$(AndroidKeyStore)' != 'true' or
+                      '$(AndroidSigningKeyStore)$(AndroidSigningKeyAlias)$(AndroidSigningStorePass)$(AndroidSigningKeyPass)' != ''"
+           Text="MAI003: no signing material in this build." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(MaiAccountVersionName)', '\A(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}\z')) or
+                      !$([System.Text.RegularExpressions.Regex]::IsMatch('$(MaiAccountVersionCode)', '\A[1-9][0-9]{0,9}\z'))"
+           Text="MAI004: explicit stable version and positive Android code required." />
+    <Error Condition="'$(MaiAccountVersionCode)' &gt; '2100000000' or
+                      !$([System.String]::Equals('$(Version)', '$(MaiAccountVersionName)')) or
+                      !$([System.String]::Equals('$(ApplicationDisplayVersion)', '$(MaiAccountVersionName)')) or
+                      !$([System.String]::Equals('$(ApplicationVersion)', '$(MaiAccountVersionCode)')) or
+                      !$([System.String]::Equals('$(MaiVersionPrefix)', 'institution-account-v')) or
+                      !$([System.String]::Equals('$(MaiAccountTag)', 'institution-account-v$(MaiAccountVersionName)'))"
+           Text="MAI005: inconsistent version, code or tag." />
+  </Target>
+  <!-- No environment switch. Replace only through a reviewed change that validates
+       the issuance, independent profile, pinned source and predecessor. -->
+  <Target Name="_AdmitMaiIssuance" DependsOnTargets="ValidateUnsignedMaiInputs">
+    <Error Text="MAI006: account packaging is inactive. Compile only." />
+  </Target>
+  <Target Name="_PrepareUnsignedMaiAccount"
+          DependsOnTargets="_AdmitMaiIssuance;AndroidPrepareForBuild;_CategorizeAndroidLibraries;_CreatePropertiesCache;_CleanIntermediateIfNeeded;_ValidateAndroidPackageProperties;BeforeBuild;CoreBuild;AfterBuild;_CompileDex">
+    <PropertyGroup><_MaiPackagingReady>true</_MaiPackagingReady></PropertyGroup>
+  </Target>
+  <Target Name="PackageUnsignedMaiAccount" DependsOnTargets="_PrepareUnsignedMaiAccount;_CopyPackage" />
+  <Target Name="_CheckMaiPackagingOrder" BeforeTargets="_BuildApkEmbed;_BuildApkFastDev;_CopyPackage"
+          Condition="'$(MaiEdition)' == 'Account' or '$(ApplicationId)' == 'com.abicruz.mai'" DependsOnTargets="_AdmitMaiIssuance">
+    <Error Condition="'$(_MaiPackagingReady)' != 'true'" Text="MAI007: use PackageUnsignedMaiAccount." />
+  </Target>
+  <Target Name="_RejectMaiSigning" BeforeTargets="_CreateAndroidDebugSigningKey;_ResolveAndroidSigningKey;SignAndroidPackage;_Sign;_SignApk"
+          Condition="'$(MaiEdition)' == 'Account' or '$(ApplicationId)' == 'com.abicruz.mai'">
+    <Error Text="MAI008: signing is not permitted in the Mai account build." />
+  </Target>
+</Project>

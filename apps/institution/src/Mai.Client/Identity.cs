@@ -20,12 +20,12 @@ internal sealed class Identity : IDisposable
     private readonly HttpMessageHandler _transport;
     private readonly HttpClient _http;
     private readonly Refresh _refresh;
-    private readonly IPrivateDraftStore _local;
     private readonly AccountSession _session;
     private readonly string _instance;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource _lifetime = new();
     private MessagesInbox? _inbox;
+    internal bool CurrentSession => !_disposed && _refresh.Current;
     internal bool HasSession => !_disposed && _session.State==SessionState.SignedIn;
     private bool _disposed;
     internal string? Participant { get; private set; }
@@ -39,7 +39,7 @@ internal sealed class Identity : IDisposable
         _transport = transport ?? new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false };
         _http = new HttpClient(_transport, disposeHandler: transport == null)
             { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16384 };
-        _local = store as IPrivateDraftStore ?? throw new InvalidOperationException();
+        if(store is not IPrivateDraftStore) throw new InvalidOperationException();
         _refresh = new Refresh(store, instance);
         _session = new AccountSession(_http, Endpoints, _refresh);
     }
@@ -69,10 +69,11 @@ internal sealed class Identity : IDisposable
             using var result = await _http.SendAsync(query, ct);
             var binding = await Identify(result, subject, _instance, ct);
             ct.ThrowIfCancellationRequested();
+            if(!_refresh.Current) throw new UnauthorizedAccessException();
             _refresh.Bind(binding);
             _inbox?.Dispose();
             var life = _lifetime.Token;
-            _inbox = new MessagesInbox(binding, Acquire, _transport) { Drafts = new DraftBook(_local, binding, _refresh.Session) };
+            _inbox = new MessagesInbox(binding, Acquire, _transport) { Drafts = new DraftBook(_refresh, binding, _refresh.Session) };
             Participant = binding.PrincipalId;
             return _inbox;
 
@@ -82,7 +83,7 @@ internal sealed class Identity : IDisposable
                 await _gate.WaitAsync(token);
                 try
                 {
-                    if (life.IsCancellationRequested || _refresh.Binding != binding) return null;
+                    if (life.IsCancellationRequested || _refresh.Binding != binding || !_refresh.Current) return null;
                     var fresh = await _session.GetAccessTokenAsync(token);
                     if (fresh == null || Subject(fresh) != subject || life.IsCancellationRequested)
                         throw new UnauthorizedAccessException();
@@ -91,12 +92,12 @@ internal sealed class Identity : IDisposable
                     using var answer=await _http.SendAsync(probe,token);
                     if (await Identify(answer,subject,_instance,token)!=binding || life.IsCancellationRequested)
                         throw new UnauthorizedAccessException();
-                    return probe.Headers.Authorization;
+                    return _refresh.Current ? probe.Headers.Authorization : null;
                 }
                 catch (UnauthorizedAccessException)
                 {
                     Participant = null;
-                    if (_session.State == SessionState.SignedIn)
+                    if (_session.State == SessionState.SignedIn && _refresh.Current)
                     {
                         try { await _session.SignOutAsync(CancellationToken.None); }
                         catch (SessionException ex) when (ex.Code == "remote_revocation_unconfirmed") { }
@@ -110,7 +111,7 @@ internal sealed class Identity : IDisposable
         {
             Participant = null;
             _inbox?.Dispose();
-            if (_session.State == SessionState.SignedIn) await _session.SignOutAsync(CancellationToken.None);
+            if (_session.State == SessionState.SignedIn && _refresh.Current) await _session.SignOutAsync(CancellationToken.None);
             throw;
         }
         finally { _gate.Release(); }
@@ -177,7 +178,7 @@ internal sealed class Identity : IDisposable
 
     // The secure host store contains one atomic, account-bound refresh record.
     // Never persist an unverified first login or an access token.
-    private sealed class Refresh : IRefreshTokenStore
+    private sealed class Refresh : IRefreshTokenStore, IPrivateDraftStore
     {
         private readonly IRefreshTokenStore _store;
         private string? _token;
@@ -202,12 +203,50 @@ internal sealed class Identity : IDisposable
             _token = saved.RefreshToken;
         }
 
+        // Another activity can install a different account while a confirmation is open.
+        // Serialize comparison and storage changes across views in this process.
+        private static readonly object Gate=new();
+        internal bool Current
+        {
+            get
+            {
+                lock(Gate)
+                {
+                    if(_store.Load() is not {} raw) return Binding==null;
+                    var saved=JsonSerializer.Deserialize<Saved>(raw,new JsonSerializerOptions { AllowDuplicateProperties=false });
+                    return Binding!=null && saved?.Binding==Binding && saved.Session==Session;
+                }
+            }
+        }
+
+        public string? ReadDrafts()
+        {
+            lock(Gate)
+            {
+                if(Binding==null || !Current) throw new UnauthorizedAccessException();
+                return ((IPrivateDraftStore)_store).ReadDrafts();
+            }
+        }
+
+        public void WriteDrafts(string? json)
+        {
+            lock(Gate)
+            {
+                if(Binding==null || !Current) throw new UnauthorizedAccessException();
+                ((IPrivateDraftStore)_store).WriteDrafts(json);
+            }
+        }
+
         public string? Load() => _token;
         public void Save(string? value)
         {
-            _token = value;
-            if (value == null) { Binding = null; _store.Save(null); }
-            else if (Binding != null) _store.Save(JsonSerializer.Serialize(new Saved(Binding, value, Session)));
+            lock(Gate)
+            {
+                if(!Current) throw new UnauthorizedAccessException();
+                _token = value;
+                if (value == null) { _store.Save(null); Binding = null; }
+                else if (Binding != null) _store.Save(JsonSerializer.Serialize(new Saved(Binding, value, Session)));
+            }
         }
 
         internal void Bind(MessagesBinding binding)
@@ -215,9 +254,13 @@ internal sealed class Identity : IDisposable
             if (Binding != null && Binding != binding) throw new UnauthorizedAccessException();
             if (Binding != null) return;
             if (_token == null) throw new UnauthorizedAccessException();
-            Session = Guid.NewGuid();
-            _store.Save(JsonSerializer.Serialize(new Saved(binding, _token, Session)));
-            Binding = binding;
+            lock(Gate)
+            {
+                if(!Current) throw new UnauthorizedAccessException();
+                Session = Guid.NewGuid();
+                _store.Save(JsonSerializer.Serialize(new Saved(binding, _token, Session)));
+                Binding = binding;
+            }
         }
     }
 
@@ -230,6 +273,7 @@ internal sealed class Identity : IDisposable
         {
             Participant = null;
             _inbox = null;
+            if(!_refresh.Current) throw new UnauthorizedAccessException();
             await _session.SignOutAsync(CancellationToken.None);
         }
         finally { _lifetime = new(); _gate.Release(); }

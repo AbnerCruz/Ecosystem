@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-institution-mai-88-120",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T23:47:10Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-mai-88-120",
+  "base_commit": "81f16a9504a44e5a54847bf70ff3059685428437",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/institution-ci.yml",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/deploy/messages/test_transition.py",
+    "apps/institution/deploy/messages/transition.py",
+    "apps/institution/src/Institution.Core/Application/Commands.Institution.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Resources.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Tools.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Application/FinalDelivery.cs",
+    "apps/institution/src/Institution.Core/Application/LocalMissions.cs",
+    "apps/institution/src/Institution.Core/Application/MessageHistory.cs",
+    "apps/institution/src/Institution.Core/Application/MessageWorker.cs",
+    "apps/institution/src/Institution.Core/Application/MissionAgenda.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Kernel.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/src/Institution.Server/AgentEvidence.cs",
+    "apps/institution/src/Institution.Server/ContextHttpHandler.cs",
+    "apps/institution/src/Institution.Server/ContextQuery.cs",
+    "apps/institution/src/Institution.Server/FinalReceiptHandler.cs",
+    "apps/institution/src/Institution.Server/Institution.Server.csproj",
+    "apps/institution/src/Institution.Server/MessagesAuthority.cs",
+    "apps/institution/src/Mai.Android/DeviceAccount.cs",
+    "apps/institution/src/Mai.Android/Mai.Android.csproj",
+    "apps/institution/src/Mai.Android/MaiAccount.props",
+    "apps/institution/src/Mai.Android/MaiUnsigned.targets",
+    "apps/institution/src/Mai.Android/MainActivity.cs",
+    "apps/institution/src/Mai.Client/AttachmentAudience.cs",
+    "apps/institution/src/Mai.Client/ContextConsultation.cs",
+    "apps/institution/src/Mai.Client/ContextHttpSession.cs",
+    "apps/institution/src/Mai.Client/Conversation.cs",
+    "apps/institution/src/Mai.Client/ConversationReturn.cs",
+    "apps/institution/src/Mai.Client/Drafts.cs",
+    "apps/institution/src/Mai.Client/FileDelivery.cs",
+    "apps/institution/src/Mai.Client/FinalReplies.cs",
+    "apps/institution/src/Mai.Client/HttpFinalReplies.cs",
+    "apps/institution/src/Mai.Client/Identity.cs",
+    "apps/institution/src/Mai.Client/Mai.Client.csproj",
+    "apps/institution/src/Mai.Client/MainView.cs",
+    "apps/institution/src/Mai.Client/NewRoom.cs",
+    "apps/institution/src/Mai.Client/OrderDetails.cs",
+    "apps/institution/src/Mai.Client/OrderResults.cs",
+    "apps/institution/src/Mai.Client/OrganizationEditor.cs",
+    "apps/institution/src/Mai.Client/OrganizationReview.cs",
+    "apps/institution/src/Mai.Client/OrganizationStart.cs",
+    "apps/institution/src/Mai.Client/OrganizationView.cs",
+    "apps/institution/src/Mai.Client/PastWork.cs",
+    "apps/institution/src/Mai.Client/PlanExcerpt.cs",
+    "apps/institution/src/Mai.Client/PlanExport.cs",
+    "apps/institution/src/Mai.Client/Planner.cs",
+    "apps/institution/src/Mai.Client/Requests.cs",
+    "apps/institution/src/Mai.Client/RoomInfo.cs",
+    "apps/institution/src/Mai.Client/TextAttachment.cs",
+    "apps/institution/src/Mai.Client/ThreadView.cs",
+    "apps/institution/src/Mai.Client/WorkPlan.cs",
+    "apps/institution/src/Mai.Context/ContextHttp.cs",
+    "apps/institution/src/Mai.Context/ConversationWork.cs",
+    "apps/institution/src/Mai.Context/ReceiptV1.cs",
+    "apps/institution/src/Mai.Local/LocalFiles.cs",
+    "apps/institution/src/Mai.Local/LocalReplies.cs",
+    "apps/institution/tests/Institution.Tests/ApprovalBindingTests.cs",
+    "apps/institution/tests/Institution.Tests/AtomicApprovalTests.cs",
+    "apps/institution/tests/Institution.Tests/ConversationEchoTests.cs",
+    "apps/institution/tests/Institution.Tests/ConversationEventScopeTests.cs",
+    "apps/institution/tests/Institution.Tests/DurableFinalReplyTests.cs",
+    "apps/institution/tests/Institution.Tests/EventLineageTests.cs",
+    "apps/institution/tests/Institution.Tests/ExecutionTests.cs",
+    "apps/institution/tests/Institution.Tests/FeedbackTests.cs",
+    "apps/institution/tests/Institution.Tests/LateDependencyTests.cs",
+    "apps/institution/tests/Institution.Tests/LocalMissionCheckTests.cs",
+    "apps/institution/tests/Institution.Tests/LocalMissionCostTests.cs",
+    "apps/institution/tests/Institution.Tests/MaterialProgressTests.cs",
+    "apps/institution/tests/Institution.Tests/MissionAgendaTests.cs",
+    "apps/institution/tests/Institution.Tests/MissionEvidenceTests.cs",
+    "apps/institution/tests/Institution.Tests/MissionFailureStateTests.cs",
+    "apps/institution/tests/Institution.Tests/ReplyDispatchTests.cs",
+    "apps/institution/tests/Mai.Tests/AgentEvidence.cs",
+    "apps/institution/tests/Mai.Tests/ContextHttpChecks.cs",
+    "apps/institution/tests/Mai.Tests/Fixture.cs",
+    "apps/institution/tests/Mai.Tests/Handover.cs",
+    "apps/institution/tests/Mai.Tests/Mai.Tests.csproj",
+    "apps/institution/tests/Mai.Tests/PastWorkChecks.cs",
+    "apps/institution/tests/Mai.Tests/Program.cs",
+    "apps/institution/tests/Mai.Tests/ReceiptHttp.cs",
+    "apps/institution/tests/Mai.Tests/Restrictions.cs",
+    "apps/institution/tools/Mai.CI.NuGet.config",
+    "apps/institution/tools/check-mai.sh",
+    "apps/institution/tools/check_mai_identity.py",
+    "apps/institution/tools/test_mai_identity.py",
+    "docs/governance/handoffs/HO-20261229-institution-mai-88-120.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "compatibility",
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Sessões, vínculos, histórico, compatibilidade de perfis e fluxo de CI de institution. A preparação Account não cria canal, credencial ou artefato de distribuição."
+  },
+  "work_completed": [
+    "FATO OBSERVADO — Recortes 88–120 do Astra, proteção de operações e histórico, revisão de entregas e escolhas de equipe, busca e retomada. Preservados os 78 caminhos do consolidado c5e76ced. Apenas o texto esperado no teste do estado vazio foi conciliado com MissionBrowser.",
+    "CI de institution preserva trabalhos anteriores e acrescenta SDK interno verificado, cliente, Mai.Tests e Compile ARM64 Account. MAI006 bloqueia o pacote. Identidade inativa, nenhum par adicional configurado. Transição de perfil somente por ferramenta offline explícita.",
+    "ADR-0052 Aceito (DEC-0070) mantém o Product institution, runtime próprio, autoridade central, SQLite e cliente Android. DEC-0077 preserva a autoria e a separação de Mensagens. A consulta contextual, anexos, recibo final v1 e evidência de agente v1 são propostas, sem mapeamento de nova rota, contrato publicado ou concessão. ADR-0058 permanece Proposto. Dispensa de G2 para implementação na #1107, sem declarar aprovação de G2."
+  ],
+  "verification": [
+    {
+      "check": "Base e integridade",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Main 81f16a9504a44e5a54847bf70ff3059685428437 com #1311 e #1312. 60 bases e modos coincidentes, 30 adições ausentes. Árvore de código 0f369db5396927911d366c1fe0357f8b2e5c2126. lifecycle.affected retornou lista vazia. Release legado somente workflow_dispatch."
+    },
+    {
+      "check": "Servidor e identidade",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Compilação local de Institution.Server e Core em cópia isolada com restore normal offline. Sem erros ou avisos. test_native_contract_and_disabled_proposal passou com o host Android do lote."
+    },
+    {
+      "check": "Conciliação portátil",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Mai.Tests --start em 360dp no lote 119 conciliado, com retomada da primeira missão e rascunho. Delta de três arquivos do 120 recompilado, --team-choice com SQLite e HTTP em processo confirmou homônimos, mudança de equipe, busca, confirmação após perda de resposta e rascunho sem jobs."
+    },
+    {
+      "check": "CI obrigatório e Android",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Validar no estado combinado pelo fluxo oficial. Nenhum job remoto disparado na preparação."
+    }
+  ],
+  "known_issues": [
+    "Sem execução em aparelho, APK, teste de provedor ou integração remota. SDK Android de plataforma ausente na bancada atual. Nenhum pin real ou autoridade nova.",
+    "O lock de publicação Linux ARM64 não representa o build portátil padrão do servidor. O build comum usou cópia descartável e os locks do repositório não mudaram.",
+    "SQLite schema 3 de #1311 exige inventário e backup completo verificado antes de qualquer implantação com dados. Preservar binário anterior, banco, arquivos, artefatos, workspaces e gravações posteriores, sem downgrade automático. A transição de perfil é separada e não ocorre no startup."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Seguir revisão e CI oficial da combinação. Ativação, troca de perfil, identidade, contratos propostos e emissão ficam fora desta entrega."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/distribution/automatic-releases.json",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/adr/0058-mai-migracao-de-esquema-com-backup-previo.md",
+    "docs/eco/README.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0077.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0052 Aceito preservado. Propostas não registram contrato ou serviço ativo."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Bancada sintética e compilação local sem prova física ou publicação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "institution-mai-88-120",
+      "status": "product-specific",
+      "rationale": "Usa o mesmo domínio, o worker, a autoridade de Mensagens e o SDK de identidade. Sem serviço novo."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Preparação local sem chamadas a provedores ou jobs remotos. Confirmar orçamento bloqueado antes de enviar."
+}

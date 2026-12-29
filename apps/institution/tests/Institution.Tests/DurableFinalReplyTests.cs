@@ -9,9 +9,10 @@ namespace Institution.Tests;
 public sealed class DurableFinalReplyTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Restart_finishes_checkpointed_reply_without_inference_or_duplicate_message(bool replyAlreadySent)
+    [InlineData(false,false)]
+    [InlineData(true,false)]
+    [InlineData(true,true)]
+    public async Task Restart_finishes_checkpointed_reply_without_inference_or_duplicate_message(bool replyAlreadySent,bool withdraw)
     {
         using var lab = new Inst();
         var agent = lab.Agent("A", null, "messages.*");
@@ -46,14 +47,22 @@ public sealed class DurableFinalReplyTests
             lab.P.Execute(actor, "messages.send", new() { ["conversation_id"] = conversation, ["body"] = final }, $"{lease.ExecutionId}:final");
         }
 
+        if (withdraw) lab.P.Db.Write((c,tx)=>Db.Exec(c,tx,
+            "DELETE FROM participants WHERE conversation_id=$room AND principal_id=$agent",("$room",conversation),("$agent",agent)));
         lab.Clock.Advance(TimeSpan.FromMinutes(2));
         var reopened = new Platform(new PlatformOptions { DataDir = lab.Dir }, lab.Clock);
         var unexpectedModel = new ScriptedModel();
         reopened.ModelAdapterFactory = _ => unexpectedModel;
         using var worker = new Worker(reopened, "wrk_reopened");
         Assert.Equal(1, await worker.DrainAsync());
-        Assert.Equal("completed", lab.Exec(lease.ExecutionId)["state"]!.ToString());
-        Assert.Equal(final, lab.Exec(lease.ExecutionId)["result"]!.ToString());
+        var execution=lab.Exec(lease.ExecutionId);
+        Assert.Equal(withdraw?"failed":"completed", execution["state"]!.ToString());
+        if(withdraw)
+        {
+            Assert.Null(execution["result"]);
+            Assert.Equal("reply_unconfirmed: forbidden",execution["error"]!.ToString());
+        }
+        else Assert.Equal(final, execution["result"]!.ToString());
         Assert.Empty(unexpectedModel.Calls);
 
         var messages = (JsonArray)lab.Do("messages.list", new() { ["conversation_id"] = conversation })!["items"]!;

@@ -17,6 +17,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
     internal string? Audience;
     internal bool HasDraft=>Pdf!=null || !string.IsNullOrWhiteSpace(Draft) || Quote!=null;
     internal Outgoing? Pending;
+    private Bookmark? _receipt;
     internal long Seen;
     internal int Start,End;
     internal Line? Last;
@@ -49,8 +50,9 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
     internal void Flush(Reading? reading=null)
     {
         ended.ThrowIfCancellationRequested();
-        if (Draft.Length==0 && Pdf==null) Audience=null;
-        inbox.Drafts.Save(id, Draft.Length==0 && Quote==null && Pdf==null ? null : new Draft(Draft,Quote,Pending?.RequestId,Start,End,Pdf,Audience,Insertion),reading);
+        if (Draft.Length==0 && Pdf==null && Quote==null) Audience=null;
+        inbox.Drafts.Save(id, Draft.Length==0 && Quote==null && Pdf==null ? null : new Draft(Draft,Quote,Pending?.RequestId,Start,End,Pdf,Audience,Insertion),reading,_receipt);
+        _receipt=null;
     }
 
     internal void Clear()
@@ -59,6 +61,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
         Draft = "";
         Pending = null;
         Last = null;
+        _receipt=null;
         Quote = null;
         Pdf = null;
         Insertion=null;
@@ -69,6 +72,9 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
     internal async Task<long> SendAsync(CancellationToken ct,IConversationFiles? files)
     {
         ended.ThrowIfCancellationRequested();
+        // Participant v1 cannot condition delivery on a membership revision.
+        // Never dispatch a quote, including a restored pre-upgrade attempt.
+        if (Quote!=null) throw new InvalidOperationException();
         var text = Draft.Trim();
         if (text.Length == 0 && Pdf==null) throw new InvalidDataException();
         var body = Body;
@@ -91,7 +97,9 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
             if (files==null || !files.Supports(inbox.BoundAccount,id) || !document.Valid())
                 throw new InvalidOperationException();
             PrepareSend();
-            result=await files.SendAsync(inbox.BoundAccount,id,body,document,delivery.RequestId,ct);
+            try { result=await files.SendAsync(inbox.BoundAccount,id,body,document,delivery.RequestId,ct); }
+            catch (UnauthorizedAccessException e) { throw new InvalidOperationException("PDF indisponível.",e); }
+            if (!files.Supports(inbox.BoundAccount,id)) throw new InvalidOperationException();
             if(result["file_sha256"]?.GetValue<string>()!=document.Hash) throw new InvalidDataException();
         }
         else result=await execute("messages.send",new() { ["body"]=body, ["conversation_id"]=id },delivery.RequestId,ct,PrepareSend);
@@ -102,6 +110,10 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
             string.IsNullOrWhiteSpace(receipt["id"]?.GetValue<string>()) ||
             receipt["seq"] is not JsonValue number || !number.TryGetValue<long>(out var sequence) || sequence<1)
             throw new InvalidDataException();
+        // The receipt predates the first execution read. It has no timestamp or
+        // execution authority. Track will fill in the date from the real message.
+        if (inbox.CanReadWork && Pdf==null)
+            _receipt=new(id,receipt["id"]!.GetValue<string>(),sequence,"");
         // Never convert a valid service receipt into an unconfirmed send
         // because the device cannot clear its local journal. The view now
         // checkpoints the empty composer and offers a local-only retry.
