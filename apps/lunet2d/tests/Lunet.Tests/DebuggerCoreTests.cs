@@ -9,6 +9,7 @@ using Lunet.Runtime.Debugging;
 namespace Lunet.Tests;
 
 /// <summary>L3c-1 / LUN-R05 — núcleo do depurador embutido (cache, #line, DAP, cancelamento cooperativo).</summary>
+[Collection(DebugSinkCollection.Name)]
 public sealed class DebuggerCoreTests
 {
     private static GameCompiler NewCompiler() =>

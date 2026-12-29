@@ -200,6 +200,7 @@ public sealed class CommandPaletteView : UserControl
         }
         yield return new("Rodar o jogo", "F5", () => { Close(false); _ = _shell.RunGame(); });
         yield return new("Parar o jogo", "", () => { Close(false); _shell.StopGame(); });
+        yield return new("Depurar", "Painel do depurador embutido (passo a passo e variáveis)", () => { Close(false); _shell.OpenDebug(); });
         if (_shell.Workspace.Project is not null)
             yield return new("Testes do jogo", "Roda [LunetTest] da pasta Tests/ e mostra o resultado", () =>
             {

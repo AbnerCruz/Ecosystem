@@ -35,6 +35,7 @@ public sealed class LunetShell : UserControl
     public LunetShell(Lunet.Core.ProjectStore store, string projectsRoot)
     {
         Workspace = new WorkspaceSession(store, projectsRoot);
+        Debug = new DebugController(Workspace);
         RecoveryPath = Path.Combine(projectsRoot, ".lunet", "drafts");
         SafetyCopiesPath = Path.Combine(projectsRoot, ".lunet", "safety-copies");
         LearningProgressPath = Path.Combine(projectsRoot, ".lunet", "learning", "progress.json");
@@ -99,6 +100,10 @@ public sealed class LunetShell : UserControl
     public int KeyboardRequests { get; private set; }
 
     public WorkspaceSession Workspace { get; }
+
+    /// <summary>Depurador embutido da casca (L3c-2 / LUN-R05) — sessão em thread dedicada.</summary>
+    public DebugController Debug { get; }
+
     public string RecoveryPath { get; set; }
 
     /// <summary>
@@ -345,6 +350,7 @@ public sealed class LunetShell : UserControl
     {
         if (!_workspaceView.SaveAll()) return;
         StopGame();
+        Debug.Reset();
         _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
@@ -473,6 +479,21 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Back to the Home. Saving and stopping happen in <see cref="Render"/>, so every way back (button, Back, Esc) does it.</summary>
     public void GoHome() { if (TrySaveAll()) State.GoHome(); }
+
+    /// <summary>Abre o painel Depurador e inicia a sessão se nenhuma estiver ativa.</summary>
+    public void OpenDebug()
+    {
+        if (State.Level != ShellLevel.Workspace) return;
+        State.ShowPanel(SupportPanel.Debug);
+        if (!Debug.IsActive) _ = StartDebug();
+    }
+
+    /// <summary>Salva o código aberto e inicia a depuração sem bloquear a UI.</summary>
+    public Task<bool> StartDebug()
+    {
+        if (State.Level != ShellLevel.Workspace || !TrySaveAll()) return Task.FromResult(false);
+        return Debug.StartAsync();
+    }
 
     /// <summary>
     /// Plays a game: full screen on its own (Android: the head's <see cref="PlayGame"/>), else running in the
@@ -681,6 +702,7 @@ public sealed class LunetShell : UserControl
         _workspaceView.SaveAll();
         SaveStudio((_home.Sheet as StudiosView)?.Studio);
         StopGame();
+        Debug.Reset();
         Game.Dispose();
     }
 
@@ -775,6 +797,7 @@ public sealed class LunetShell : UserControl
             if (ReferenceEquals(_page, _home)) return;
             _workspaceViewOrNull?.SaveAll();
             StopGame();
+            Debug.Reset();
             _home.Forget(Workspace.Project?.Name);
             _home.Refresh();
             ShowPage(_home);
