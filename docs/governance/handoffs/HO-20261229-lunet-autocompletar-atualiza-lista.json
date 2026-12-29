@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-autocompletar-atualiza-lista",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T17:45:35Z",
+  "timestamp": "2026-12-29T17:45:49Z",
   "agent": {
     "id": "cursor-doug-lunet-autocompletar-atualiza-lista",
     "kind": "ai-agent"
@@ -39,14 +39,14 @@
     {
       "check": "consistency Check.cs",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A executar."
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs → 22/22 PASS."
     },
     {
       "check": "integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A executar."
+      "result": "passed",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <origin/main@e84e7fb07> --combined-root . --files <diff> → gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
     }
   ],
   "known_issues": [
