@@ -875,11 +875,15 @@ public sealed class HomeView : UserControl
         AutomationProperties.SetName(userBox, "Usuário do servidor");
         AutomationProperties.SetName(tokenBox, "Token de acesso");
 
+        var saf = ProjectCloneService.IsSafStore(_shell.Workspace.Store.Root);
         var projectsRoot = _shell.Workspace.Store.RootDirectory;
         var rootHint = LunetUi.Text(
-            "Destino padrão: " + (string.IsNullOrEmpty(projectsRoot) ? "pasta de projetos do app" : projectsRoot),
+            saf
+                ? "Pasta escolhida (sem caminho de disco): o clone usa uma pasta interna temporária e copia o jogo para a pasta de projetos escolhida, onde ele fica salvo."
+                : "Destino padrão: " + (string.IsNullOrEmpty(projectsRoot) ? "pasta de projetos do app" : projectsRoot),
             LunetTokens.Type.Caption,
-            LunetTokens.Color.TextTertiary);
+            saf ? LunetTokens.Color.Info : LunetTokens.Color.TextTertiary);
+        rootHint.Name = "CloneDestinationHint";
         var accountHint = LunetUi.Text(
             account.Token.Length > 0
                 ? "Conta salva com token — usada neste clone (não altera o armazenamento de segredos)."
@@ -896,6 +900,18 @@ public sealed class HomeView : UserControl
 
         CancellationTokenSource? cts = null;
         var busy = false;
+
+        void ShowCloneFailure(Exception ex)
+        {
+            var detail = ProjectCloneService.DescribeError(ex);
+            error.Text = detail;
+            error.IsVisible = true;
+            progress.IsVisible = false;
+            if (cts?.IsCancellationRequested == true) return;
+            // CloneProjectAsync publishes its own failures; anything else is published here.
+            if (_shell.Notifications.Current is not { Kind: ShellNotifications.KindClone } current || current.Detail != detail)
+                _shell.ReportCloneError(ex);
+        }
 
         void SetBusy(bool value)
         {
@@ -916,15 +932,14 @@ public sealed class HomeView : UserControl
             try { ProjectCloneService.ValidateUrl(url); }
             catch (Exception ex) when (ex is GitException or ProjectException)
             {
-                error.Text = ProjectCloneService.DescribeError(ex);
-                error.IsVisible = true;
+                ShowCloneFailure(ex);
                 return;
             }
 
             cts?.Dispose();
             cts = new CancellationTokenSource();
             SetBusy(true);
-            progress.Text = "Conectando…";
+            progress.Text = saf ? "Clonando para pasta interna…" : "Conectando…";
             progress.IsVisible = true;
 
             var forClone = new GitAccount
@@ -943,24 +958,23 @@ public sealed class HomeView : UserControl
 
             try
             {
-                var name = await _shell.CloneProjectAsync(
+                var result = await _shell.CloneProjectAsync(
                     url,
                     folder.Length > 0 ? folder : null,
                     forClone,
                     report,
                     cts.Token);
                 CloseSheet();
-                ShowSnackbar($"Projeto \"{name}\" clonado", null);
+                var message = result.InstalledIntoChosenFolder
+                    ? $"Projeto \"{result.ProjectName}\" clonado na pasta escolhida"
+                    : $"Projeto \"{result.ProjectName}\" clonado";
+                ShowSnackbar(message, null);
                 Haptics.Confirm?.Invoke();
             }
-            catch (Exception ex) when (
-                ex is OperationCanceledException or GitException or ProjectException
-                    or IOException or UnauthorizedAccessException or HttpRequestException
-                    or InvalidDataException or TaskCanceledException)
+            catch (Exception ex)
             {
-                error.Text = ProjectCloneService.DescribeError(ex);
-                error.IsVisible = true;
-                progress.IsVisible = false;
+                // Nunca falhar em silêncio: qualquer erro aparece no formulário e no banner.
+                ShowCloneFailure(ex);
             }
             finally
             {

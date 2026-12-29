@@ -37,6 +37,8 @@ public sealed class LunetShell : UserControl
         Workspace = new WorkspaceSession(store, projectsRoot);
         Debug = new DebugController(Workspace);
         Breakpoints = new BreakpointStore();
+        // Always a real disk folder (Android: FilesDir/Projects even when Store is SAF) — Git clone staging.
+        DiskAppRoot = Path.GetFullPath(projectsRoot);
         RecoveryPath = Path.Combine(projectsRoot, ".lunet", "drafts");
         SafetyCopiesPath = Path.Combine(projectsRoot, ".lunet", "safety-copies");
         LearningProgressPath = Path.Combine(projectsRoot, ".lunet", "learning", "progress.json");
@@ -108,6 +110,12 @@ public sealed class LunetShell : UserControl
 
     /// <summary>Breakpoints da margem do editor (autoridade por arquivo; persistem em <c>.lunet/breakpoints.json</c>).</summary>
     public BreakpointStore Breakpoints { get; }
+
+    /// <summary>
+    /// Pasta interna em disco do app (ctor <c>projectsRoot</c>). No Android continua sendo
+    /// <c>FilesDir/Projects</c> mesmo quando a lista de jogos vem de SAF — staging do clone Git.
+    /// </summary>
+    public string DiskAppRoot { get; }
 
     public string RecoveryPath { get; set; }
 
@@ -521,28 +529,50 @@ public sealed class LunetShell : UserControl
     /// <summary>
     /// Clones a Lunet Git repository into the projects folder (Home → Clonar do Git…). Uses the saved
     /// <see cref="Lunet.Core.GitAccount"/> unless <paramref name="account"/> is given; does not change how secrets are stored.
-    /// On success opens the project. Progress and cancel stay on the caller.
+    /// On SAF (no disk path), stages under <see cref="DiskAppRoot"/> and installs into the chosen folder.
+    /// On success opens the project. Failures are published on <see cref="Notifications"/> (never silent).
     /// </summary>
-    public async Task<string> CloneProjectAsync(
+    public async Task<Shell.ProjectCloneService.Result> CloneProjectAsync(
         string url,
         string? folderName = null,
         Lunet.Core.GitAccount? account = null,
         IProgress<string>? progress = null,
         CancellationToken cancellation = default)
     {
-        account ??= new Lunet.Core.GitAccountStore(GitAccountPath).Load();
-        var result = await Shell.ProjectCloneService.CloneAsync(
-            url,
-            Workspace.Store.RootDirectory,
-            folderName,
-            account,
-            GitTransport,
-            progress,
-            cancellation).ConfigureAwait(true);
-        Avalonia.Threading.Dispatcher.UIThread.Post(_home.Refresh);
+        Shell.ProjectCloneService.Result result;
+        try
+        {
+            var credentials = account ?? new Lunet.Core.GitAccountStore(GitAccountPath).Load();
+            var store = Workspace.Store;
+            var transport = GitTransport;
+            // Off the UI thread: unpacking and the verified copy into a SAF folder can take long.
+            result = await Task.Run(() => Shell.ProjectCloneService.CloneAsync(
+                url,
+                store,
+                DiskAppRoot,
+                folderName,
+                credentials,
+                transport,
+                progress,
+                cancellation), cancellation).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (!cancellation.IsCancellationRequested)
+        {
+            // Cancelar is the person's own choice: only the form says so.
+            ReportCloneError(ex);
+            throw;
+        }
+        if (Notifications.Current?.Kind == ShellNotifications.KindClone) Notifications.Dismiss();
+        _home.Refresh();
         OpenProject(result.ProjectName);
-        return result.ProjectName;
+        if (result.InstalledIntoChosenFolder)
+            Report($"Projeto \"{result.ProjectName}\" clonado na pasta de projetos escolhida.");
+        return result;
     }
+
+    /// <summary>Keeps a clone failure visible on the global error banner.</summary>
+    public void ReportCloneError(Exception error) =>
+        ReportError(ShellNotifications.KindClone, "Não foi possível clonar", Shell.ProjectCloneService.DescribeError(error));
 
     /// <summary>Erases a game from the trash for good.</summary>
     public void PurgeProject(string trashId)
