@@ -70,6 +70,11 @@ public sealed class DocumentEditor : UserControl
                 if (KeyboardVisible) _keyboard?.TextChanged();
                 if (IsCompletionOpen) OnCompletionContextChanged();
             };
+            code.MultiCursorKeyFilter = key => _completion.IsOpen && _completion.HandleKey(key);
+            code.ExtraCursorEdited += (offset, delta) =>
+            {
+                if (_completionAnchor >= 0 && offset < _completionAnchor) _completionAnchor = Math.Max(0, _completionAnchor + delta);
+            };
             code.BreakpointToggled += line => ToggleBreakpoint(line);
             code.DocumentEditing += OnCodeEditing;
             _shell.Debug.Changed += OnDebugChanged;
@@ -801,7 +806,7 @@ public sealed class DocumentEditor : UserControl
         Add(find);
         if (_tab == WorkspaceTab.Code && _surface is CodeSurface)
         {
-            var next = LunetUi.Button("Selecionar próxima ocorrência", ButtonKind.Secondary, null, () => { _fileMenu = false; SelectNextOccurrence(); Rebuild(); });
+            var next = LunetUi.Button("Selecionar próxima ocorrência", ButtonKind.Secondary, null, () => { _fileMenu = false; Rebuild(); SelectNextOccurrence(); _surface.Focus(); });
             next.Name = "SelectNextOccurrence";
             next.MinHeight = LunetTokens.MinTouch;
             AutomationProperties.SetName(next, "Selecionar próxima ocorrência");
@@ -901,6 +906,7 @@ public sealed class DocumentEditor : UserControl
         var selected = end > start ? text[start..end] : "";
         if (selected.Length == 0 || !string.Equals(selected, _findQuery, _matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
             return FindNext(fromCaret: true);
+        ClearExtraCursors();
         _surface.Replace(start, end, replacement, start + replacement.Length);
         Find(_findQuery);
         return true;
@@ -912,6 +918,7 @@ public sealed class DocumentEditor : UserControl
         _replaceText = replacement;
         if (_findQuery.Length == 0) return 0;
         var result = Lunet.Editor.FindReplace.ReplaceAll(_surface.Text, _findQuery, replacement, FindOptions, out var count);
+        if (count > 0) ClearExtraCursors();
         if (count > 0) _surface.Replace(0, _surface.Text.Length, result, Math.Min(_surface.Caret, result.Length));
         _findCount.Text = count == 0 ? "nada" : $"{count} trocado(s)";
         return count;

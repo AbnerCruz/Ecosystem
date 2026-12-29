@@ -838,14 +838,13 @@ public sealed class LunetShell : UserControl
     {
         if (e.Handled) return;
         if (e.Key == Key.Escape && BeforeBack()) e.Handled = true;
-        else if (e.Key == Key.D && e.KeyModifiers == KeyModifiers.Control
-            && State.Level == ShellLevel.Workspace && State.Tab == WorkspaceTab.Code
-            && _workspaceView.Code.SelectNextOccurrence())
-        {
-            e.Handled = true;
-        }
         else if (e.Key == Key.F5 || (e.Key == Key.R && e.KeyModifiers.HasFlag(KeyModifiers.Control))) { _ = RunGame(); e.Handled = true; }
         else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { SaveAll(); e.Handled = true; }
+        else if (e.Key == Key.D && e.KeyModifiers == KeyModifiers.Control && State.Level == ShellLevel.Workspace && State.Tab == WorkspaceTab.Code)
+        {
+            _workspaceView.Code.SelectNextOccurrence();
+            e.Handled = true;
+        }
         else if (e.Key == Key.F1 || (e.Key == Key.P && e.KeyModifiers.HasFlag(KeyModifiers.Control | KeyModifiers.Shift))) { OpenPalette(); e.Handled = true; }
         else if (e.Key == Key.P && e.KeyModifiers == KeyModifiers.Control) { QuickOpen(); e.Handled = true; }
         else if (State.Level == ShellLevel.Workspace && State.Tab is WorkspaceTab.Code or WorkspaceTab.Game
@@ -874,6 +873,7 @@ public sealed class LunetShell : UserControl
             && _workspaceView.Code.Surface is Views.CodeSurface block
             && Lunet.Editor.IndentationService.InsertBlock(block.Text, block.SelectionStart, block.SelectionEnd) is var r)
         {
+            block.ClearExtraCursors();
             block.Replace(r.Start, r.Start + r.DeleteLength, r.Insert, r.SelectionEnd);
             block.Select(r.SelectionStart, r.SelectionEnd);
             e.Handled = true;
@@ -902,11 +902,11 @@ public sealed class LunetShell : UserControl
         }
     }
 
-    /// <summary>Back closes completions, then extra carets, then the Lunet keyboard (like the system keyboard), then panels, then the workspace.</summary>
+    /// <summary>Back closes completions, then the Lunet keyboard (like the system keyboard), then panels, then the workspace.</summary>
     private bool BeforeBack() => (State.Level == ShellLevel.Home && _home.CloseSheet())
         || (State.Level == ShellLevel.Workspace && _workspaceView.CloseStudio())
         || State.ReduceAi() || ClosePreview() || _workspaceView.CancelFileCreation()
-        || _workspaceView.Code.CloseCompletion() || _workspaceView.Code.ClearExtraCursors() || _workspaceView.Code.HideKeyboard()
+        || _workspaceView.Code.CloseCompletion() || _workspaceView.Code.HideKeyboard()
         || CancelCompilation() || State.Back(TrySaveAll);
 
     private bool CancelCompilation()

@@ -42,6 +42,10 @@ public sealed class CodeInputClient : TextInputMethodClient
         Attach(_area.Document);
     }
 
+    /// <summary>Takes a keyboard selection (document offsets) while several carets are active.</summary>
+    internal Func<int, int, bool>? SelectionOverride { get; set; }
+    internal Func<ContextMenuAction, bool>? ContextOverride { get; set; }
+
     /// <summary>Raised when the editor asked for the keyboard (tests).</summary>
     public int KeyboardRequests { get; private set; }
 
@@ -139,6 +143,7 @@ public sealed class CodeInputClient : TextInputMethodClient
             var (start, end) = Window;
             int a = Math.Clamp(start + Math.Min(value.Start, value.End), start, end);
             int b = Math.Clamp(start + Math.Max(value.Start, value.End), start, end);
+            if (SelectionOverride?.Invoke(a, b) == true) return;
             if (a == b)
             {
                 _area.ClearSelection();
@@ -167,6 +172,7 @@ public sealed class CodeInputClient : TextInputMethodClient
     /// <summary>The keyboard's own Cut/Copy/Paste/Select all (Gboard's clipboard bar, the selection toolbar).</summary>
     public override void ExecuteContextMenuAction(ContextMenuAction action)
     {
+        if (ContextOverride?.Invoke(action) == true) return;
         var command = action switch
         {
             ContextMenuAction.Copy => AvaloniaEdit.ApplicationCommands.Copy,

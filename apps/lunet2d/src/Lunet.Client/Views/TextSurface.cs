@@ -88,14 +88,10 @@ public sealed partial class CodeSurface : ITextSurface
         _editor.TextArea.TextView.BackgroundRenderers.Add(_paused);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_changed);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
-        _editor.TextArea.TextView.BackgroundRenderers.Add(_multiCursors);
         _editor.Document.Changing += OnDocumentChanging;
-        _editor.Document.Changing += OnMultiDocumentChanging;
-        _editor.Document.Changed += OnMultiDocumentChanged;
         _editor.Document.TextChanged += (_, _) => TextChanged?.Invoke();
         // A finger on the code decides on release whether it was a tap (keyboard) or a scroll (no keyboard): focus taken
         // under that finger waits for it. Focus from code (a file opened, a jump to a line) engages at once.
-        _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, OnPointerPressedForMulti, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, e) => _fingerDown = e.Pointer.Type != PointerType.Mouse || _breakpoints.Contains(e),
             Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         _editor.TextArea.AddHandler(InputElement.PointerCaptureLostEvent, (_, e) => { if (e.Pointer.Captured is null) _fingerDown = false; },
@@ -103,9 +99,6 @@ public sealed partial class CodeSurface : ITextSurface
         _editor.TextArea.GotFocus += (_, _) => { if (!_fingerDown) Engaged?.Invoke(); };
         _editor.TextArea.AddHandler(InputElement.PointerReleasedEvent, (_, e) => { _fingerDown = false; if (!_breakpoints.Contains(e) && !TouchTap.Moved(e)) Engaged?.Invoke(); },
             Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
-        _editor.TextArea.AddHandler(InputElement.KeyDownEvent, OnMultiKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
-        _editor.TextArea.TextEntering += OnMultiTextEntering;
-        _editor.TextArea.SelectionChanged += OnMultiSelectionChanged;
         // The system keyboard (estudo do editor, 26/11/2026): a multi-line field whose Enter is a line break (without
         // it Avalonia declares "Done" and Enter closes the keyboard), no suggestions or autocorrect (code; it also keeps
         // the keyboard from composing words over the code) and Lunet's own IME bridge instead of AvaloniaEdit's.
@@ -113,6 +106,7 @@ public sealed partial class CodeSurface : ITextSurface
         _ime = new CodeInputClient(_editor.TextArea);
         _editor.TextArea.AddHandler(InputElement.TextInputMethodClientRequestedEvent, (_, e) => { if (!_editor.IsReadOnly) e.Client = _ime; },
             Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        HookMultiCursor();
     }
 
     private readonly CodeInputClient _ime;
@@ -243,19 +237,6 @@ public sealed partial class CodeSurface : ITextSurface
         foreach (var f in _folding.AllFoldings) f.IsFolded = folded;
     }
 
-    /// <summary>
-    /// Adds the next occurrence of the selection (or of the word at the caret) as another caret, like Ctrl+D in VS Code.
-    /// The first press selects the word; further presses accumulate carets.
-    /// </summary>
-    public bool SelectNextOccurrence()
-    {
-        var before = AllSelections();
-        var next = Lunet.Editor.MultiCursor.SelectNextOccurrence(Text, before);
-        if (next.Count == before.Count && next.SequenceEqual(before)) return false;
-        ApplySelections(next);
-        return true;
-    }
-
     /// <summary>Puts the caret on a 1-based line and column and brings it into view (Problemas → código).</summary>
     public void GoTo(int line, int column)
     {
@@ -289,11 +270,12 @@ public sealed partial class CodeSurface : ITextSurface
 
     public int SelectionStart => _editor.SelectionLength > 0 ? _editor.SelectionStart : _editor.CaretOffset;
     public int SelectionEnd => _editor.SelectionLength > 0 ? _editor.SelectionStart + _editor.SelectionLength : _editor.CaretOffset;
-    public int Caret { get => _editor.CaretOffset; set { _editor.SelectionLength = 0; _editor.CaretOffset = Math.Clamp(value, 0, _editor.Document.TextLength); } }
+    public int Caret { get => _editor.CaretOffset; set { ClearExtraCursors(); _editor.SelectionLength = 0; _editor.CaretOffset = Math.Clamp(value, 0, _editor.Document.TextLength); } }
     public bool IsFocused => _editor.TextArea.IsFocused;
 
     public void Select(int start, int end)
     {
+        ClearExtraCursors();
         int a = Math.Clamp(Math.Min(start, end), 0, _editor.Document.TextLength);
         int b = Math.Clamp(Math.Max(start, end), 0, _editor.Document.TextLength);
         _editor.Select(a, b - a);
@@ -302,18 +284,9 @@ public sealed partial class CodeSurface : ITextSurface
 
     public void Replace(int start, int end, string insert, int caret)
     {
-        if (_extras.Count > 0)
-        {
-            var primary = new Lunet.Editor.Selection(SelectionStart, SelectionEnd);
-            if (start == primary.Start && end == primary.End)
-            {
-                ApplyMultiEdit(Lunet.Editor.MultiCursor.Replace(Text, AllSelections(), insert));
-                return;
-            }
-            ClearExtraCursors();
-        }
         int a = Math.Clamp(Math.Min(start, end), 0, _editor.Document.TextLength);
         int b = Math.Clamp(Math.Max(start, end), 0, _editor.Document.TextLength);
+        if (_extras.Count > 0 && ReplaceAtEveryCursor(new CodeEdit(a, b, insert, caret))) return;
         _editor.Document.Replace(a, b - a, insert); // one undo group per call
         Caret = caret;
         _editor.TextArea.Caret.BringCaretToView();

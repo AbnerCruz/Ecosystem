@@ -234,6 +234,7 @@ public sealed class CommandPaletteView : UserControl
     {
         var code = Code!;
         var caret = Math.Min(code.Caret, newText.Length);
+        code.ClearExtraCursors();
         if (newText != code.Text) code.Replace(0, code.Text.Length, newText, caret);
     }
 
@@ -242,6 +243,7 @@ public sealed class CommandPaletteView : UserControl
         var code = Code!;
         if (op(code.Text, code.SelectionStart, code.SelectionEnd) is { } r)
         {
+            code.ClearExtraCursors();
             code.Replace(r.Start, r.Start + r.DeleteLength, r.Insert, r.SelectionEnd);
             code.Select(r.SelectionStart, r.SelectionEnd);
         }
