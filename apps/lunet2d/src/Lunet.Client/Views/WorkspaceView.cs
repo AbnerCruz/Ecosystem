@@ -238,6 +238,15 @@ public sealed class WorkspaceView : UserControl
         return view;
     }
 
+    /// <summary>Opens Testes do jogo (LUN-R06 UI): runs <c>[LunetTest]</c> via WorkspaceSession.RunUserTests.</summary>
+    public TestsView OpenTests()
+    {
+        var view = new TestsView(_shell, () => { _studio = null; Rebuild(); });
+        _studio = view;
+        Rebuild();
+        return view;
+    }
+
     public ModuleStudioView OpenModule(string? path = null)
     {
         var storage = new StudioAssetWorkspace(_shell.Workspace.Project!.Files);
@@ -407,6 +416,7 @@ public sealed class WorkspaceView : UserControl
         PaletteView palette => palette.Close(),
         DataView data => data.Back(),
         ApkView apk => apk.Close(),
+        TestsView tests => tests.Close(),
         ConnectionsView connections => connections.Close(),
         WaveEditorView wave => wave.Close(),
         _ => _resources?.CloseSheet() ?? false,
