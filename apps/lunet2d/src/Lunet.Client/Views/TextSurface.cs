@@ -84,6 +84,7 @@ public sealed class CodeSurface : ITextSurface
         _editor.TextArea.Caret.CaretBrush = LunetTokens.Brush(LunetTokens.Color.Primary);
         AutomationProperties.SetName(_editor.TextArea, "Editor de código");
         EnsureBreakpointMargin();
+        _breakpoints.Listen(_editor.TextArea);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_paused);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_changed);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
@@ -91,12 +92,12 @@ public sealed class CodeSurface : ITextSurface
         _editor.Document.TextChanged += (_, _) => TextChanged?.Invoke();
         // A finger on the code decides on release whether it was a tap (keyboard) or a scroll (no keyboard): focus taken
         // under that finger waits for it. Focus from code (a file opened, a jump to a line) engages at once.
-        _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, e) => _fingerDown = e.Pointer.Type != PointerType.Mouse,
+        _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, e) => _fingerDown = e.Pointer.Type != PointerType.Mouse || _breakpoints.Contains(e),
             Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         _editor.TextArea.AddHandler(InputElement.PointerCaptureLostEvent, (_, e) => { if (e.Pointer.Captured is null) _fingerDown = false; },
             Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         _editor.TextArea.GotFocus += (_, _) => { if (!_fingerDown) Engaged?.Invoke(); };
-        _editor.TextArea.AddHandler(InputElement.PointerReleasedEvent, (_, e) => { _fingerDown = false; if (!TouchTap.Moved(e)) Engaged?.Invoke(); },
+        _editor.TextArea.AddHandler(InputElement.PointerReleasedEvent, (_, e) => { _fingerDown = false; if (!_breakpoints.Contains(e) && !TouchTap.Moved(e)) Engaged?.Invoke(); },
             Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         // The system keyboard (estudo do editor, 26/11/2026): a multi-line field whose Enter is a line break (without
         // it Avalonia declares "Done" and Enter closes the keyboard), no suggestions or autocorrect (code; it also keeps
@@ -125,8 +126,8 @@ public sealed class CodeSurface : ITextSurface
     public event Action<int>? BreakpointToggled;
 
     /// <summary>
-    /// Raised before a document edit lands (texto ainda é o anterior): offset, bytes removidos e inserção.
-    /// Usado para deslocar breakpoints com a edição.
+    /// Raised before an edit that adds or removes lines in a file with breakpoints (texto anterior, offset,
+    /// caracteres removidos, inserção). Usado para deslocar breakpoints com a edição.
     /// </summary>
     public event Action<string, int, int, string>? DocumentEditing;
 
@@ -135,28 +136,42 @@ public sealed class CodeSurface : ITextSurface
 
     public void SetBreakpointLines(IEnumerable<int> lines) => _breakpoints.SetLines(lines);
 
+    /// <summary>Mostra a margem só onde cabe breakpoint (arquivos C#).</summary>
+    public bool BreakpointsEnabled
+    {
+        get => _breakpoints.IsVisible;
+        set => _breakpoints.IsVisible = value;
+    }
+
     /// <summary>Destaca a linha pausada (1-based) ou limpa o destaque.</summary>
     public void SetPausedLine(int? line)
     {
-        _paused.Line = line is > 0 ? line : null;
+        var next = line is > 0 ? line : null;
+        if (_paused.Line == next) return;
+        _paused.Line = next;
+        _breakpoints.SetPaused(next);
         _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
     }
 
-    /// <summary>Alterna o breakpoint na linha do cursor; devolve se ficou ligado.</summary>
+    /// <summary>Linha (1-based) do cursor.</summary>
     public int CaretLine => _editor.TextArea.Caret.Line;
 
     private void EnsureBreakpointMargin()
     {
         var margins = _editor.TextArea.LeftMargins;
-        if (margins.Contains(_breakpoints)) return;
+        _breakpoints.Join(margins.OfType<AvaloniaEdit.Editing.LineNumberMargin>().FirstOrDefault());
+        var index = margins.IndexOf(_breakpoints);
+        if (index == 0) return;
         // À esquerda dos números de linha: ShowLineNumbers pode (re)inserir LineNumberMargin.
+        if (index > 0) margins.RemoveAt(index);
         margins.Insert(0, _breakpoints);
     }
 
     private void OnDocumentChanging(object? sender, AvaloniaEdit.Document.DocumentChangeEventArgs e)
     {
-        if (_suppressDocumentEdit) return;
-        DocumentEditing?.Invoke(_editor.Document.Text, e.Offset, e.RemovalLength, e.InsertedText?.Text ?? "");
+        if (_suppressDocumentEdit || _breakpoints.Lines.Count == 0 || DocumentEditing is null) return;
+        if (e.RemovedText.IndexOf('\n', 0, e.RemovalLength) < 0 && e.InsertedText.IndexOf('\n', 0, e.InsertionLength) < 0) return;
+        DocumentEditing(_editor.Document.Text, e.Offset, e.RemovalLength, e.InsertedText.Text);
     }
 
     /// <summary>Lines (1-based) an AI change added or rewrote, tinted until kept or undone (Numa-like review in the file).</summary>

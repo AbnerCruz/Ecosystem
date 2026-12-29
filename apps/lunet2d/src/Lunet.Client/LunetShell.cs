@@ -71,7 +71,8 @@ public sealed class LunetShell : UserControl
         AddHandler(PointerCaptureLostEvent, (_, e) => { if (e.Pointer.Captured is null) TouchTap.Cancel(e.Pointer); }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
-            if (e.Pointer.Type == PointerType.Mouse || e.Source is not Visual tapped) return;
+            if (e.Pointer.Type == PointerType.Mouse || e.Source is not Visual tapped ) return;
+            if (_workspaceViewOrNull?.Code.Surface is CodeSurface { } code && code.BreakpointMargin.Contains(e)) return;
             if (TouchTap.Moved(e)) return;
             Avalonia.Threading.Dispatcher.UIThread.Post(() => RequestKeyboardForFocus(tapped));
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -806,7 +807,8 @@ public sealed class LunetShell : UserControl
             _ = _workspaceView.Code.SuggestCodeAsync();
             e.Handled = true;
         }
-        else if (e.Key == Key.F9 && State.Level == ShellLevel.Workspace && State.Tab == WorkspaceTab.Code)
+        else if (e.Key == Key.F9 && e.KeyModifiers == KeyModifiers.None && State.Level == ShellLevel.Workspace
+            && _workspaceView.CodeVisible && _workspaceView.Code.CanToggleBreakpoint)
         {
             _workspaceView.Code.ToggleBreakpointAtCaret();
             e.Handled = true;

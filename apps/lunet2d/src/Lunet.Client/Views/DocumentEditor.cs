@@ -76,84 +76,103 @@ public sealed class DocumentEditor : UserControl
         }
     }
 
-    private string? _pausedKey;
+    private readonly HashSet<string> _syncedBreakpoints = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<DebugStackFrame>? _pausedStack;
+    private string? _pausedPath;
+    private int _pausedLine;
 
-    /// <summary>Alterna o breakpoint na linha do cursor (F9 / margem). Devolve se ficou ligado.</summary>
-    public bool ToggleBreakpointAtCaret()
-    {
-        if (_surface is not CodeSurface code || OpenPath is null) return false;
-        return ToggleBreakpoint(code.CaretLine);
-    }
+    /// <summary>True quando o arquivo aberto aceita breakpoints.</summary>
+    public bool CanToggleBreakpoint => _surface is CodeSurface && OpenPath?.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Alterna o breakpoint na linha do cursor (F9). Devolve se ficou ligado.</summary>
+    public bool ToggleBreakpointAtCaret() =>
+        _surface is CodeSurface code && ToggleBreakpoint(code.CaretLine);
 
     /// <summary>Liga ou desliga o breakpoint na linha (1-based) do arquivo aberto.</summary>
     public bool ToggleBreakpoint(int line)
     {
-        if (_tab != WorkspaceTab.Code || OpenPath is not { } path || line < 1) return false;
-        var on = _shell.Breakpoints.Toggle(path, line);
-        PushBreakpoints(path);
-        if (_surface is CodeSurface code) code.SetBreakpointLines(_shell.Breakpoints.LinesOf(path));
-        return on;
+        if (!CanToggleBreakpoint || _surface is not CodeSurface code || line < 1 || line > code.Editor.Document.LineCount) return false;
+        return _shell.Breakpoints.Toggle(OpenPath!, line);
     }
 
-    /// <summary>Empurra todos os breakpoints do jogo para o <see cref="DebugController"/>.</summary>
+    /// <summary>Leva os breakpoints do editor ao <see cref="DebugController"/>, limpando os arquivos que ficaram sem eles.</summary>
     public void SyncBreakpointsToDebugger()
     {
-        foreach (var (path, lines) in _shell.Breakpoints.Snapshot())
-            _shell.Debug.SetBreakpoints(path, lines);
+        var snapshot = _shell.Breakpoints.Snapshot();
+        var current = _shell.Debug.Breakpoints;
+        foreach (var gone in _syncedBreakpoints.Where(p => !snapshot.ContainsKey(p)).ToArray())
+        {
+            _shell.Debug.SetBreakpoints(gone, []);
+            _syncedBreakpoints.Remove(gone);
+        }
+        foreach (var (path, lines) in snapshot)
+        {
+            if (!current.TryGetValue(path, out var sent) || !sent.SequenceEqual(lines))
+                _shell.Debug.SetBreakpoints(path, lines);
+            _syncedBreakpoints.Add(path);
+        }
     }
-
-    private void PushBreakpoints(string path) =>
-        _shell.Debug.SetBreakpoints(path, _shell.Breakpoints.LinesOf(path));
 
     private void OnCodeEditing(string textBefore, int offset, int removalLength, string insert)
     {
         if (_loading || OpenPath is null) return;
         _shell.Breakpoints.ShiftAfterEdit(OpenPath, textBefore, offset, offset + removalLength, insert);
-        if (_surface is CodeSurface code) code.SetBreakpointLines(_shell.Breakpoints.LinesOf(OpenPath));
-        PushBreakpoints(OpenPath);
     }
 
     private void OnBreakpointStoreChanged()
     {
-        if (_surface is not CodeSurface code || OpenPath is null) return;
-        code.SetBreakpointLines(_shell.Breakpoints.LinesOf(OpenPath));
+        SyncBreakpointsToDebugger();
+        if (_surface is CodeSurface code) code.SetBreakpointLines(OpenPath is null ? [] : _shell.Breakpoints.LinesOf(OpenPath));
     }
 
     private void OnDebugChanged()
     {
-        // A sessão de depuração notifica de uma thread de fundo: o destaque e o JumpTo ficam na UI.
-        Avalonia.Threading.Dispatcher.UIThread.Post(ApplyPausedHighlight);
+        // A sessão de depuração notifica de uma thread de fundo: o destaque e a abertura do arquivo ficam na UI.
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) ApplyPausedHighlight();
+        else Avalonia.Threading.Dispatcher.UIThread.Post(ApplyPausedHighlight);
     }
 
     private void ApplyPausedHighlight()
     {
         if (_surface is not CodeSurface code) return;
-        string? key = null;
-        DebugStackFrame? frame = null;
-        if (_shell.Debug.IsStopped && _shell.Debug.StackFrames.Count > 0)
+        var stack = _shell.Debug.StackFrames;
+        if (!_shell.Debug.IsStopped || stack.Count == 0 || _shell.State.Level != ShellLevel.Workspace)
         {
-            frame = _shell.Debug.StackFrames[0];
-            key = $"{frame.File}:{frame.Line}";
-        }
-        if (key == _pausedKey) return;
-        _pausedKey = key;
-        if (frame is null || frame.Line < 1)
-        {
+            _pausedStack = null;
+            _pausedPath = null;
+            _pausedLine = 0;
             code.SetPausedLine(null);
             return;
         }
+        if (ReferenceEquals(stack, _pausedStack)) return;
+        _pausedStack = stack;
+        var frame = stack[0];
         var file = frame.File.Replace('\\', '/');
-        var files = _shell.Workspace.Project?.ListFiles() ?? [];
-        var match = files.FirstOrDefault(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase))
+        var files = _shell.Workspace.Project is null ? [] : _shell.Workspace.Files();
+        _pausedPath = frame.Line < 1 || file.Length == 0 ? null
+            : files.FirstOrDefault(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase))
             ?? files.FirstOrDefault(f => string.Equals(Path.GetFileName(f), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase));
-        _shell.State.SelectTab(WorkspaceTab.Code);
-        if (match is not null && match != OpenPath && _shell.Workspace.Files().Contains(match))
-            Load(match);
-        if (_surface is CodeSurface still)
+        _pausedLine = frame.Line;
+        if (_pausedPath is null) { code.SetPausedLine(null); return; }
+
+        if (_shell.State.Tab != WorkspaceTab.Code && !_shell.WorkspaceView.CodeVisible) _shell.State.SelectTab(WorkspaceTab.Code);
+        if (_pausedPath != OpenPath) Load(_pausedPath);
+        ShowPausedLine();
+        if (_pausedPath != OpenPath) return;
+        var column = Math.Max(1, frame.Column);
+        code.GoTo(frame.Line, column);
+        // Depois da restauração adiada da rolagem do arquivo recém-aberto.
+        var target = _pausedPath;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            still.SetPausedLine(frame.Line);
-            still.GoTo(frame.Line, Math.Max(1, frame.Column));
-        }
+            if (ReferenceEquals(_pausedStack, stack) && OpenPath == target) code.Editor.ScrollTo(frame.Line, column);
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private void ShowPausedLine()
+    {
+        if (_surface is CodeSurface code)
+            code.SetPausedLine(_pausedPath is not null && _pausedPath == OpenPath ? _pausedLine : null);
     }
 
     /// <summary>The project-relative path of the open document, or null.</summary>
@@ -423,8 +442,9 @@ public sealed class DocumentEditor : UserControl
         if (_surface is CodeSurface loaded)
         {
             loaded.SetDiagnostics([]);
+            loaded.BreakpointsEnabled = CanToggleBreakpoint;
             loaded.SetBreakpointLines(path is null ? [] : _shell.Breakpoints.LinesOf(path));
-            if (_pausedKey is null) loaded.SetPausedLine(null);
+            ShowPausedLine();
             _analysisDelay.Stop();
             _analysisDelay.Start();
         }
@@ -462,6 +482,7 @@ public sealed class DocumentEditor : UserControl
 
     public void SaveSession()
     {
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Flush();
         if (_session is null || _sessionFile is null || _sessionProject is null) return;
         CaptureViewport();
         // Latency (LUNET-549): leaving a game wrote this file every time; on the phone each write is a verified save.
@@ -478,6 +499,7 @@ public sealed class DocumentEditor : UserControl
     /// <summary>Saves before a transition, waiting for any earlier write to finish.</summary>
     public bool Save()
     {
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Flush();
         _saveDelay.Stop();
         if (_pendingSave is { } pending)
         {
@@ -538,6 +560,7 @@ public sealed class DocumentEditor : UserControl
     {
         _pendingSave = null;
         _journalPending = !saved;
+        if (saved && _tab == WorkspaceTab.Code) _shell.Breakpoints.Flush();
         if (saved)
         {
             _saved = text;
@@ -684,6 +707,7 @@ public sealed class DocumentEditor : UserControl
         if (to == from) return from;
         if (!Save()) return null;
         project.Rename(from, to);
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Moved(from, to);
         _session?.Reconcile(_shell.Workspace.Files());
         OpenPath = null;
         _fileMenu = false;
@@ -743,6 +767,7 @@ public sealed class DocumentEditor : UserControl
         if (OpenPath is not { } path || _shell.Workspace.Project is not { } project) return;
         if (!Save()) return;
         project.Delete(path);
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Moved(path, null);
         _session?.Reconcile(_shell.Workspace.Files());
         OpenPath = null;
         _saved = null;
@@ -767,6 +792,18 @@ public sealed class DocumentEditor : UserControl
         var find = LunetUi.Button("Buscar e substituir", ButtonKind.Secondary, LunetIcons.Search, () => { _fileMenu = false; ShowFind(); });
         find.Name = "ShowFind";
         Add(find);
+        if (CanToggleBreakpoint && _surface is CodeSurface bpCode)
+        {
+            var line = bpCode.CaretLine;
+            var marked = _shell.Breakpoints.Has(OpenPath!, line);
+            var label = (marked ? "Remover breakpoint da linha " : "Marcar breakpoint na linha ") + line;
+            var bp = LunetUi.Button(label, ButtonKind.Secondary, null, () => { _fileMenu = false; ToggleBreakpoint(line); Rebuild(); });
+            bp.Name = "ToggleBreakpoint";
+            bp.MinHeight = LunetTokens.MinTouch;
+            bp.MinWidth = LunetTokens.MinTouch;
+            AutomationProperties.SetName(bp, label);
+            Add(bp);
+        }
         if (_tab == WorkspaceTab.Code)
         {
             var add = LunetUi.Button("Novo arquivo", ButtonKind.Secondary, LunetIcons.Plus, () => { _fileMenu = false; Rebuild(); _shell.WorkspaceView.BeginFileCreation(); });
@@ -976,6 +1013,7 @@ public sealed class DocumentEditor : UserControl
     {
         static bool Under(string path, string root) => path == root || path.StartsWith(root + "/", StringComparison.Ordinal);
         var open = OpenPath;
+        if (_tab == WorkspaceTab.Code) _shell.Breakpoints.Moved(from, to);
         if (_session is not null)
         {
             foreach (var tab in _session.Tabs.Where(t => Under(t, from)).ToArray())
@@ -1222,6 +1260,12 @@ public sealed class DocumentEditor : UserControl
     {
         var entries = new List<Control>();
         _selectedTab = null; _openLabel = null;
+        if (OpenPath is null && _surface is CodeSurface closed)
+        {
+            closed.BreakpointsEnabled = false;
+            closed.SetBreakpointLines([]);
+            closed.SetPausedLine(null);
+        }
         // Only the files you opened are tabs (the Explorer lists every file): name, ● when unsaved, ✕ to close.
         var open = _session?.Tabs.ToList() ?? [];
         if (OpenPath is { } extra && !open.Contains(extra)) open.Insert(0, extra);

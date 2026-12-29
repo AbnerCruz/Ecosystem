@@ -167,8 +167,13 @@ public static class ShellScreens
                     while (shell.Debug.State == DebugUiState.Running && debugWait.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
                 }
                 shell.WorkspaceView.Support.Debug.Refresh();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var pausedLine = shell.Debug.StackFrames.FirstOrDefault()?.Line ?? 1;
+                shell.WorkspaceView.Code.ToggleBreakpoint(pausedLine);
+                shell.WorkspaceView.Code.ToggleBreakpoint(pausedLine + 2);
                 Shot(window, output, size, "5e-depurador", written);
                 shell.Debug.Reset();
+                if (shell.WorkspaceView.Code.OpenPath is { } marked) shell.Breakpoints.Set(marked, []);
                 shell.State.ShowPanel(SupportPanel.Docs);
                 shell.WorkspaceView.Support.Docs.Navigate("home");
                 Shot(window, output, size, "5d-docs", written);

@@ -156,6 +156,14 @@ public sealed class DebugController : IDisposable
             if (result?.Session is { } session)
             {
                 _session = session;
+                // Breakpoints alterados durante a compilação.
+                foreach (var path in bps.Keys.Union(_breakpoints.Keys, StringComparer.OrdinalIgnoreCase))
+                {
+                    var now = _breakpoints.TryGetValue(path, out var set) ? set : [];
+                    if (bps.TryGetValue(path, out var sent) && sent.SequenceEqual(now)) continue;
+                    var args = JsonSerializer.SerializeToElement(new { sourcePath = path, lines = now });
+                    session.Handle(new DapRequest(DapRequests.SetBreakpoints, ++_seq, args));
+                }
                 Set(DebugUiState.Running, MethodName is null ? $"Depurando {TypeName}" : $"Depurando {TypeName}.{MethodName}");
                 new Thread(() => Watch(session)) { IsBackground = true, Name = "lunet-debug-ui-watch" }.Start();
             }
