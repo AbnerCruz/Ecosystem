@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-depurador-breakpoints-margem",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T18:25:00Z",
+  "timestamp": "2026-12-29T18:30:00Z",
   "agent": {
     "id": "cursor-doug-lunet-depurador-breakpoints-margem",
     "kind": "ai-agent"
@@ -14,7 +14,7 @@
   "branch": "doug/lunet-depurador-breakpoints-margem-20261229",
   "base_commit": "0d9a2665dfd299fe10fa5f6c807dd4b0a7c46e7d",
   "commit": "5e6627124cee7e529064d722b9e523ed163673a8",
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1301",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/BreakpointStore.cs",
