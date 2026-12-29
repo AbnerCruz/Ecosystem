@@ -125,7 +125,7 @@ public sealed class SettingsView : UserControl
                 Link("Pasta de projetos", "Onde ficam seus jogos: interna ou uma pasta sua, com revisões", () => ShowFolder(folder), "ProjectFolder");
             // In the shell now (LUNET-521): the same store and vault as the AI of each game.
             if (_shell.AiHost is not null)
-                Link("Configurar IA", "Provedor, modelo e chave, guardada no cofre do aparelho", () => _shell.Home.ShowGlobalAi(settings: true), "AiSettings");
+                Link("Configurar IA", _shell.SecretsAreSessionOnly ? "Provedor, modelo e chave, só nesta sessão" : "Provedor, modelo e chave, guardada no cofre do aparelho", () => _shell.Home.ShowGlobalAi(settings: true), "AiSettings");
         }
 
         Section("Sobre");

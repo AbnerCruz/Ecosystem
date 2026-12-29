@@ -162,19 +162,7 @@ public sealed class GitView : UserControl
     private bool _remoteBusy;
 
     public string? RemoteUrl => GitRepository.IsRepository(_directory) ? GitRepository.Open(_directory).Remotes().FirstOrDefault(r => r.Name == "origin")?.Url : null;
-    public GitAccount Account
-    {
-        get
-        {
-            try { return _shell.LoadGitAccount(); }
-            catch (InvalidOperationException ex)
-            {
-                _remoteStatus = "Não foi possível: " + ex.Message;
-                // Fail closed: empty token in UI must not be saved over a vault that failed to read.
-                return new GitAccount();
-            }
-        }
-    }
+    public GitAccount Account => _shell.GitAccounts().LoadForDisplay();
     public string? RemoteStatus => _remoteStatus;
 
     public void SetRemoteUrl(string url)
@@ -237,7 +225,7 @@ public sealed class GitView : UserControl
             _shell.SaveAll();
             var repo = GitRepository.Open(_directory);
             var progress = new Progress<string>(p => { if (_remoteBusy) { _remoteStatus = p; Refresh(); } });
-            _remoteStatus = await operation(repo, _shell.GitTransport(url, Account), progress);
+            _remoteStatus = await operation(repo, _shell.GitTransport(url, _shell.LoadGitAccount()), progress);
         }
         catch (Exception e) when (e is GitException or IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or TaskCanceledException)
         {
@@ -273,7 +261,8 @@ public sealed class GitView : UserControl
             _page.Children.Add(actions);
         }
         var who = account.CanCommit ? $"Conta · {account.Name} <{account.Email}>" : "Conta ainda não configurada";
-        var token = account.Token.Length > 0 ? "token configurado" : "sem token: só recebe de repositórios públicos";
+        var token = account.TokenUnavailable ? "não foi possível ler o token no cofre"
+            : account.Token.Length > 0 ? "token configurado" : "sem token: só recebe de repositórios públicos";
         var header = new Button
         {
             Content = LunetUi.Text($"{who}\n{token}", LunetTokens.Type.Callout), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
@@ -292,12 +281,18 @@ public sealed class GitView : UserControl
         var save = Named(LunetUi.Button("Salvar conta", ButtonKind.Secondary, LunetIcons.Check, () => Run(() => SaveAccount(new GitAccount
         {
             Name = (name.Text ?? "").Trim(), Email = (email.Text ?? "").Trim(), Username = (user.Text ?? "").Trim(), Token = (secret.Text ?? "").Trim(),
+            TokenUnavailable = account.TokenUnavailable,
         }))), "SaveAccount");
         save.HorizontalAlignment = HorizontalAlignment.Left;
+        if (account.TokenUnavailable) { secret.IsEnabled = false; save.IsEnabled = false; }
+        var tokenHint = account.TokenUnavailable ? "O cofre não pôde ser lido. Nada será alterado até a leitura voltar a funcionar."
+            : _shell.SecretsAreSessionOnly ? "Cofre do sistema indisponível: fica só nesta sessão; nunca vai para a pasta do jogo."
+            : _shell.SecretVault is not null ? "Fica no cofre do sistema; nunca vai para a pasta do jogo."
+            : "Fica só neste aparelho; nunca vai para a pasta do jogo.";
         foreach (var c in new Control[]
         {
             LunetUi.Field("Seu nome", name), LunetUi.Field("Seu e-mail", email), LunetUi.Field("Usuário do servidor", user),
-            LunetUi.Field("Token de acesso", secret, "No desktop fica no cofre do sistema; nunca vai para a pasta do jogo."), save,
+            LunetUi.Field("Token de acesso", secret, tokenHint), save,
         }) _page.Children.Add(c);
     }
 

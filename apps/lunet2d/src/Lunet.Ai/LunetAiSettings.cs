@@ -52,6 +52,9 @@ public sealed class LunetAiSettingsStore(string path, ISecretVault vault)
 {
     public const string SecretName = "lunet.ai.apiKey";
 
+    /// <summary>True when keys live only in memory for this session (no OS vault).</summary>
+    public bool SecretsAreSessionOnly => vault is SessionSecretVault;
+
     /// <summary>Each provider keeps its own key (like the notes product), so switching provider never loses a key.</summary>
     public static string SecretFor(string providerId) => SecretName + "." + providerId;
 
@@ -78,10 +81,14 @@ public sealed class LunetAiSettingsStore(string path, ISecretVault vault)
         {
             try
             {
-                if (vault.Get(SecretName) is { } legacy)
+                // Only a confirmed absence allows the move; a failed read throws and leaves both entries alone.
+                if (vault.Get(SecretFor(settings.ProviderId)) is null && vault.Get(SecretName) is { } legacy)
                 {
-                    vault.Set(SecretFor(settings.ProviderId), legacy);
-                    vault.Delete(SecretName);
+                    if (!SecretsAreSessionOnly)
+                    {
+                        vault.Set(SecretFor(settings.ProviderId), legacy);
+                        vault.Delete(SecretName);
+                    }
                     key = legacy;
                 }
             }
@@ -99,12 +106,29 @@ public sealed class LunetAiSettingsStore(string path, ISecretVault vault)
 
     public bool HasKey(string providerId)
     {
-        try { return vault.Get(SecretFor(providerId)) is not null; }
+        try
+        {
+            if (vault.Get(SecretFor(providerId)) is not null) return true;
+            return SecretsAreSessionOnly && vault.Get(SecretName) is not null
+                && string.Equals(Load().Settings.ProviderId, providerId, StringComparison.Ordinal);
+        }
         catch (Exception) { return false; }
     }
 
     public void Save(LunetAiSettings settings, string? apiKey)
     {
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            // Fail closed: do not replace a key the vault cannot currently read.
+            try { _ = vault.Get(SecretFor(settings.ProviderId)); }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException("Não foi possível ler a chave no cofre. Nada foi alterado.", ex);
+            }
+        }
+        if (SecretsAreSessionOnly && !string.IsNullOrWhiteSpace(apiKey) && vault.Get(SecretName) is not null
+            && string.Equals(Load().Settings.ProviderId, settings.ProviderId, StringComparison.Ordinal))
+            vault.Delete(SecretName); // the replaced shared key must not come back
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temporary = path + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(settings));

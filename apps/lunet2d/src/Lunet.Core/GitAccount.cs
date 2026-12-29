@@ -13,38 +13,37 @@ public sealed class GitAccount
     public string Username { get; set; } = "";
 
     /// <summary>
-    /// Token de acesso pessoal. Em memória sempre; no disco só quando o store não tem
-    /// <see cref="ISecretVault"/> (Android hoje). No desktop o token vive no cofre (LUN-R39).
+    /// Token de acesso pessoal. Com um <see cref="ISecretVault"/> (desktop) fica só no cofre e nunca é gravado no
+    /// arquivo da conta; sem cofre (Android) continua no armazenamento privado do app.
     /// </summary>
     public string Token { get; set; } = "";
+
+    /// <summary>True when the vault could not be read: <see cref="Token"/> is unknown, and saving is refused.</summary>
+    [JsonIgnore]
+    public bool TokenUnavailable { get; set; }
 
     public bool CanCommit => Name.Trim().Length > 0 && Email.Contains('@');
 }
 
 /// <summary>
-/// Identity file for <see cref="GitAccount"/>. When an <see cref="ISecretVault"/> is supplied, the token is
-/// stored there and omitted from the JSON (desktop LUN-R39). Without a vault, the token stays in the file
-/// (Android private storage — unchanged).
+/// Guarda a <see cref="GitAccount"/>. Com <see cref="ISecretVault"/>, a identidade vai para o arquivo e o token para o
+/// cofre (LUN-R39). Sem cofre, tudo continua no arquivo privado (Android).
 /// </summary>
 public sealed class GitAccountStore
 {
     public const string TokenSecretName = "lunet.git.token";
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-    };
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     private readonly string _path;
     private readonly ISecretVault? _vault;
     private readonly bool _persistSecrets;
 
-    /// <param name="path">JSON path for non-secret identity fields (and the token when <paramref name="vault"/> is null).</param>
-    /// <param name="vault">Optional secret vault for the token (desktop). Null = serialize token in the file (Android).</param>
+    /// <param name="path">Arquivo da conta.</param>
+    /// <param name="vault">Cofre do token (desktop). Null mantém o token no arquivo (Android).</param>
     /// <param name="persistSecrets">
-    /// True when the vault persists across restarts (OS vault). False for session-only memory: never write a new
-    /// plaintext token; clearing/changing the token also clears any legacy file token.
+    /// False para o cofre só de sessão: um token legado continua no arquivo até a pessoa trocá-lo ou apagá-lo,
+    /// e nenhum token novo é gravado em texto puro.
     /// </param>
     public GitAccountStore(string path, ISecretVault? vault = null, bool persistSecrets = true)
     {
@@ -53,109 +52,131 @@ public sealed class GitAccountStore
         _persistSecrets = persistSecrets;
     }
 
-    /// <summary>
-    /// True after <see cref="Load"/> when the vault failed to read (not the same as an absent token).
-    /// <see cref="Save"/> refuses to overwrite credentials while this is set.
-    /// </summary>
+    /// <summary>True after a <see cref="Load"/> whose vault read failed; <see cref="Save"/> refuses until a read succeeds.</summary>
     public bool VaultReadFailed { get; private set; }
+
+    /// <summary>True when a legacy token stayed in the file because moving it into the vault failed.</summary>
+    public bool MigrationPending { get; private set; }
 
     public GitAccount Load()
     {
-        VaultReadFailed = false;
-        var account = LoadIdentityFile();
+        var account = LoadFile();
         if (_vault is null) return account;
 
-        string? fromVault;
-        try
+        var stored = ReadVault();
+        var legacy = account.Token ?? "";
+        MigrationPending = false;
+        if (legacy.Length > 0)
         {
-            fromVault = _vault.Get(TokenSecretName);
-        }
-        catch (Exception ex)
-        {
-            VaultReadFailed = true;
-            throw new InvalidOperationException(
-                "Não foi possível ler o token Git no cofre. Nada foi alterado.", ex);
-        }
-
-        var fileToken = account.Token;
-        if (!string.IsNullOrEmpty(fileToken))
-        {
-            // Migrate legacy plaintext token: never overwrite a different value already in the vault.
-            if (fromVault is null)
+            if (stored is null)
             {
                 try
                 {
-                    _vault.Set(TokenSecretName, fileToken);
-                    if (!string.Equals(_vault.Get(TokenSecretName), fileToken, StringComparison.Ordinal))
-                    {
-                        // Verify failed — keep the file so the secret is not lost.
-                        account.Token = fileToken;
-                        return account;
-                    }
-                    fromVault = fileToken;
+                    _vault.Set(TokenSecretName, legacy);
+                    if (!string.Equals(_vault.Get(TokenSecretName), legacy, StringComparison.Ordinal))
+                        throw new InvalidOperationException("A leitura após a gravação não conferiu.");
+                    stored = legacy;
                 }
                 catch (Exception)
                 {
-                    account.Token = fileToken;
+                    // Keep the file so the secret is not lost, and drop an unverified copy from the vault.
+                    try { _vault.Delete(TokenSecretName); }
+                    catch (Exception) { }
+                    MigrationPending = true;
+                    account.Token = legacy;
                     return account;
                 }
             }
 
-            if (_persistSecrets)
-            {
-                // Strip token from disk only after the vault holds a value (file or pre-existing).
-                SaveIdentityFile(CopyWithoutToken(account));
-            }
+            // A value already in the vault wins over the legacy file.
+            if (_persistSecrets) WriteIdentity(account);
         }
 
-        account.Token = fromVault ?? "";
+        account.Token = stored ?? "";
         return account;
+    }
+
+    /// <summary>Like <see cref="Load"/>, but a failed vault read yields the identity with <see cref="GitAccount.TokenUnavailable"/>.</summary>
+    public GitAccount LoadForDisplay()
+    {
+        try { return Load(); }
+        catch (InvalidOperationException) when (VaultReadFailed)
+        {
+            var account = LoadFile();
+            account.Token = "";
+            account.TokenUnavailable = true;
+            return account;
+        }
     }
 
     public void Save(GitAccount account)
     {
         ArgumentNullException.ThrowIfNull(account);
-        if (VaultReadFailed)
-            throw new InvalidOperationException(
-                "O cofre falhou na leitura anterior; a conta não foi gravada para não apagar o token.");
-
         if (_vault is null)
         {
-            SaveIdentityFile(account);
+            WriteFile(JsonSerializer.Serialize(account, Options));
             return;
         }
 
+        if (account.TokenUnavailable || VaultReadFailed)
+            throw new InvalidOperationException("O cofre não pôde ser lido; a conta não foi gravada para não apagar o token.");
+
+        // Fail closed: only replace a token the vault can currently read.
+        var stored = ReadVault();
+        var legacy = LoadFile().Token ?? "";
         var token = account.Token ?? "";
         try
         {
             if (token.Length > 0)
             {
-                _vault.Set(TokenSecretName, token);
-                if (_persistSecrets && !string.Equals(_vault.Get(TokenSecretName), token, StringComparison.Ordinal))
-                    throw new InvalidOperationException(
-                        "Não foi possível confirmar o token no cofre; o arquivo não foi alterado.");
+                if (!string.Equals(stored, token, StringComparison.Ordinal))
+                {
+                    _vault.Set(TokenSecretName, token);
+                    if (!string.Equals(_vault.Get(TokenSecretName), token, StringComparison.Ordinal))
+                        throw new InvalidOperationException("A leitura após a gravação não conferiu.");
+                }
             }
-            else
+            else if (stored is not null || legacy.Length > 0)
             {
                 _vault.Delete(TokenSecretName);
             }
         }
-        catch (InvalidOperationException)
+        catch (Exception ex)
         {
-            throw;
+            throw new InvalidOperationException("Não foi possível gravar o token Git no cofre; o arquivo não foi alterado.", ex);
+        }
+
+        if (!_persistSecrets && legacy.Length > 0 && string.Equals(legacy, token, StringComparison.Ordinal))
+        {
+            // Session mode, token unchanged: keep the untouched legacy value for a later migration.
+            WriteFile(JsonSerializer.Serialize(new GitAccount
+            {
+                Name = account.Name, Email = account.Email, Username = account.Username, Token = legacy,
+            }, Options));
+            return;
+        }
+
+        // Desktop never serializes the token; a replaced or deleted legacy token leaves the file.
+        WriteIdentity(account);
+        MigrationPending = false;
+    }
+
+    private string? ReadVault()
+    {
+        try
+        {
+            var value = _vault!.Get(TokenSecretName);
+            VaultReadFailed = false;
+            return value;
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException(
-                "Não foi possível gravar o token Git no cofre; o arquivo não foi alterado.", ex);
+            VaultReadFailed = true;
+            throw new InvalidOperationException("Não foi possível ler o token Git no cofre. Nada foi alterado.", ex);
         }
-
-        // Desktop (vault): never serialize the token. Session mode also clears any legacy file token
-        // so a later Load does not resurrect a value the person changed or deleted (B3).
-        SaveIdentityFile(CopyWithoutToken(account));
     }
 
-    private GitAccount LoadIdentityFile()
+    private GitAccount LoadFile()
     {
         try
         {
@@ -169,18 +190,15 @@ public sealed class GitAccountStore
         }
     }
 
-    private void SaveIdentityFile(GitAccount account)
+    private void WriteIdentity(GitAccount account) =>
+        WriteFile(JsonSerializer.Serialize(new Identity(account.Name, account.Email, account.Username), Options));
+
+    private void WriteFile(string json)
     {
         var directory = Path.GetDirectoryName(_path);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-        AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(account, Options));
+        AtomicFile.WriteAllText(_path, json);
     }
 
-    private static GitAccount CopyWithoutToken(GitAccount account) => new()
-    {
-        Name = account.Name,
-        Email = account.Email,
-        Username = account.Username,
-        Token = "",
-    };
+    private sealed record Identity(string Name, string Email, string Username);
 }

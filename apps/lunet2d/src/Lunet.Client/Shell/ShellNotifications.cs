@@ -42,10 +42,23 @@ public sealed class ShellNotifications
     public void Publish(string kind, string title, string detail, params ShellNotificationAction[] actions) =>
         Publish(new ShellError(title, detail, actions, kind));
 
+    /// <summary>A standing notice that returns whenever another banner is dismissed.</summary>
+    public ShellError? Standing { get; private set; }
+
+    /// <summary>True while the standing notice itself is on screen.</summary>
+    public bool IsShowingStanding => Standing is not null && ReferenceEquals(Current, Standing);
+
+    /// <summary>Keeps <paramref name="notice"/> on screen for as long as its condition holds.</summary>
+    public void Stand(ShellError notice)
+    {
+        Standing = notice ?? throw new ArgumentNullException(nameof(notice));
+        if (Current is null) Publish(notice);
+    }
+
     public void Dismiss()
     {
-        if (Current is null) return;
-        Current = null;
+        if (Current is null || IsShowingStanding) return;
+        Current = Standing;
         Changed?.Invoke();
     }
 }

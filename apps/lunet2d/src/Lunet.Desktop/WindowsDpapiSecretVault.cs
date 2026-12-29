@@ -25,12 +25,16 @@ public sealed class WindowsDpapiSecretVault : ISecretVault
     public string? Get(string name)
     {
         var path = PathFor(name);
-        if (!File.Exists(path)) return null;
         try
         {
             var protectedBytes = Convert.FromBase64String(File.ReadAllText(path));
             var plain = ProtectedData.Unprotect(protectedBytes, optionalEntropy: null, DataProtectionScope.CurrentUser);
-            return Encoding.UTF8.GetString(plain);
+            try { return Encoding.UTF8.GetString(plain); }
+            finally { CryptographicOperations.ZeroMemory(plain); }
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException or IOException or UnauthorizedAccessException)
         {
@@ -41,20 +45,33 @@ public sealed class WindowsDpapiSecretVault : ISecretVault
     public void Set(string name, string value)
     {
         Directory.CreateDirectory(_directory);
-        var protectedBytes = ProtectedData.Protect(
-            Encoding.UTF8.GetBytes(value),
-            optionalEntropy: null,
-            DataProtectionScope.CurrentUser);
+        var plain = Encoding.UTF8.GetBytes(value);
+        byte[] protectedBytes;
+        try { protectedBytes = ProtectedData.Protect(plain, optionalEntropy: null, DataProtectionScope.CurrentUser); }
+        catch (CryptographicException ex) { throw new InvalidOperationException("O cofre DPAPI recusou gravar o segredo.", ex); }
+        finally { CryptographicOperations.ZeroMemory(plain); }
         var path = PathFor(name);
         var temporary = path + ".tmp";
-        File.WriteAllText(temporary, Convert.ToBase64String(protectedBytes));
-        File.Move(temporary, path, overwrite: true);
+        try
+        {
+            File.WriteAllText(temporary, Convert.ToBase64String(protectedBytes));
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException("O cofre DPAPI recusou gravar o segredo.", ex);
+        }
     }
 
     public void Delete(string name)
     {
         var path = PathFor(name);
-        if (File.Exists(path)) File.Delete(path);
+        try { File.Delete(path); }
+        catch (DirectoryNotFoundException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException("O cofre DPAPI recusou apagar o segredo.", ex);
+        }
     }
 
     private string PathFor(string name) =>

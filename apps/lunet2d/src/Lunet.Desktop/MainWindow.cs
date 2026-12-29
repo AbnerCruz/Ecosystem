@@ -22,7 +22,10 @@ public sealed class MainWindow : Window
         var root = dataRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lunet");
         var ai = Path.Combine(root, "ai");
         var legacySecrets = Path.Combine(ai, "secrets.json");
-        var secrets = DesktopSecretVault.Open(Path.Combine(root, "secure"), legacySecrets);
+        // A custom data root (captures, measurements) never touches the person's OS vault.
+        var secrets = dataRoot is null
+            ? DesktopSecretVault.Open(Path.Combine(root, "secure"), legacySecrets)
+            : DesktopSecretVault.Open(legacySecrets, () => new Lunet.Ai.MemorySecretVault());
         Shell = new LunetShell(projectsRoot)
         {
             HardwareKeyboard = true,
@@ -33,26 +36,20 @@ public sealed class MainWindow : Window
             SettingsPath = Path.Combine(root, "settings.json"),
             SecretVault = secrets.Vault,
             SecretsPersistInOsVault = secrets.Backend == DesktopSecretBackend.OperatingSystem,
-            SessionSecretsWarning = secrets.Backend == DesktopSecretBackend.Session ? secrets.UserWarning : null,
             AiHost = new Lunet.Client.Views.AiHost(new Lunet.Ai.LunetAiSettingsStore(Path.Combine(ai, "settings.json"),
                 secrets.Vault), ai, Web: new Lunet.Ai.LunetAiWebSession()),
         };
         // Migrate a legacy plaintext Git token into the vault on first open (same rules as AI secrets.json).
-        try { _ = Shell.LoadGitAccount(); }
-        catch (InvalidOperationException ex)
-        {
-            Shell.Notifications.Publish(
-                ShellNotifications.KindSecrets,
-                "Não foi possível ler o token Git",
-                ex.Message);
-        }
-        if (secrets.UserWarning is not null)
-        {
-            Shell.Notifications.Publish(
-                ShellNotifications.KindSecrets,
-                DesktopSecretVault.UnavailableTitle,
-                secrets.UserWarning);
-        }
+        var gitAccounts = Shell.GitAccounts();
+        var gitAccount = gitAccounts.LoadForDisplay();
+        if (secrets.Backend == DesktopSecretBackend.Session)
+            Shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
+        else if (gitAccount.TokenUnavailable)
+            Shell.Notifications.Publish(ShellNotifications.KindSecrets, "Não foi possível ler o token Git",
+                "O cofre do sistema não respondeu. Nada foi alterado.");
+        else if (secrets.UserWarning is not null || gitAccounts.MigrationPending)
+            Shell.Notifications.Publish(ShellNotifications.KindSecrets, "Segredos antigos mantidos",
+                secrets.UserWarning ?? "Não foi possível migrar o token Git para o cofre. O arquivo antigo foi mantido.");
         Shell.Game.WgpuFactory = (compiled, project, fault) =>
             new DesktopWgpuPreview(compiled, project, fault, Shell.Game.Write, Shell.Game.RecordFrame);
         _sound = new DesktopWavPlayer(message => Shell.Report(message));

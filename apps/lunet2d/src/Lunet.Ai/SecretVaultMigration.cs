@@ -87,8 +87,11 @@ public static class SecretVaultMigration
 
                 target.Set(name, value);
                 if (!string.Equals(target.Get(name), value, StringComparison.Ordinal))
+                {
+                    target.Delete(name); // an unverified copy must not win over the file next time
                     return new SecretMigrationResult(SecretMigrationStatus.FailedPreserved, entries.Count,
                         "A leitura após a gravação não conferiu; o arquivo antigo foi mantido.");
+                }
             }
         }
         catch (Exception ex)

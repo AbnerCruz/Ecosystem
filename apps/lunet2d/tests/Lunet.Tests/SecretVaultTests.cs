@@ -1,13 +1,17 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Lunet.Ai;
 using Lunet.Client;
 using Lunet.Client.Shell;
+using Lunet.Client.Views;
 using Lunet.Core;
 using Lunet.Desktop;
 
 namespace Lunet.Tests;
 
-/// <summary>LUN-R39: migration, session fallback, fail-closed reads, and vault CRUD via fakes.</summary>
+/// <summary>LUN-R39: migration, session fallback, fail-closed reads, and vault CRUD.</summary>
 public sealed class SecretVaultTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "lunet-secrets-" + Guid.NewGuid().ToString("N"));
@@ -16,39 +20,60 @@ public sealed class SecretVaultTests : IDisposable
 
     public void Dispose() => TempDirectory.Delete(_root);
 
+    /// <summary>Faithful fake: absence is null, read failures throw, writes and deletes can fail.</summary>
     private sealed class FakeVault : ISecretVault
     {
         public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
-        public bool FailNextSet { get; set; }
-        public bool FailNextGet { get; set; }
+        public bool FailSet { get; set; }
+        public bool FailGet { get; set; }
+        public bool FailDelete { get; set; }
+        public bool CorruptWrites { get; set; }
+
         public string? Get(string name)
         {
-            if (FailNextGet) { FailNextGet = false; throw new IOException("cofre ilegível"); }
+            if (FailGet) throw new InvalidOperationException("cofre ilegível");
             return Values.TryGetValue(name, out var v) ? v : null;
         }
+
         public void Set(string name, string value)
         {
-            if (FailNextSet) { FailNextSet = false; throw new IOException("cofre recusou"); }
-            Values[name] = value;
+            if (FailSet) throw new IOException("cofre recusou");
+            Values[name] = CorruptWrites ? "corrompido" : value;
         }
-        public void Delete(string name) => Values.Remove(name);
+
+        public void Delete(string name)
+        {
+            if (FailDelete) throw new InvalidOperationException("cofre recusou apagar");
+            Values.Remove(name);
+        }
     }
 
-    private sealed class VerifyMismatchVault : ISecretVault
+    private string Legacy(params (string Name, string Value)[] entries)
     {
-        private bool _written;
-        public void Set(string name, string value) => _written = true;
-        public string? Get(string name) => _written ? "outro" : null;
-        public void Delete(string name) { }
+        var path = Path.Combine(_root, "secrets.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(entries.ToDictionary(e => e.Name, e => e.Value)));
+        return path;
     }
+
+    private string LegacyAccount(string token)
+    {
+        var path = Path.Combine(_root, "git-account.json");
+        new GitAccountStore(path).Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = token });
+        return path;
+    }
+
+    private static GitAccount Account(string token) => new() { Name = "Ana", Email = "a@b.c", Token = token };
 
     [Fact]
-    public void FakeVault_Supports_Get_Set_Delete()
+    public void FakeVault_Distinguishes_Absence_From_ReadError_And_RoundTrips()
     {
         var vault = new FakeVault();
         Assert.Null(vault.Get("k"));
         vault.Set("k", "v");
         Assert.Equal("v", vault.Get("k"));
+        vault.FailGet = true;
+        Assert.Throws<InvalidOperationException>(() => vault.Get("k"));
+        vault.FailGet = false;
         vault.Delete("k");
         Assert.Null(vault.Get("k"));
     }
@@ -56,230 +81,354 @@ public sealed class SecretVaultTests : IDisposable
     [Fact]
     public void Migration_Success_Deletes_Legacy_File()
     {
-        var legacy = Path.Combine(_root, "secrets.json");
-        File.WriteAllText(legacy, JsonSerializer.Serialize(new Dictionary<string, string>
-        {
-            ["lunet.ai.apiKey.openrouter"] = "sk-test",
-        }));
+        var legacy = Legacy(("lunet.ai.apiKey.openrouter", "chave-ficticia"));
         var vault = new FakeVault();
         var result = SecretVaultMigration.MigrateLegacyFile(legacy, vault, persistent: true);
         Assert.Equal(SecretMigrationStatus.MigratedAndDeleted, result.Status);
-        Assert.Equal(1, result.EntryCount);
-        Assert.Equal("sk-test", vault.Get("lunet.ai.apiKey.openrouter"));
+        Assert.Equal("chave-ficticia", vault.Get("lunet.ai.apiKey.openrouter"));
         Assert.False(File.Exists(legacy));
     }
 
     [Fact]
     public void Migration_DoesNotOverwrite_ExistingVaultValue()
     {
-        var legacy = Path.Combine(_root, "secrets.json");
-        File.WriteAllText(legacy, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = "file" }));
+        var legacy = Legacy(("a", "arquivo"));
         var vault = new FakeVault();
-        vault.Set("a", "vault");
-        var result = SecretVaultMigration.MigrateLegacyFile(legacy, vault, persistent: true);
-        Assert.Equal(SecretMigrationStatus.MigratedAndDeleted, result.Status);
-        Assert.Equal("vault", vault.Get("a"));
+        vault.Set("a", "cofre");
+        Assert.Equal(SecretMigrationStatus.MigratedAndDeleted, SecretVaultMigration.MigrateLegacyFile(legacy, vault, true).Status);
+        Assert.Equal("cofre", vault.Get("a"));
     }
 
-    [Fact]
-    public void Migration_WriteFailure_Preserves_Legacy_File()
+    [Theory]
+    [InlineData("set")]
+    [InlineData("get")]
+    [InlineData("corrupt")]
+    public void Migration_Failure_Preserves_Legacy_File(string failure)
     {
-        var legacy = Path.Combine(_root, "secrets.json");
-        var payload = JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = "1" });
-        File.WriteAllText(legacy, payload);
-        var vault = new FakeVault { FailNextSet = true };
+        var legacy = Legacy(("a", "1"));
+        var payload = File.ReadAllText(legacy);
+        var vault = new FakeVault { FailSet = failure == "set", FailGet = failure == "get", CorruptWrites = failure == "corrupt" };
         var result = SecretVaultMigration.MigrateLegacyFile(legacy, vault, persistent: true);
         Assert.Equal(SecretMigrationStatus.FailedPreserved, result.Status);
-        Assert.True(File.Exists(legacy));
         Assert.Equal(payload, File.ReadAllText(legacy));
         Assert.Empty(vault.Values);
     }
 
     [Fact]
-    public void Migration_VerifyMismatch_Preserves_Legacy_File()
+    public void DesktopOpen_WithoutOsVault_UsesSession_AndWritesNoPlaintext()
     {
         var legacy = Path.Combine(_root, "secrets.json");
-        File.WriteAllText(legacy, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = "1" }));
-        var result = SecretVaultMigration.MigrateLegacyFile(legacy, new VerifyMismatchVault(), persistent: true);
-        Assert.Equal(SecretMigrationStatus.FailedPreserved, result.Status);
-        Assert.True(File.Exists(legacy));
-    }
-
-    [Fact]
-    public void Migration_SessionVault_Seeds_Memory_And_Keeps_File()
-    {
-        var legacy = Path.Combine(_root, "secrets.json");
-        File.WriteAllText(legacy, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = "1" }));
-        var session = new SessionSecretVault(legacy);
-        var result = SecretVaultMigration.MigrateLegacyFile(legacy, session, persistent: false);
-        Assert.Equal(SecretMigrationStatus.SeededSessionKeptFile, result.Status);
-        Assert.Equal("1", session.Get("a"));
-        Assert.True(File.Exists(legacy));
-    }
-
-    [Fact]
-    public void Session_Delete_Removes_AiKey_From_Legacy_File()
-    {
-        var legacy = Path.Combine(_root, "secrets.json");
-        var key = LunetAiSettingsStore.SecretFor("openrouter");
-        File.WriteAllText(legacy, JsonSerializer.Serialize(new Dictionary<string, string> { [key] = "sk-old" }));
-        var session = new SessionSecretVault(legacy);
-        session.Set(key, "sk-old");
-        session.Delete(key);
-        Assert.Null(session.Get(key));
-        Assert.False(File.Exists(legacy), "cleared AI key must not remain in secrets.json for the next launch");
-    }
-
-    [Fact]
-    public void DesktopOpen_ForceSession_Is_Deterministic()
-    {
-        var data = Path.Combine(_root, "data");
-        Directory.CreateDirectory(data);
-        var legacy = Path.Combine(data, "secrets.json");
-        var result = DesktopSecretVault.Open(Path.Combine(data, "secure"), legacy, forceSession: true);
+        var result = DesktopSecretVault.Open(legacy, () => null);
         Assert.Equal(DesktopSecretBackend.Session, result.Backend);
-        Assert.NotNull(result.UserWarning);
-        Assert.False(File.Exists(legacy), "session fallback must not create a plaintext secrets file");
-        result.Vault.Set("probe", "x");
-        Assert.Equal("x", result.Vault.Get("probe"));
+        Assert.Equal(DesktopSecretVault.UnavailableDetail, result.UserWarning);
+        result.Vault.Set("k", "segredo-ficticio");
+        Assert.Equal("segredo-ficticio", result.Vault.Get("k"));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
+    }
+
+    [Fact]
+    public void DesktopOpen_BrokenOsVault_FallsBackToSession()
+    {
+        var result = DesktopSecretVault.Open(Path.Combine(_root, "secrets.json"), () => new FakeVault { FailGet = true });
+        Assert.Equal(DesktopSecretBackend.Session, result.Backend);
+    }
+
+    [Fact]
+    public void DesktopOpen_InjectedOsVault_IsUsed_AndMigrated()
+    {
+        var legacy = Legacy(("a", "1"));
+        var fake = new FakeVault();
+        var result = DesktopSecretVault.Open(legacy, () => fake);
+        Assert.Equal(DesktopSecretBackend.OperatingSystem, result.Backend);
+        Assert.Same(fake, result.Vault);
+        Assert.Null(result.UserWarning);
+        Assert.Equal(new Dictionary<string, string> { ["a"] = "1" }, fake.Values);
         Assert.False(File.Exists(legacy));
     }
 
     [Fact]
-    public void DesktopOpen_InjectedVault_Uses_Injection()
+    public void Session_DeletedAiKey_DoesNotReturn_OnNextLaunch()
     {
-        var fake = new FakeVault();
-        var result = DesktopSecretVault.Open(Path.Combine(_root, "secure"), Path.Combine(_root, "missing.json"),
-            forceSession: false, injectedVault: fake);
-        Assert.Equal(DesktopSecretBackend.OperatingSystem, result.Backend);
-        Assert.Same(fake, result.Vault);
+        var key = LunetAiSettingsStore.SecretFor("openrouter");
+        var other = LunetAiSettingsStore.SecretFor("openai");
+        var legacy = Legacy((key, "chave-a"), (other, "chave-b"));
+        var settings = Path.Combine(_root, "settings.json");
+
+        var first = new LunetAiSettingsStore(settings, DesktopSecretVault.Open(legacy, () => null).Vault);
+        Assert.Equal("chave-a", first.KeyFor("openrouter"));
+        first.ClearKey("openrouter");
+        Assert.Null(first.KeyFor("openrouter"));
+
+        var next = new LunetAiSettingsStore(settings, DesktopSecretVault.Open(legacy, () => null).Vault);
+        Assert.Null(next.KeyFor("openrouter"));
+        Assert.Equal("chave-b", next.KeyFor("openai"));
     }
 
     [Fact]
-    public void GitAccountStore_Persistent_Migrates_Token_Out_Of_File()
+    public void Session_ReplacedAiKey_IsNeverWritten_AndOldOneDoesNotReturn()
     {
-        var path = Path.Combine(_root, "git-account.json");
-        new GitAccountStore(path).Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "ghp_old" });
+        var key = LunetAiSettingsStore.SecretFor("openrouter");
+        var legacy = Legacy((key, "chave-antiga"));
+        var session = DesktopSecretVault.Open(legacy, () => null).Vault;
+        session.Set(key, "chave-nova");
+        Assert.Equal("chave-nova", session.Get(key));
+        Assert.False(File.Exists(legacy));
+        Assert.Null(DesktopSecretVault.Open(legacy, () => null).Vault.Get(key));
+    }
+
+    [Fact]
+    public void Session_SharedLegacyAiKey_SurvivesLoading_UntilDeleted()
+    {
+        var legacy = Legacy((LunetAiSettingsStore.SecretName, "chave-compartilhada"));
+        var settings = Path.Combine(_root, "settings.json");
+        var first = new LunetAiSettingsStore(settings, DesktopSecretVault.Open(legacy, () => null).Vault);
+        Assert.Equal("chave-compartilhada", first.Load().ApiKey);
+        Assert.True(File.Exists(legacy));
+        first.ClearKey(first.Load().Settings.ProviderId);
+        var next = new LunetAiSettingsStore(settings, DesktopSecretVault.Open(legacy, () => null).Vault);
+        Assert.Null(next.Load().ApiKey);
+    }
+
+    [Fact]
+    public void AiSettings_ReadFailure_DoesNotOverwriteKey()
+    {
+        var vault = new FakeVault();
+        var name = LunetAiSettingsStore.SecretFor("openrouter");
+        vault.Set(name, "chave-guardada");
+        vault.Set(LunetAiSettingsStore.SecretName, "chave-antiga");
+        vault.FailGet = true;
+        var store = new LunetAiSettingsStore(Path.Combine(_root, "settings.json"), vault);
+        _ = store.Load();
+        Assert.Throws<InvalidOperationException>(() => store.Save(LunetAiSettings.Default with { Model = "m" }, "outra"));
+        Assert.Equal("chave-guardada", vault.Values[name]);
+        Assert.False(File.Exists(Path.Combine(_root, "settings.json")));
+    }
+
+    [Fact]
+    public void GitAccountStore_Persistent_Migrates_AndNeverSerializesToken()
+    {
+        var path = LegacyAccount("token-ficticio");
         var vault = new FakeVault();
         var store = new GitAccountStore(path, vault, persistSecrets: true);
-        var loaded = store.Load();
-        Assert.Equal("ghp_old", loaded.Token);
-        Assert.Equal("ghp_old", vault.Get(GitAccountStore.TokenSecretName));
-        var onDisk = JsonSerializer.Deserialize<GitAccount>(File.ReadAllText(path))!;
-        Assert.Equal("", onDisk.Token);
-        Assert.DoesNotContain("ghp_old", File.ReadAllText(path));
+        Assert.Equal("token-ficticio", store.Load().Token);
+        Assert.Equal("token-ficticio", vault.Get(GitAccountStore.TokenSecretName));
+        store.Save(Account("token-novo"));
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.False(json.RootElement.TryGetProperty("Token", out _));
+        Assert.Equal("token-novo", store.Load().Token);
     }
 
     [Fact]
-    public void GitAccountStore_Session_Change_And_Clear_Token_Stick_On_Reload()
+    public void GitAccountStore_WithoutVault_KeepsAndroidFileFormat()
     {
-        var path = Path.Combine(_root, "git-account.json");
-        new GitAccountStore(path).Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "ghp_legacy" });
-        var session = new MemorySecretVault();
+        var path = LegacyAccount("token-ficticio");
+        Assert.Equal("token-ficticio", new GitAccountStore(path).Load().Token);
+        Assert.DoesNotContain("TokenUnavailable", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void GitAccountStore_Session_ChangeAndClear_Stick()
+    {
+        var path = LegacyAccount("token-legado");
+        var session = new SessionSecretVault();
         var store = new GitAccountStore(path, session, persistSecrets: false);
-        Assert.Equal("ghp_legacy", store.Load().Token);
+        Assert.Equal("token-legado", store.Load().Token);
 
-        store.Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "ghp_new" });
-        Assert.Equal("ghp_new", store.Load().Token);
-        Assert.DoesNotContain("ghp_new", File.ReadAllText(path));
-        Assert.DoesNotContain("ghp_legacy", File.ReadAllText(path));
+        store.Save(Account("token-legado")); // unchanged token keeps the legacy copy for a later migration
+        Assert.Contains("token-legado", File.ReadAllText(path));
 
-        store.Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "" });
+        store.Save(Account("token-novo"));
+        Assert.Equal("token-novo", store.Load().Token);
+        Assert.DoesNotContain("token-", File.ReadAllText(path));
+
+        store.Save(Account(""));
         Assert.Equal("", store.Load().Token);
-        Assert.Null(session.Get(GitAccountStore.TokenSecretName));
+        Assert.Equal("", new GitAccountStore(path, new SessionSecretVault(), persistSecrets: false).Load().Token);
     }
 
     [Fact]
-    public void GitAccountStore_WriteFailure_Preserves_File_Token()
+    public void GitAccountStore_Session_ClearingLegacyToken_Sticks()
     {
-        var path = Path.Combine(_root, "git-account.json");
-        new GitAccountStore(path).Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "ghp_keep" });
-        var vault = new FakeVault { FailNextSet = true };
-        var store = new GitAccountStore(path, vault, persistSecrets: true);
-        Assert.Throws<InvalidOperationException>(() =>
-            store.Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "ghp_new" }));
-        Assert.Contains("ghp_keep", File.ReadAllText(path));
+        var path = LegacyAccount("token-legado");
+        var store = new GitAccountStore(path, new SessionSecretVault(), persistSecrets: false);
+        Assert.Equal("token-legado", store.Load().Token);
+        store.Save(Account(""));
+        Assert.Equal("", store.Load().Token);
+        Assert.DoesNotContain("token-legado", File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GitAccountStore_MigrationFailure_PreservesFileToken(bool corrupt)
+    {
+        var path = LegacyAccount("token-legado");
+        var vault = new FakeVault { FailSet = !corrupt, CorruptWrites = corrupt };
+        var store = new GitAccountStore(path, vault);
+        Assert.Equal("token-legado", store.Load().Token);
+        Assert.True(store.MigrationPending);
+        Assert.Contains("token-legado", File.ReadAllText(path));
+        Assert.Empty(vault.Values);
     }
 
     [Fact]
-    public void GitAccountStore_ReadFailure_Is_Distinct_From_Absence_And_Blocks_Save()
+    public void GitAccountStore_WriteFailure_PreservesFile()
+    {
+        var path = LegacyAccount("token-legado");
+        var before = File.ReadAllText(path);
+        var store = new GitAccountStore(path, new FakeVault { FailSet = true });
+        Assert.Throws<InvalidOperationException>(() => store.Save(Account("token-novo")));
+        Assert.Equal(before, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void GitAccountStore_ReadFailure_IsDistinctFromAbsence_AndBlocksSave()
     {
         var path = Path.Combine(_root, "git-account.json");
-        new GitAccountStore(path).Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "" });
         var vault = new FakeVault();
-        vault.Set(GitAccountStore.TokenSecretName, "ghp_safe");
-        var store = new GitAccountStore(path, vault, persistSecrets: true);
-        vault.FailNextGet = true;
-        var ex = Assert.Throws<InvalidOperationException>(() => store.Load());
-        Assert.True(store.VaultReadFailed);
-        Assert.Contains("cofre", ex.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Throws<InvalidOperationException>(() =>
-            store.Save(new GitAccount { Name = "Ana", Email = "a@b.c", Token = "" }));
-        Assert.Equal("ghp_safe", vault.Get(GitAccountStore.TokenSecretName));
+        var store = new GitAccountStore(path, vault);
+        Assert.Equal("", store.Load().Token);
+        store.Save(Account("token-guardado"));
+        var before = File.ReadAllText(path);
+
+        vault.FailGet = true;
+        Assert.Throws<InvalidOperationException>(() => store.Load());
+        var shown = store.LoadForDisplay();
+        Assert.True(shown.TokenUnavailable);
+        Assert.Equal("Ana", shown.Name);
+        Assert.Throws<InvalidOperationException>(() => store.Save(Account("")));
+        Assert.Throws<InvalidOperationException>(() => new GitAccountStore(path, vault).Save(Account("")));
+
+        // Even after the vault recovers, a form filled while it was unreadable cannot overwrite it.
+        vault.FailGet = false;
+        _ = store.Load();
+        Assert.Throws<InvalidOperationException>(() => store.Save(shown));
+        Assert.Equal("token-guardado", vault.Get(GitAccountStore.TokenSecretName));
+        Assert.Equal(before, File.ReadAllText(path));
     }
 
     [Fact]
-    public void SessionSecretsBanner_Survives_OpenProject_Dismiss()
+    public void GitView_ReadFailure_DisablesSaving_AndKeepsToken()
     {
-        var games = Path.Combine(_root, "jogos");
-        Directory.CreateDirectory(games);
         UiSession.Run(() =>
         {
-            var shell = new LunetShell(games)
-            {
-                SessionSecretsWarning = DesktopSecretVault.UnavailableDetail,
-            };
-            shell.Notifications.Publish(
-                ShellNotifications.KindSecrets,
-                DesktopSecretVault.UnavailableTitle,
-                DesktopSecretVault.UnavailableDetail);
+            var vault = new FakeVault();
+            vault.Set(GitAccountStore.TokenSecretName, "token-guardado");
+            vault.FailGet = true;
+            var shell = new LunetShell(Path.Combine(_root, "jogos")) { SecretVault = vault, SecretsPersistInOsVault = true };
+            var window = new Window { Width = 412, Height = 915, Content = shell };
+            window.Show();
             shell.CreateProject();
-            var name = shell.Workspace.Projects()[0];
-            shell.OpenProject(name);
-            Assert.Equal(ShellNotifications.KindSecrets, shell.Notifications.Current?.Kind);
-            Assert.Equal(DesktopSecretVault.UnavailableTitle, shell.Notifications.Current?.Title);
+            var git = shell.WorkspaceView.OpenGit();
+            git.Start();
+            git.OpenAccount();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var save = git.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SaveAccount");
+            Assert.False(save.IsEnabled);
+            git.SaveAccount(git.Account);
+            Assert.StartsWith("Não foi possível", git.RemoteStatus);
+            Assert.Equal("token-guardado", vault.Values[GitAccountStore.TokenSecretName]);
+            window.Close();
         });
     }
 
     [Fact]
-    public void Shell_Banner_KindSecrets_Is_Stable()
+    public void SessionSecretsBanner_Persists_AcrossOpenProject_AndOtherErrors()
     {
-        Assert.Equal("secrets", ShellNotifications.KindSecrets);
-        Assert.Equal("secrets", DesktopSecretVault.KindSecrets);
+        UiSession.Run(() =>
+        {
+            var shell = new LunetShell(Path.Combine(_root, "jogos")) { SecretVault = new SessionSecretVault() };
+            var window = new Window { Width = 412, Height = 915, Content = shell };
+            window.Show();
+            shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
+            shell.CreateProject();
+            shell.OpenProject(shell.Workspace.Projects()[0]);
+            Assert.Equal(ShellNotifications.KindSecrets, shell.Notifications.Current?.Kind);
+
+            shell.Notifications.Publish(ShellNotifications.KindSave, "Falha", "detalhe");
+            Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
+            shell.Notifications.Dismiss();
+            Assert.Equal(ShellNotifications.KindSecrets, shell.Notifications.Current?.Kind);
+            shell.Notifications.Dismiss();
+            Assert.True(shell.Notifications.IsShowingStanding);
+
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var close = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ErrorBannerClose");
+            Assert.False(close.IsVisible);
+            window.Close();
+        });
     }
 
     [Fact]
-    public void OsVault_RoundTrip_Or_Skip_When_Unavailable()
+    public void AiSettingsView_SaysSessionOnly_OnlyForSessionVault()
     {
-        if (OperatingSystem.IsWindows())
+        UiSession.Run(() =>
         {
-#pragma warning disable CA1416
-            var vault = new WindowsDpapiSecretVault(Path.Combine(_root, "dpapi"));
-#pragma warning restore CA1416
-            vault.Set("t", "v");
-            Assert.Equal("v", vault.Get("t"));
-            vault.Delete("t");
-            Assert.Null(vault.Get("t"));
-            return;
-        }
-
-        if (OperatingSystem.IsLinux())
-        {
-#pragma warning disable CA1416
-            var vault = LinuxLibsecretSecretVault.TryCreate();
-#pragma warning restore CA1416
-            if (vault is null)
+            string Text(ISecretVault vault)
             {
-                // Explicit skip: no Secret Service / libgio in this runner (Pity B7).
-                Assert.True(true);
-                return;
+                var view = new AiSettingsView(new AiHost(new LunetAiSettingsStore(Path.Combine(_root, "s.json"), vault), _root));
+                var window = new Window { Width = 412, Height = 915, Content = view };
+                window.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var text = string.Join("\n", view.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+                window.Close();
+                return text;
             }
-            vault.Set("lunet.test." + Guid.NewGuid().ToString("N"), "v");
-            // Clean up best-effort — use a unique name already set; get/delete covered by Probe in Open.
-            return;
-        }
+            Assert.Contains("só nesta sessão", Text(new SessionSecretVault()));
+            var persistent = Text(new FakeVault());
+            Assert.Contains("cofre do aparelho", persistent);
+            Assert.DoesNotContain("nesta sessão", persistent);
+        });
+    }
 
-        // macOS Keychain not available in this Linux agent runner.
-        Assert.True(OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() || OperatingSystem.IsWindows());
+    [Fact]
+    public void CaptureDataRoot_NeverUsesTheOsVault()
+    {
+        UiSession.Run(() =>
+        {
+            var window = new MainWindow(Path.Combine(_root, "jogos"), Path.Combine(_root, "dados"));
+            Assert.IsType<MemorySecretVault>(window.Shell.SecretVault);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void LinuxNativeImports_ResolveInTheirLibraries()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Importações nativas do Linux.");
+        Assert.SkipUnless(NativeLibrary.TryLoad("libsecret-1.so.0", out _), "libsecret não instalada neste runner.");
+#pragma warning disable CA1416
+        var imports = typeof(LinuxLibsecretSecretVault)
+            .GetMethods(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            .Select(m => (m.Name, Import: (DllImportAttribute?)Attribute.GetCustomAttribute(m, typeof(DllImportAttribute))))
+            .Where(i => i.Import is not null)
+            .ToList();
+#pragma warning restore CA1416
+        Assert.NotEmpty(imports);
+        foreach (var (name, import) in imports)
+        {
+            var library = NativeLibrary.Load(import!.Value);
+            Assert.True(NativeLibrary.TryGetExport(library, name, out _), $"{name} ausente em {import.Value}");
+        }
+    }
+
+    [Fact]
+    public void RealOsVault_RoundTrips_WhenAvailable()
+    {
+        var vault = DesktopSecretVault.TryCreateOsVault(Path.Combine(_root, "secure"));
+        Assert.SkipWhen(vault is null, "Cofre do sistema indisponível neste runner.");
+        var name = "lunet.test." + Guid.NewGuid().ToString("N");
+        try
+        {
+            Assert.Null(vault!.Get(name));
+            vault.Set(name, "valor-ficticio-ç");
+            Assert.Equal("valor-ficticio-ç", vault.Get(name));
+            vault.Set(name, "outro-valor");
+            Assert.Equal("outro-valor", vault.Get(name));
+            vault.Delete(name);
+            Assert.Null(vault.Get(name));
+            vault.Delete(name);
+        }
+        finally { vault!.Delete(name); }
     }
 }

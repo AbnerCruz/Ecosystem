@@ -1,159 +1,239 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text;
 using Lunet.Core;
 
 namespace Lunet.Desktop;
 
 /// <summary>
-/// LUN-R39 Linux backend: freedesktop Secret Service via libsecret.
-/// Returns unavailable quickly when D-Bus or libsecret is missing; never falls back to plaintext.
-/// <see cref="Get"/> returns null when absent; throws on Secret Service failure (fail closed).
+/// LUN-R39 Linux backend: freedesktop Secret Service via libsecret. Only non-variadic entry points are imported,
+/// so the calling convention holds on x64 and arm64. <see cref="Get"/> returns null when absent and throws on a
+/// Secret Service failure (fail closed).
 /// </summary>
 [SupportedOSPlatform("linux")]
 public sealed class LinuxLibsecretSecretVault : ISecretVault
 {
+    private const string Libsecret = "libsecret-1.so.0";
+    private const string Gio = "libgio-2.0.so.0";
+    private const string GObject = "libgobject-2.0.so.0";
+    private const string GLib = "libglib-2.0.so.0";
     private const string SchemaName = "io.lunet.studio.Secret";
-    private readonly IntPtr _schema;
+    private const int OpenSession = 1 << 1; // SECRET_SERVICE_OPEN_SESSION
+    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(3);
 
-    private LinuxLibsecretSecretVault(IntPtr schema) => _schema = schema;
+    private readonly IntPtr _schema;
+    private readonly IntPtr _strHash;
+    private readonly IntPtr _strEqual;
+    private readonly Lock _gate = new();
+
+    private LinuxLibsecretSecretVault(IntPtr schema, IntPtr strHash, IntPtr strEqual)
+    {
+        _schema = schema;
+        _strHash = strHash;
+        _strEqual = strEqual;
+    }
 
     /// <summary>
-    /// Opens libsecret when the session bus and library are present. Null when unavailable
-    /// (headless CI, no Secret Service). Probe is bounded so startup does not hang.
+    /// Opens libsecret when a session bus and an unlocked default keyring exist. Null when unavailable
+    /// (headless CI, no Secret Service, locked keyring), so startup never waits on an unlock prompt.
     /// </summary>
     public static LinuxLibsecretSecretVault? TryCreate()
     {
-        if (!OperatingSystem.IsLinux()) return null;
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS")))
-            return null;
-
+        if (!OperatingSystem.IsLinux() || !HasSessionBus()) return null;
         try
         {
-            if (!NativeLibrary.TryLoad("libsecret-1.so.0", out _))
-                return null;
-            // g_cancellable_* lives in libgio, not libgobject (Pity B2).
-            if (!NativeLibrary.TryLoad("libgio-2.0.so.0", out _))
-                return null;
-            if (!NativeLibrary.TryLoad("libgobject-2.0.so.0", out _))
-                return null;
+            foreach (var library in new[] { Libsecret, Gio, GObject })
+                if (!NativeLibrary.TryLoad(library, out _)) return null;
+            if (!NativeLibrary.TryLoad(GLib, out var glib)) return null;
+            return Open(NativeLibrary.GetExport(glib, "g_str_hash"), NativeLibrary.GetExport(glib, "g_str_equal"));
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
             return null;
         }
-
-        LinuxLibsecretSecretVault? created = null;
-        Exception? fault = null;
-        var task = Task.Run(() =>
-        {
-            try { created = OpenSchema(); }
-            catch (Exception ex) { fault = ex; }
-        });
-        if (!task.Wait(TimeSpan.FromMilliseconds(750)) || fault is not null)
-            return null;
-        return created;
     }
 
-    private static LinuxLibsecretSecretVault? OpenSchema()
+    private static bool HasSessionBus()
     {
-        var name = StringToUtf8(SchemaName);
-        var attrKey = StringToUtf8("key");
-        var schema = secret_schema_new(name, 0, attrKey, 0 /* SECRET_SCHEMA_ATTRIBUTE_STRING */, IntPtr.Zero);
-        if (schema == IntPtr.Zero) return null;
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"))) return true;
+        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        return !string.IsNullOrEmpty(runtime) && File.Exists(Path.Combine(runtime, "bus"));
+    }
 
+    private static LinuxLibsecretSecretVault? Open(IntPtr strHash, IntPtr strEqual)
+    {
         var cancellable = g_cancellable_new();
+        var cancelGate = new Lock();
+        var finished = false;
+        using var timer = new Timer(_ =>
+        {
+            lock (cancelGate) if (!finished) g_cancellable_cancel(cancellable);
+        }, null, OpenTimeout, Timeout.InfiniteTimeSpan);
         try
         {
-            using var timer = new Timer(_ => g_cancellable_cancel(cancellable), null, 600, Timeout.Infinite);
             var error = IntPtr.Zero;
-            var service = secret_service_get_sync(0, cancellable, ref error);
-            if (error != IntPtr.Zero || service == IntPtr.Zero)
+            var service = secret_service_get_sync(OpenSession, cancellable, ref error);
+            if (TakeError(error) || service == IntPtr.Zero) return null;
+            try
             {
-                secret_schema_unref(schema);
-                return null;
+                error = IntPtr.Zero;
+                var collection = secret_collection_for_alias_sync(service, "default", 0, cancellable, ref error);
+                if (TakeError(error) || collection == IntPtr.Zero) return null;
+                var locked = secret_collection_get_locked(collection);
+                g_object_unref(collection);
+                if (locked) return null;
             }
-            g_object_unref(service);
+            finally { g_object_unref(service); }
         }
         finally
         {
+            lock (cancelGate) finished = true;
             g_object_unref(cancellable);
         }
 
-        return new LinuxLibsecretSecretVault(schema);
+        var key = Marshal.StringToCoTaskMemUTF8("key");
+        var types = g_hash_table_new(strHash, strEqual);
+        try
+        {
+            g_hash_table_insert(types, key, IntPtr.Zero); // SECRET_SCHEMA_ATTRIBUTE_STRING = 0
+            var schema = secret_schema_newv(SchemaName, 0, types);
+            return schema == IntPtr.Zero ? null : new LinuxLibsecretSecretVault(schema, strHash, strEqual);
+        }
+        finally
+        {
+            g_hash_table_unref(types);
+            Marshal.FreeCoTaskMem(key);
+        }
     }
 
     public string? Get(string name)
     {
-        var key = StringToUtf8(name);
-        var error = IntPtr.Zero;
-        var ptr = secret_password_lookup_sync(_schema, IntPtr.Zero, ref error, StringToUtf8("key"), key, IntPtr.Zero);
-        if (error != IntPtr.Zero)
-            throw new InvalidOperationException("Falha ao ler o segredo no Secret Service.");
-        if (ptr == IntPtr.Zero) return null;
-        try { return Marshal.PtrToStringUTF8(ptr); }
-        finally { secret_password_free(ptr); }
+        lock (_gate)
+        {
+            return WithAttributes(name, attributes =>
+            {
+                var error = IntPtr.Zero;
+                var ptr = secret_password_lookupv_sync(_schema, attributes, IntPtr.Zero, ref error);
+                if (TakeError(error))
+                    throw new InvalidOperationException("Falha ao ler o segredo no Secret Service.");
+                if (ptr == IntPtr.Zero) return null;
+                try { return Marshal.PtrToStringUTF8(ptr); }
+                finally { secret_password_free(ptr); }
+            });
+        }
     }
 
     public void Set(string name, string value)
     {
-        var key = StringToUtf8(name);
-        var label = StringToUtf8("Lunet · " + name);
-        var password = StringToUtf8(value);
-        var error = IntPtr.Zero;
-        var ok = secret_password_store_sync(
-            _schema, "default", label, password, IntPtr.Zero, ref error,
-            StringToUtf8("key"), key, IntPtr.Zero);
-        if (!ok || error != IntPtr.Zero)
-            throw new InvalidOperationException("Secret Service recusou gravar o segredo.");
+        if (value.Contains('\0')) throw new ArgumentException("O segredo contém um caractere inválido.", nameof(value));
+        lock (_gate)
+        {
+            var password = Encoding.UTF8.GetBytes(value + "\0");
+            try
+            {
+                WithAttributes(name, attributes =>
+                {
+                    var error = IntPtr.Zero;
+                    var ok = secret_password_storev_sync(_schema, attributes, "default", "Lunet · " + name, password, IntPtr.Zero, ref error);
+                    if (TakeError(error) || !ok)
+                        throw new InvalidOperationException("Secret Service recusou gravar o segredo.");
+                    return ok;
+                });
+            }
+            finally { CryptographicOperations.ZeroMemory(password); }
+        }
     }
 
     public void Delete(string name)
     {
-        var key = StringToUtf8(name);
-        var error = IntPtr.Zero;
-        var ok = secret_password_clear_sync(_schema, IntPtr.Zero, ref error, StringToUtf8("key"), key, IntPtr.Zero);
-        if (error != IntPtr.Zero)
-            throw new InvalidOperationException("Secret Service recusou apagar o segredo.");
-        _ = ok; // false can mean "not found" — treat as success for Delete
+        lock (_gate)
+        {
+            WithAttributes(name, attributes =>
+            {
+                var error = IntPtr.Zero;
+                // false without an error means there was nothing to remove.
+                var removed = secret_password_clearv_sync(_schema, attributes, IntPtr.Zero, ref error);
+                if (TakeError(error))
+                    throw new InvalidOperationException("Secret Service recusou apagar o segredo.");
+                return removed;
+            });
+        }
     }
 
-    private static byte[] StringToUtf8(string value) => Encoding.UTF8.GetBytes(value + "\0");
+    private T WithAttributes<T>(string name, Func<IntPtr, T> call)
+    {
+        var key = Marshal.StringToCoTaskMemUTF8("key");
+        var value = Marshal.StringToCoTaskMemUTF8(name);
+        var table = g_hash_table_new(_strHash, _strEqual);
+        try
+        {
+            g_hash_table_insert(table, key, value);
+            return call(table);
+        }
+        finally
+        {
+            g_hash_table_unref(table);
+            Marshal.FreeCoTaskMem(value);
+            Marshal.FreeCoTaskMem(key);
+        }
+    }
 
-    [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr secret_schema_new(byte[] name, int flags, byte[] attributeName, int attributeType, IntPtr end);
+    private static bool TakeError(IntPtr error)
+    {
+        if (error == IntPtr.Zero) return false;
+        g_error_free(error);
+        return true;
+    }
 
-    [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void secret_schema_unref(IntPtr schema);
+    [DllImport(Libsecret)]
+    private static extern IntPtr secret_schema_newv([MarshalAs(UnmanagedType.LPUTF8Str)] string name, int flags, IntPtr attributeNamesAndTypes);
 
-    [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Libsecret)]
     private static extern IntPtr secret_service_get_sync(int flags, IntPtr cancellable, ref IntPtr error);
 
-    [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr secret_password_lookup_sync(
-        IntPtr schema, IntPtr cancellable, ref IntPtr error, byte[] attributeName, byte[] attributeValue, IntPtr end);
+    [DllImport(Libsecret)]
+    private static extern IntPtr secret_collection_for_alias_sync(IntPtr service, [MarshalAs(UnmanagedType.LPUTF8Str)] string alias, int flags, IntPtr cancellable, ref IntPtr error);
 
-    [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    [return: MarshalAs(UnmanagedType.I1)]
-    private static extern bool secret_password_store_sync(
-        IntPtr schema, [MarshalAs(UnmanagedType.LPUTF8Str)] string collection, byte[] label, byte[] password,
-        IntPtr cancellable, ref IntPtr error, byte[] attributeName, byte[] attributeValue, IntPtr end);
+    [DllImport(Libsecret)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool secret_collection_get_locked(IntPtr collection);
 
-    [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    [return: MarshalAs(UnmanagedType.I1)]
-    private static extern bool secret_password_clear_sync(
-        IntPtr schema, IntPtr cancellable, ref IntPtr error, byte[] attributeName, byte[] attributeValue, IntPtr end);
+    [DllImport(Libsecret)]
+    private static extern IntPtr secret_password_lookupv_sync(IntPtr schema, IntPtr attributes, IntPtr cancellable, ref IntPtr error);
 
-    [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Libsecret)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool secret_password_storev_sync(IntPtr schema, IntPtr attributes,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string collection, [MarshalAs(UnmanagedType.LPUTF8Str)] string label,
+        byte[] password, IntPtr cancellable, ref IntPtr error);
+
+    [DllImport(Libsecret)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool secret_password_clearv_sync(IntPtr schema, IntPtr attributes, IntPtr cancellable, ref IntPtr error);
+
+    [DllImport(Libsecret)]
     private static extern void secret_password_free(IntPtr password);
 
-    // g_cancellable_* is in libgio-2.0 (not libgobject) — B2 / Pity.
-    [DllImport("libgio-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Gio)]
     private static extern IntPtr g_cancellable_new();
 
-    [DllImport("libgio-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Gio)]
     private static extern void g_cancellable_cancel(IntPtr cancellable);
 
-    [DllImport("libgobject-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(GObject)]
     private static extern void g_object_unref(IntPtr obj);
+
+    [DllImport(GLib)]
+    private static extern void g_error_free(IntPtr error);
+
+    [DllImport(GLib)]
+    private static extern IntPtr g_hash_table_new(IntPtr hash, IntPtr equal);
+
+    [DllImport(GLib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool g_hash_table_insert(IntPtr table, IntPtr key, IntPtr value);
+
+    [DllImport(GLib)]
+    private static extern void g_hash_table_unref(IntPtr table);
 }

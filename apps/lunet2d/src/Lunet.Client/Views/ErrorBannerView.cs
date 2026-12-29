@@ -87,6 +87,7 @@ public sealed class ErrorBannerView : UserControl
         var close = LunetUi.IconButton(LunetIcons.Close, "Fechar", () => _notifications.Dismiss(), LunetTokens.Color.Danger);
         close.Name = "ErrorBannerClose";
         AutomationProperties.SetName(close, "Fechar");
+        close.IsVisible = !_notifications.IsShowingStanding;
 
         var row = new DockPanel();
         DockPanel.SetDock(close, Dock.Right);

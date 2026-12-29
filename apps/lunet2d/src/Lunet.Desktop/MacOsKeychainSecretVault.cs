@@ -35,10 +35,12 @@ public sealed class MacOsKeychainSecretVault : ISecretVault
             if (status == ErrSecItemNotFound) return null;
             if (status != 0)
                 throw new InvalidOperationException("Falha ao ler o segredo no Keychain (status " + status + ").");
-            if (data == IntPtr.Zero || length == 0) return null;
+            if (length == 0) return "";
+            if (data == IntPtr.Zero) throw new InvalidOperationException("O Keychain não devolveu o segredo.");
             var bytes = new byte[length];
             Marshal.Copy(data, bytes, 0, (int)length);
-            return Encoding.UTF8.GetString(bytes);
+            try { return Encoding.UTF8.GetString(bytes); }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes); }
         }
         finally
         {
@@ -49,15 +51,32 @@ public sealed class MacOsKeychainSecretVault : ISecretVault
 
     public void Set(string name, string value)
     {
-        Delete(name);
         var account = ToUtf8(name);
         var service = ToUtf8(Service);
         var password = ToUtf8(value);
-        var status = SecKeychainAddGenericPassword(
-            IntPtr.Zero, (uint)service.Length, service, (uint)account.Length, account,
-            (uint)password.Length, password, IntPtr.Zero);
-        if (status != 0)
-            throw new InvalidOperationException("Keychain recusou gravar o segredo (status " + status + ").");
+        IntPtr item = IntPtr.Zero;
+        try
+        {
+            var found = SecKeychainFindGenericPassword(
+                IntPtr.Zero, (uint)service.Length, service, (uint)account.Length, account,
+                IntPtr.Zero, IntPtr.Zero, out item);
+            int status;
+            if (found == 0 && item != IntPtr.Zero)
+                status = SecKeychainItemModifyAttributesAndData(item, IntPtr.Zero, (uint)password.Length, password);
+            else if (found == ErrSecItemNotFound)
+                status = SecKeychainAddGenericPassword(
+                    IntPtr.Zero, (uint)service.Length, service, (uint)account.Length, account,
+                    (uint)password.Length, password, IntPtr.Zero);
+            else
+                status = found;
+            if (status != 0)
+                throw new InvalidOperationException("Keychain recusou gravar o segredo (status " + status + ").");
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(password);
+            if (item != IntPtr.Zero) CFRelease(item);
+        }
     }
 
     public void Delete(string name)
@@ -99,6 +118,14 @@ public sealed class MacOsKeychainSecretVault : ISecretVault
     private static extern int SecKeychainFindGenericPassword(
         IntPtr keychain, uint serviceLength, byte[] service, uint accountLength, byte[] account,
         out uint passwordLength, out IntPtr passwordData, out IntPtr itemRef);
+
+    [DllImport("/System/Library/Frameworks/Security.framework/Security")]
+    private static extern int SecKeychainFindGenericPassword(
+        IntPtr keychain, uint serviceLength, byte[] service, uint accountLength, byte[] account,
+        IntPtr passwordLength, IntPtr passwordData, out IntPtr itemRef);
+
+    [DllImport("/System/Library/Frameworks/Security.framework/Security")]
+    private static extern int SecKeychainItemModifyAttributesAndData(IntPtr itemRef, IntPtr attrList, uint length, byte[] data);
 
     [DllImport("/System/Library/Frameworks/Security.framework/Security")]
     private static extern int SecKeychainItemDelete(IntPtr itemRef);
