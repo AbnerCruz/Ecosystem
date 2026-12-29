@@ -21,7 +21,7 @@ namespace Lunet.Client.Views;
 /// list), and add elements from icon tools. Properties and the hierarchy live in a collapsible sheet; "Testar" hands
 /// the touch to the layout so buttons and sliders answer as in the game; the JSON is a mode, not half the screen.
 /// </summary>
-public sealed class InterfaceStudioView : UserControl
+public sealed class InterfaceStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -158,6 +158,15 @@ public sealed class InterfaceStudioView : UserControl
         if (_session is null || !_session.Ids.Contains(id)) return null;
         var r = _overlay.ToView(_session.SurfaceBounds(id));
         return _overlay.TranslatePoint(r.Center, this);
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _text || (_code && _sourceDirty);
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _notice.Text;
+        return saved;
     }
 
     public bool Close()

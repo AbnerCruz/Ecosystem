@@ -18,7 +18,7 @@ using NVector2 = System.Numerics.Vector2;
 
 namespace Lunet.Client.Views;
 
-public sealed class GeometryStudioView : UserControl
+public sealed class GeometryStudioView : UserControl, ISaveable
 {
     public const string Extension = ProjectAssetCatalog.GeometrySourceExtension;
     private enum SelectionMode { Object, Vertex, Face, Uv, Material }
@@ -88,13 +88,15 @@ public sealed class GeometryStudioView : UserControl
         _close = close;
         // A model this Lunet cannot read opens as a notice, never a crash, and is never overwritten.
         GeometryDocument document;
-        try { document = storage.ListFiles().Contains(path) ? GeometryDocument.Parse(storage.ReadText(path)) : GeometryDocument.Empty; }
+        var exists = storage.ListFiles().Contains(path);
+        try { document = exists ? GeometryDocument.Parse(storage.ReadText(path)) : GeometryDocument.Empty; }
         catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException or FormatException or ArgumentException)
         {
             _unreadable = e.Message;
             document = GeometryDocument.Empty;
         }
         _edit = new GeometryEditor(document);
+        if (exists && _unreadable is null) _persisted = Document.ToJson();
         _object = Document.Objects.FirstOrDefault()?.Id;
         _overlay = new ViewportOverlay(this);
         _preview = new GeometryPreview(
@@ -194,6 +196,49 @@ public sealed class GeometryStudioView : UserControl
         return path;
     }
 
+    private string? _persisted;
+    private (Task Write, string Json)? _writeInFlight;
+
+    string ISaveable.DocumentPath => _path;
+    // Not gated on _closed: closing the desktop window detaches the view before the shell flushes it.
+    bool ISaveable.IsDirty => _unreadable is null && Document.ToJson() != _persisted;
+
+    // Synchronous on purpose: the app may be killed right after pausing, and waiting on Save from the UI thread
+    // would deadlock on its own continuation.
+    bool ISaveable.TrySave(out string? error)
+    {
+        error = null;
+        if (_unreadable is not null) return true;
+        try
+        {
+            if (_writeInFlight is { } inFlight)
+            {
+                inFlight.Write.GetAwaiter().GetResult();
+                _persisted = inFlight.Json;
+                _writeInFlight = null;
+            }
+            var document = Document;
+            var json = document.ToJson();
+            if (json == _persisted) return true;
+            Write(document, json);
+            _persisted = json;
+            Say("Geometria salva.");
+            return true;
+        }
+        catch (Exception ex) when (SaveError(ex))
+        {
+            Say("Falha ao salvar: " + ex.Message);
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    private void Write(GeometryDocument document, string json) =>
+        _storage.WriteBundle((_path, Encoding.UTF8.GetBytes(json)), (_path[..^Extension.Length] + ".glb", document.ExportGlb()));
+
+    private static bool SaveError(Exception ex) =>
+        ex is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException;
+
     public bool Close()
     {
         if (!_saving) _ = Save(close: true);
@@ -208,19 +253,19 @@ public sealed class GeometryStudioView : UserControl
         try
         {
             var document = Document;
-            await Task.Run(() =>
-            {
-                byte[] source = Encoding.UTF8.GetBytes(document.ToJson());
-                _storage.WriteBundle((_path, source), (_path[..^Extension.Length] + ".glb", document.ExportGlb()));
-            });
+            var json = document.ToJson();
+            var write = Task.Run(() => Write(document, json));
+            _writeInFlight = (write, json);
+            await write;
+            if (_writeInFlight is not null) _persisted = json;
             Say("Geometria salva.");
             if (close) { DisposePreview(); _close(); }
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (SaveError(ex))
         {
             Say("Falha ao salvar: " + ex.Message);
         }
-        finally { _saving = false; }
+        finally { _writeInFlight = null; _saving = false; }
     }
 
     private void RefreshTools()

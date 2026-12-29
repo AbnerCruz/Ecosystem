@@ -11,7 +11,7 @@ using Lunet.Studio.Modules;
 
 namespace Lunet.Client.Views;
 
-public sealed class ModuleStudioView : UserControl
+public sealed class ModuleStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -87,6 +87,15 @@ public sealed class ModuleStudioView : UserControl
         int n = 1;
         while (storage.Exists($"Content/Modules/peças-{n}{ProjectAssetCatalog.ModuleExtension}")) n++;
         return $"Content/Modules/peças-{n}{ProjectAssetCatalog.ModuleExtension}";
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _saved != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _status.Text;
+        return saved;
     }
 
     public bool Close()

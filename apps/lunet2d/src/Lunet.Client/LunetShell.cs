@@ -579,7 +579,7 @@ public sealed class LunetShell : UserControl
     public void RecoverFrom(Exception error)
     {
         CaughtFailures++;
-        try { _workspaceViewOrNull?.SaveAll(); }
+        try { TrySaveAll(); }
         catch (Exception saveError) { error = new AggregateException(error, saveError); }
         try { Report("Erro interno recuperado (o trabalho foi salvo): " + error.GetType().Name + ": " + error.Message + "\n" + error.StackTrace); }
         catch { LastReport = error.Message; }
@@ -640,10 +640,33 @@ public sealed class LunetShell : UserControl
         if (Math.Abs(Margin.Bottom - covered) > .5) Margin = new Thickness(0, 0, 0, covered);
     }
 
-    /// <summary>Saves open documents and stops the game (the head calls it when the app goes away).</summary>
-    /// <summary>Saves the open documents now (the Android head calls it when the app leaves the screen).</summary>
+    /// <summary>Saves the open documents and the open Studio now (the Android head calls it when the app leaves the screen).</summary>
     public void SaveAll() => TrySaveAll();
-    public bool TrySaveAll() => _workspaceViewOrNull?.SaveAll() ?? true;
+
+    /// <summary>Saves the workspace (documents and its Studio) and a Studio open on Home. False when any write failed.</summary>
+    public bool TrySaveAll()
+    {
+        var workspaceSaved = _workspaceViewOrNull?.SaveAll() ?? true;
+        var homeSaved = SaveStudio((_home.Sheet as StudiosView)?.Studio);
+        return workspaceSaved && homeSaved;
+    }
+
+    /// <summary>Writes an open Studio that has pending edits; a failure is reported like a failed document save.</summary>
+    internal bool SaveStudio(Control? studio)
+    {
+        if (studio is not ISaveable saveable) return true;
+        string? error;
+        try
+        {
+            if (!saveable.IsDirty || saveable.TrySave(out error)) return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
+        {
+            error = e.Message;
+        }
+        Report($"Não foi possível salvar {saveable.DocumentPath}: {(string.IsNullOrWhiteSpace(error) ? "erro desconhecido." : error)} As alterações continuam abertas no Studio.");
+        return false;
+    }
 
     public void CancelStudioAudio()
     {
@@ -652,9 +675,11 @@ public sealed class LunetShell : UserControl
         else StopSound?.Invoke();
     }
 
+    /// <summary>Saves open documents and the open Studio, and stops the game (the head calls it when the app goes away).</summary>
     public void Shutdown()
     {
         _workspaceView.SaveAll();
+        SaveStudio((_home.Sheet as StudiosView)?.Studio);
         StopGame();
         Game.Dispose();
     }
@@ -675,7 +700,7 @@ public sealed class LunetShell : UserControl
         if (e.Handled) return;
         if (e.Key == Key.Escape && BeforeBack()) e.Handled = true;
         else if (e.Key == Key.F5 || (e.Key == Key.R && e.KeyModifiers.HasFlag(KeyModifiers.Control))) { _ = RunGame(); e.Handled = true; }
-        else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { _workspaceView.SaveAll(); e.Handled = true; }
+        else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { SaveAll(); e.Handled = true; }
         else if (e.Key == Key.F1 || (e.Key == Key.P && e.KeyModifiers.HasFlag(KeyModifiers.Control | KeyModifiers.Shift))) { OpenPalette(); e.Handled = true; }
         else if (e.Key == Key.P && e.KeyModifiers == KeyModifiers.Control) { QuickOpen(); e.Handled = true; }
         else if (State.Level == ShellLevel.Workspace && State.Tab is WorkspaceTab.Code or WorkspaceTab.Game

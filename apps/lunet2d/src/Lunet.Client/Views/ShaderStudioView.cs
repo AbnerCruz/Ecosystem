@@ -15,7 +15,7 @@ using Lunet.Studio.Shaders;
 
 namespace Lunet.Client.Views;
 
-public sealed class ShaderStudioView : UserControl
+public sealed class ShaderStudioView : UserControl, ISaveable
 {
     private static readonly IHighlightingDefinition ShaderHighlighting = LoadHighlighting();
 
@@ -109,6 +109,15 @@ public sealed class ShaderStudioView : UserControl
         int number = 1;
         while (storage.Exists($"Content/Materials/material-{number}{ProjectAssetCatalog.MaterialExtension}")) number++;
         return $"Content/Materials/material-{number}{ProjectAssetCatalog.MaterialExtension}";
+    }
+
+    string ISaveable.DocumentPath => _path;
+    bool ISaveable.IsDirty => _savedSource != _source.Text;
+    bool ISaveable.TrySave(out string? error)
+    {
+        var saved = Save();
+        error = saved ? null : _status.Text;
+        return saved;
     }
 
     public bool Close()
