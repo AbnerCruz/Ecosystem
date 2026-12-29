@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-rodar-erros-clicaveis-20261229",
   "base_commit": "d06d2fe76608479a2c01da40576585ed982d14df",
-  "commit": "bf5678d4245556a512e576f5c5d6e7865957a7e1",
+  "commit": "e5062ffacd0fdb8a1c6ceb893fc33bfa767ab524",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/GameSession.cs",
