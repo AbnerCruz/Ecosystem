@@ -21,7 +21,7 @@ namespace Lunet.Client.Views;
 /// list), and add elements from icon tools. Properties and the hierarchy live in a collapsible sheet; "Testar" hands
 /// the touch to the layout so buttons and sliders answer as in the game; the JSON is a mode, not half the screen.
 /// </summary>
-public sealed class InterfaceStudioView : UserControl
+public sealed class InterfaceStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -59,7 +59,7 @@ public sealed class InterfaceStudioView : UserControl
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", Redo, LunetTokens.Color.TextSecondary);
         _codeButton = LunetUi.IconButton(LunetIcons.Code, "Fonte JSON", () => ShowCode(!_code), LunetTokens.Color.TextSecondary);
         _codeButton.Name = "InterfaceSourceMode";
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Interface", path, () => Close(), _state, _undoButton, _redoButton, _codeButton, save);
 
         _overlay = new SelectionOverlay(this) { Name = "InterfaceCanvas" };
@@ -160,15 +160,17 @@ public sealed class InterfaceStudioView : UserControl
         return _overlay.TranslatePoint(r.Center, this);
     }
 
+    public bool IsDirty => _saved != _text || _sourceDirty;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         Release();
         _close();
         return true;
     }
 
-    private bool Save()
+    public bool TrySave()
     {
         try
         {

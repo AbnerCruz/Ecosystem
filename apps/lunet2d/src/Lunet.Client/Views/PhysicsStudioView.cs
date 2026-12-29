@@ -20,7 +20,7 @@ namespace Lunet.Client.Views;
 /// selected body's type, shapes and sensors live in a collapsible inspector. The JSON stays the document and is one
 /// tap away as a source mode, never half of the screen. The simulation is the runtime's Box2D (PhysicsPreviewSession).
 /// </summary>
-public sealed class PhysicsStudioView : UserControl
+public sealed class PhysicsStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -62,7 +62,7 @@ public sealed class PhysicsStudioView : UserControl
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", Redo, LunetTokens.Color.TextSecondary);
         _codeButton = LunetUi.IconButton(LunetIcons.Code, "Fonte JSON", () => ShowCode(!_code), LunetTokens.Color.TextSecondary);
         _codeButton.Name = "PhysicsSourceMode";
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Física", path, () => Close(), _state, _undoButton, _redoButton, _codeButton, save);
 
         // Transport and framing float over the viewport: the simulation is watched where it happens.
@@ -161,9 +161,11 @@ public sealed class PhysicsStudioView : UserControl
         return $"Content/Physics/colisores-{n}{ProjectAssetCatalog.PhysicsExtension}";
     }
 
+    public bool IsDirty => _source.Text != _saved;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         Release();
         _close();
         return true;
@@ -171,7 +173,7 @@ public sealed class PhysicsStudioView : UserControl
 
     // ---------- document ----------
 
-    private bool Save()
+    public bool TrySave()
     {
         try
         {

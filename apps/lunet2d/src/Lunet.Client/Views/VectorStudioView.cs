@@ -14,7 +14,7 @@ using Lunet.Core;
 
 namespace Lunet.Client.Views;
 
-public sealed class VectorStudioView : UserControl
+public sealed class VectorStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -41,7 +41,7 @@ public sealed class VectorStudioView : UserControl
         _source.Text = _saved ?? SvgArtwork.Initial;
         _source.Editor.SyntaxHighlighting = CodeSurface.XmlHighlighting();
         var root = new DockPanel();
-        var header = LunetUi.StudioHeader("Vetor SVG", path, () => Close(), Button("Salvar", () => Save()));
+        var header = LunetUi.StudioHeader("Vetor SVG", path, () => Close(), Button("Salvar", () => TrySave()));
         Add(root, header, Dock.Top);
         var tools = new WrapPanel
         {
@@ -108,9 +108,11 @@ public sealed class VectorStudioView : UserControl
         return $"Content/Vectors/vetor-{n}.svg";
     }
 
+    public bool IsDirty => _saved != _source.Text;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         _close();
         return true;
     }
@@ -131,7 +133,7 @@ public sealed class VectorStudioView : UserControl
         catch (InvalidDataException ex) { _notice.Text = ex.Message; return false; }
     }
 
-    private bool Save()
+    public bool TrySave()
     {
         if (_saved == _source.Text) return true;
         if (!Refresh()) return false;

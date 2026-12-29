@@ -24,7 +24,7 @@ namespace Lunet.Client.Views;
 /// meshes, maps and groups from the game's resources; the selection's transform, the hierarchy, the camera and the
 /// scene live in a collapsible sheet. Document and runtime are unchanged (CompositionEditor, SpatialComposition).
 /// </summary>
-public sealed class CompositionStudioView : UserControl
+public sealed class CompositionStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -66,7 +66,7 @@ public sealed class CompositionStudioView : UserControl
         _undoButton = LunetUi.IconButton(LunetIcons.Undo, "Desfazer", () => Change(() => { _editor.Undo(); return _selected; }), LunetTokens.Color.TextSecondary);
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", () => Change(() => { _editor.Redo(); return _selected; }), LunetTokens.Color.TextSecondary);
         var export = LunetUi.IconButton(LunetIcons.Download, "Salvar imagem da câmera", ExportFrame, LunetTokens.Color.TextSecondary);
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Composição", path, () => Close(), _state, _undoButton, _redoButton, export, save);
 
         _cameraButton = LunetUi.Button("", ButtonKind.Ghost, LunetIcons.Fit, NextCamera);
@@ -148,9 +148,11 @@ public sealed class CompositionStudioView : UserControl
         return $"Content/Compositions/composição-{n}{ProjectAssetCatalog.CompositionExtension}";
     }
 
+    public bool IsDirty => _unreadable is null && _saved != _editor.Source;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         Release();
         _close();
         return true;
@@ -158,7 +160,7 @@ public sealed class CompositionStudioView : UserControl
 
     // ---------- document ----------
 
-    private bool Save()
+    public bool TrySave()
     {
         try
         {

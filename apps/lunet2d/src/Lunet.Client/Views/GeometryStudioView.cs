@@ -18,7 +18,7 @@ using NVector2 = System.Numerics.Vector2;
 
 namespace Lunet.Client.Views;
 
-public sealed class GeometryStudioView : UserControl
+public sealed class GeometryStudioView : UserControl, ISaveable
 {
     public const string Extension = ProjectAssetCatalog.GeometrySourceExtension;
     private enum SelectionMode { Object, Vertex, Face, Uv, Material }
@@ -48,6 +48,7 @@ public sealed class GeometryStudioView : UserControl
     private Vector3 _center;
     private float _yaw = 0.45f, _pitch = 0.25f, _distance = 4.5f;
     private bool _perspective = true, _wireframe = true, _moved, _multi, _closed, _saving;
+    private string _persisted = "";
     private long _sequence;
     public GeometryDocument Document => _edit.Document;
     public Control PreviewViewport => _viewport;
@@ -95,6 +96,7 @@ public sealed class GeometryStudioView : UserControl
             document = GeometryDocument.Empty;
         }
         _edit = new GeometryEditor(document);
+        _persisted = _unreadable is null ? Document.ToJson() : "";
         _object = Document.Objects.FirstOrDefault()?.Id;
         _overlay = new ViewportOverlay(this);
         _preview = new GeometryPreview(
@@ -194,10 +196,20 @@ public sealed class GeometryStudioView : UserControl
         return path;
     }
 
+    public bool IsDirty => _unreadable is null && !_closed && Document.ToJson() != _persisted;
+
     public bool Close()
     {
         if (!_saving) _ = Save(close: true);
         return true;
+    }
+
+    public bool TrySave()
+    {
+        if (_unreadable is not null || _closed || !IsDirty) return true;
+        if (_saving) return true;
+        Save(close: false).GetAwaiter().GetResult();
+        return !IsDirty;
     }
 
     private async Task Save(bool close = false)
@@ -208,11 +220,13 @@ public sealed class GeometryStudioView : UserControl
         try
         {
             var document = Document;
+            var json = document.ToJson();
             await Task.Run(() =>
             {
-                byte[] source = Encoding.UTF8.GetBytes(document.ToJson());
+                byte[] source = Encoding.UTF8.GetBytes(json);
                 _storage.WriteBundle((_path, source), (_path[..^Extension.Length] + ".glb", document.ExportGlb()));
             });
+            _persisted = json;
             Say("Geometria salva.");
             if (close) { DisposePreview(); _close(); }
         }

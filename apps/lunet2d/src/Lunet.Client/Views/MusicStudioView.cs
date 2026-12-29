@@ -86,7 +86,7 @@ public sealed class PianoRoll : ZoomCanvas
 /// a melody, bass and drums), so there is something to hear and change at once. Voltar saves the editable
 /// <c>.song.json</c> and its <c>.wav</c> together, as the previous Studio does.
 /// </summary>
-public sealed class MusicStudioView : UserControl
+public sealed class MusicStudioView : UserControl, ISaveable
 {
     private readonly LunetShell _shell;
     private readonly string _path;
@@ -482,10 +482,20 @@ public sealed class MusicStudioView : UserControl
         if (!_saving) StopPreview();
     }
 
+    public bool IsDirty => _dirty;
+
     public bool Close()
     {
         _ = CloseAsync();
         return true;
+    }
+
+    /// <summary>Persists the song for SaveAll / pause without leaving. Blocks until the WAV pair is written.</summary>
+    public bool TrySave()
+    {
+        if (!_dirty) return true;
+        if (_saving) return true;
+        return PersistAsync(close: false).GetAwaiter().GetResult();
     }
 
     public async Task<bool> CloseAsync()
@@ -497,7 +507,11 @@ public sealed class MusicStudioView : UserControl
             _close();
             return true;
         }
+        return await PersistAsync(close: true);
+    }
 
+    private async Task<bool> PersistAsync(bool close)
+    {
         _saving = true;
         using var cancellation = new CancellationTokenSource();
         _saveCancellation = cancellation;
@@ -527,12 +541,13 @@ public sealed class MusicStudioView : UserControl
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             Say("Exportação cancelada. As alterações continuam abertas.");
-            return true;
+            return close; // leave-open semantics for Close; SaveAll treats cancel as not persisted
         }
         catch (Exception e) when (IsAudioError(e))
         {
             Say("Não foi possível salvar: " + e.Message, error: true);
-            return true;
+            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
+            return close; // Close historically stayed open but returned true; SaveAll must report failure
         }
         finally
         {
@@ -542,7 +557,7 @@ public sealed class MusicStudioView : UserControl
             _saveOverlay.IsVisible = false;
             _cancelExport!.IsEnabled = true;
         }
-        _close();
+        if (close) _close();
         return true;
     }
 

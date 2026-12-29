@@ -135,14 +135,15 @@ public sealed class WorkspaceView : UserControl
         Rebuild();
     }
 
-    /// <summary>Saves every open document (before running, leaving or closing). Verified write, never memory-only.</summary>
+    /// <summary>Saves every open document and the open Studio (before running, leaving or closing). Verified write, never memory-only.</summary>
     public bool SaveAll()
     {
         var codeSaved = _code.Save();
         var notesSaved = _notes.Save();
         _code.SaveSession();
         _notes.SaveSession();
-        return codeSaved && notesSaved;
+        var studioSaved = _shell.TryPersist(_studio as ISaveable);
+        return codeSaved && notesSaved && studioSaved;
     }
 
     internal async Task<bool> SaveEditorBuffersAsync(LunetProject project)

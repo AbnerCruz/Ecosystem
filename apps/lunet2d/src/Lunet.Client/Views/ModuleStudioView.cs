@@ -11,7 +11,7 @@ using Lunet.Studio.Modules;
 
 namespace Lunet.Client.Views;
 
-public sealed class ModuleStudioView : UserControl
+public sealed class ModuleStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -35,7 +35,7 @@ public sealed class ModuleStudioView : UserControl
         _parts.ItemsSource = storage.ListFiles().Where(file => file.StartsWith("Content/", StringComparison.Ordinal) &&
             file.EndsWith(".sprite.json", StringComparison.OrdinalIgnoreCase)).Select(file => file[8..]).ToArray();
         var root = new DockPanel();
-        var header = LunetUi.StudioHeader("Peças", path, () => Close(), Button("Salvar", () => Save()));
+        var header = LunetUi.StudioHeader("Peças", path, () => Close(), Button("Salvar", () => TrySave()));
         Add(root, header, Dock.Top);
         var actions = new WrapPanel
         {
@@ -44,7 +44,7 @@ public sealed class ModuleStudioView : UserControl
                 LunetUi.Labeled("Sprite", _parts), Button("Adicionar peça", AddPart),
                 Button("Editar peça", () =>
                 {
-                    if (_parts.SelectedItem is string file && Save()) _editSprite?.Invoke("Content/" + file);
+                    if (_parts.SelectedItem is string file && TrySave()) _editSprite?.Invoke("Content/" + file);
                 }),
                 Button("Montar", () => _ = Assemble()),
                 Button("Cancelar", () => _assembling?.Cancel()),
@@ -89,9 +89,11 @@ public sealed class ModuleStudioView : UserControl
         return $"Content/Modules/peças-{n}{ProjectAssetCatalog.ModuleExtension}";
     }
 
+    public bool IsDirty => _saved != _source.Text;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         _assembling?.Cancel();
         _close();
         return true;
@@ -143,7 +145,7 @@ public sealed class ModuleStudioView : UserControl
             _canvas.Show(result, _frames.SelectedIndex, false);
     }
 
-    private bool Save()
+    public bool TrySave()
     {
         try
         {

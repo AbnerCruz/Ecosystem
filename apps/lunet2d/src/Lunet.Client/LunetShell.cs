@@ -598,10 +598,38 @@ public sealed class LunetShell : UserControl
         if (Math.Abs(Margin.Bottom - covered) > .5) Margin = new Thickness(0, 0, 0, covered);
     }
 
-    /// <summary>Saves open documents and stops the game (the head calls it when the app goes away).</summary>
-    /// <summary>Saves the open documents now (the Android head calls it when the app leaves the screen).</summary>
+    /// <summary>Saves open documents and the open Studio (the Android head calls it on pause; desktop on close).</summary>
     public void SaveAll() => TrySaveAll();
-    public bool TrySaveAll() => _workspaceViewOrNull?.SaveAll() ?? true;
+
+    /// <summary>Saves workspace documents/Studio and a Studio open on Home. False when any persist failed.</summary>
+    public bool TrySaveAll()
+    {
+        var workspaceOk = _workspaceViewOrNull?.SaveAll() ?? true;
+        // Home Studios sit outside the workspace; in-game Studio is already covered by WorkspaceView.SaveAll.
+        var homeOk = TryPersist((_home.Sheet as StudiosView)?.Studio as ISaveable);
+        return workspaceOk && homeOk;
+    }
+
+    /// <summary>
+    /// Persists an <see cref="ISaveable"/> when dirty. Failures go through <see cref="Report"/> (same path as documents).
+    /// </summary>
+    public bool TryPersist(ISaveable? saveable)
+    {
+        if (saveable is null || !saveable.IsDirty) return true;
+        var before = LastReport;
+        try
+        {
+            if (saveable.TrySave()) return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            Report($"Não foi possível salvar o Studio aberto: {e.Message}");
+            return false;
+        }
+        if (ReferenceEquals(LastReport, before))
+            Report("Não foi possível salvar o Studio aberto.");
+        return false;
+    }
 
     public void CancelStudioAudio()
     {
@@ -612,7 +640,7 @@ public sealed class LunetShell : UserControl
 
     public void Shutdown()
     {
-        _workspaceView.SaveAll();
+        TrySaveAll();
         StopGame();
         Game.Dispose();
     }
@@ -633,7 +661,7 @@ public sealed class LunetShell : UserControl
         if (e.Handled) return;
         if (e.Key == Key.Escape && BeforeBack()) e.Handled = true;
         else if (e.Key == Key.F5 || (e.Key == Key.R && e.KeyModifiers.HasFlag(KeyModifiers.Control))) { _ = RunGame(); e.Handled = true; }
-        else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { _workspaceView.SaveAll(); e.Handled = true; }
+        else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { SaveAll(); e.Handled = true; }
         else if (e.Key == Key.F1 || (e.Key == Key.P && e.KeyModifiers.HasFlag(KeyModifiers.Control | KeyModifiers.Shift))) { OpenPalette(); e.Handled = true; }
         else if (e.Key == Key.P && e.KeyModifiers == KeyModifiers.Control) { QuickOpen(); e.Handled = true; }
         else if (State.Level == ShellLevel.Workspace && State.Tab is WorkspaceTab.Code or WorkspaceTab.Game

@@ -132,7 +132,7 @@ public sealed class PixelCanvas : ZoomCanvas
 /// bottom (thumb reach), undo per stroke, and the same files as before — <c>.sprite.json</c> (editable source) and
 /// its <c>.png</c> sheet, written together (StudioAssetWorkspace bundle, verified). Saves when you leave.
 /// </summary>
-public sealed class SpriteStudioView : UserControl
+public sealed class SpriteStudioView : UserControl, ISaveable
 {
     /// <summary>A small, legible starting palette (PICO-8 inspired tones plus black and white).</summary>
     public static readonly uint[] Palette =
@@ -596,15 +596,19 @@ public sealed class SpriteStudioView : UserControl
         MarkState();
     }
 
+    public bool IsDirty => _dirty && _unreadable is null;
+
     /// <summary>Saves in place; a failure shows the reason and keeps everything (nothing is lost).</summary>
-    private bool TrySave()
+    public bool TrySave()
     {
-        if (_unreadable is not null) return false; // never overwrite what was not read
+        if (_unreadable is not null) return true; // never overwrite what was not read; nothing pending for SaveAll
+        if (!_dirty) return true;
         try { Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             _info.Text = "Não foi possível salvar: " + e.Message;
             _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
             return false;
         }
         Refresh(frames: false);
@@ -617,13 +621,7 @@ public sealed class SpriteStudioView : UserControl
     public bool Close()
     {
         if (_unreadable is not null) { _playTimer.Stop(); _close(); return true; } // never overwrite what was not read
-        try { Save(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
-        {
-            _info.Text = "Não foi possível salvar: " + e.Message;
-            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
-            return true;
-        }
+        if (!TrySave()) return true; // stay open with the reason shown
         _playTimer.Stop();
         _close();
         return true;

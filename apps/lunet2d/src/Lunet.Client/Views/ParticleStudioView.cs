@@ -18,7 +18,7 @@ namespace Lunet.Client.Views;
 /// software renderer — what the game will draw), presets to start from, the main knobs, colours, and a tap on the
 /// preview bursts it there. Voltar saves the <c>.particles.json</c> the game loads.
 /// </summary>
-public sealed class ParticleStudioView : UserControl
+public sealed class ParticleStudioView : UserControl, ISaveable
 {
     private const int Size = 240;
     private readonly LunetShell _shell;
@@ -200,6 +200,8 @@ public sealed class ParticleStudioView : UserControl
         return new StackPanel { Children = { LunetUi.Text("Começar de um modelo substitui os ajustes atuais (Desfazer não existe aqui: salve antes).", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary), presets } };
     }
 
+    public bool IsDirty => _dirty && _unreadable is null;
+
     public void Save()
     {
         if (!_dirty) return;
@@ -207,18 +209,25 @@ public sealed class ParticleStudioView : UserControl
         _dirty = false;
     }
 
+    public bool TrySave()
+    {
+        if (_unreadable is not null || !_dirty) return true;
+        try { Save(); MarkState(); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
+            return false;
+        }
+    }
+
     private readonly string? _unreadable;
 
     public bool Close()
     {
         if (_unreadable is not null) { _timer.Stop(); _close(); return true; } // never overwrite what was not read
-        try { Save(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
-        {
-            _info.Text = "Não foi possível salvar: " + e.Message;
-            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
-            return true;
-        }
+        if (!TrySave()) { return true; }
         _timer.Stop();
         _close();
         return true;

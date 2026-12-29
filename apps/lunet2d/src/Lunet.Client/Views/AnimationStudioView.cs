@@ -20,7 +20,7 @@ namespace Lunet.Client.Views;
 /// dragged on the ruler, keys are diamonds you tap and drag in time, and their values are dragged on the curve. Clip,
 /// tracks, the exact key and events live in a collapsible sheet; the JSON stays a file, never the editing surface.
 /// </summary>
-public sealed class AnimationStudioView : UserControl
+public sealed class AnimationStudioView : UserControl, ISaveable
 {
     private const double Frame = 1d / 60;
     private readonly StudioAssetWorkspace _storage;
@@ -59,7 +59,7 @@ public sealed class AnimationStudioView : UserControl
 
         _undoButton = LunetUi.IconButton(LunetIcons.Undo, "Desfazer", () => Edit(() => _editor.Undo()), LunetTokens.Color.TextSecondary);
         _redoButton = LunetUi.IconButton(LunetIcons.Redo, "Refazer", () => Edit(() => _editor.Redo()), LunetTokens.Color.TextSecondary);
-        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => Save(), LunetTokens.Color.TextSecondary);
+        var save = LunetUi.IconButton(LunetIcons.Check, "Salvar", () => TrySave(), LunetTokens.Color.TextSecondary);
         var top = StudioKit.TopBar("Animação", path, () => Close(), _state, _undoButton, _redoButton, save);
 
         _curves = new CurveView(this) { ClipToBounds = true, Name = "AnimationCurves" };
@@ -164,9 +164,11 @@ public sealed class AnimationStudioView : UserControl
         return _curves.TranslatePoint(_curves.Pixel(seconds, value[component]), this);
     }
 
+    public bool IsDirty => _unreadable is null && _savedSource != _editor.Source;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         _clock.Stop();
         _close();
         return true;
@@ -174,7 +176,7 @@ public sealed class AnimationStudioView : UserControl
 
     private double Duration => Math.Max(_editor.Clip.Duration, 1e-6);
 
-    private bool Save()
+    public bool TrySave()
     {
         try
         {

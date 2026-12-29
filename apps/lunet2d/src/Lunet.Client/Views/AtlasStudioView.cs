@@ -13,7 +13,7 @@ using Lunet.Studio.Atlas;
 
 namespace Lunet.Client.Views;
 
-public sealed class AtlasStudioView : UserControl
+public sealed class AtlasStudioView : UserControl, ISaveable
 {
     private readonly StudioAssetWorkspace _storage;
     private readonly string _path;
@@ -38,7 +38,7 @@ public sealed class AtlasStudioView : UserControl
             p.EndsWith(".png", StringComparison.OrdinalIgnoreCase)).Select(p => p[8..]).ToArray();
 
         var root = new DockPanel();
-        var header = LunetUi.StudioHeader("Atlas", path, () => Close(), Button("Salvar", () => Save()));
+        var header = LunetUi.StudioHeader("Atlas", path, () => Close(), Button("Salvar", () => TrySave()));
         Add(root, header, Dock.Top);
         var tools = new WrapPanel
         {
@@ -86,9 +86,11 @@ public sealed class AtlasStudioView : UserControl
         return $"Content/Atlases/atlas-{number}{ProjectAssetCatalog.AtlasPackingExtension}";
     }
 
+    public bool IsDirty => _saved != _source.Text;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         Release();
         _close();
         return true;
@@ -138,7 +140,7 @@ public sealed class AtlasStudioView : UserControl
         finally { _packing = null; }
     }
 
-    private bool Save()
+    public bool TrySave()
     {
         try
         {

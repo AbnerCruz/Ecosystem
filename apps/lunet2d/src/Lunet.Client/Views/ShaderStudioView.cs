@@ -15,7 +15,7 @@ using Lunet.Studio.Shaders;
 
 namespace Lunet.Client.Views;
 
-public sealed class ShaderStudioView : UserControl
+public sealed class ShaderStudioView : UserControl, ISaveable
 {
     private static readonly IHighlightingDefinition ShaderHighlighting = LoadHighlighting();
 
@@ -48,7 +48,7 @@ public sealed class ShaderStudioView : UserControl
         AutomationProperties.SetName(_fragment, "Ponto de entrada fragment");
 
         var root = new DockPanel();
-        var save = LunetUi.Button("Salvar", ButtonKind.Ghost, null, () => Save());
+        var save = LunetUi.Button("Salvar", ButtonKind.Ghost, null, () => TrySave());
         save.Name = "ShaderSave";
         var header = LunetUi.StudioHeader(_isMaterial ? "Material" : "WGSL", path, () => Close(), save);
         Add(root, header, Dock.Top);
@@ -64,7 +64,7 @@ public sealed class ShaderStudioView : UserControl
             if (openMaterial is not null)
                 Add(codePanel, LunetUi.Button("Criar material", ButtonKind.Ghost, null, () =>
                 {
-                    if (!Save()) return;
+                    if (!TrySave()) return;
                     openMaterial(_path.StartsWith("Content/", StringComparison.Ordinal) ? _path[8..] : _path);
                 }), Dock.Bottom);
         }
@@ -111,16 +111,18 @@ public sealed class ShaderStudioView : UserControl
         return $"Content/Materials/material-{number}{ProjectAssetCatalog.MaterialExtension}";
     }
 
+    public bool IsDirty => _savedSource != _source.Text;
+
     public bool Close()
     {
-        if (!Save()) return false;
+        if (!TrySave()) return false;
         _closed = true;
         ReleasePreview();
         _close();
         return true;
     }
 
-    private bool Save()
+    public bool TrySave()
     {
         try
         {

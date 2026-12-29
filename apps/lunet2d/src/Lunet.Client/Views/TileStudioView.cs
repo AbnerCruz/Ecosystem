@@ -76,7 +76,7 @@ public sealed class TileCanvas : ZoomCanvas
 /// the bottom; pinch and pan from the common canvas; undo per stroke (TileStudioSession); Voltar saves the
 /// <c>.tilemap.json</c>. "Editar tileset" opens its source in the Sprite Studio and comes back here.
 /// </summary>
-public sealed class TileStudioView : UserControl
+public sealed class TileStudioView : UserControl, ISaveable
 {
     private readonly LunetShell _shell;
     private readonly string _path;
@@ -321,11 +321,26 @@ public sealed class TileStudioView : UserControl
         Refresh();
     }
 
+    public bool IsDirty => _dirty && _unreadable is null;
+
     public void Save()
     {
         if (!_dirty) return;
         _storage.WriteText(_path, Session.Map.ToJson());
         _dirty = false;
+    }
+
+    public bool TrySave()
+    {
+        if (_unreadable is not null || !_dirty) return true;
+        try { Save(); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            _info.Text = "Não foi possível salvar: " + e.Message;
+            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
+            _shell.Report($"Não foi possível salvar {_path}: {e.Message}");
+            return false;
+        }
     }
 
     /// <summary>Saves and leaves; a failed save keeps you here with the reason.</summary>
@@ -334,13 +349,7 @@ public sealed class TileStudioView : UserControl
     public bool Close()
     {
         if (_unreadable is not null) { _close(); return true; } // never overwrite what was not read
-        try { Save(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
-        {
-            _info.Text = "Não foi possível salvar: " + e.Message;
-            _info.Foreground = LunetTokens.Brush(LunetTokens.Color.Danger);
-            return true;
-        }
+        if (!TrySave()) return true;
         _close();
         return true;
     }
