@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-lun-r39-cofre-segredos",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T21:52:12Z",
+  "timestamp": "2026-12-29T22:02:29Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -22,6 +22,7 @@
     "apps/lunet2d/src/Lunet.Ai/SecretVaultMigration.cs",
     "apps/lunet2d/src/Lunet.Ai/SessionSecretVault.cs",
     "apps/lunet2d/src/Lunet.Android/AndroidKeystoreVault.cs",
+    "apps/lunet2d/src/Lunet.Android/ShellActivity.cs",
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
     "apps/lunet2d/src/Lunet.Client/Views/ErrorBannerView.cs",
@@ -64,23 +65,28 @@
     "FATO OBSERVADO (defeito 5): Get devolve null só na ausência e lança em erro de leitura. GitAccountStore.Load lança, LoadForDisplay marca TokenUnavailable e Save recusa gravar nesse estado; a tela de conta desativa o salvamento. A chave de IA também não é substituída após erro de leitura.",
     "FATO OBSERVADO (defeito 6): DesktopSecretVault.Open aceita uma fábrica de cofre injetada. SecretVaultTests usa um fake com ausência, erro de leitura, gravação e remoção, e exercita o cofre real quando disponível, com skip explícito caso contrário.",
     "FATO OBSERVADO: capturas e medições (dataRoot próprio) usam um cofre em memória e não tocam o cofre do sistema da pessoa.",
+    "FATO OBSERVADO (re-revisão P1, https://github.com/AbnerCruz/Ecosystem/pull/1109#issuecomment-8200897455): normative_sources contém só caminhos do repositório.",
+    "FATO OBSERVADO (P2): o texto de sessão da IA vem do cofre do próprio LunetAiSettingsStore. ShellActivity declara SecretsPersistInOsVault para o Android Keystore, e um teste cobre GlobalAiView, AiPanelView e SettingsView com essa fiação.",
+    "FATO OBSERVADO (P3): o teste do cofre real usa DesktopSecretVault.Open com o probe, Assert.Skip quando não há provedor, lê de volta o valor e limpa em finally. LUNET_REQUIRE_OS_VAULT=1 torna o cofre obrigatório.",
+    "FATO OBSERVADO (P4): no modo sessão, salvar a conta sem mudar o token preserva o token legado no disco, e ele volta ao reabrir.",
+    "FATO OBSERVADO: erro de E/S ao reescrever git-account.json na migração preserva o arquivo antigo e marca MigrationPending, que gera aviso na abertura.",
     "INFERÊNCIA: com GitAccount.cs no diff o gate classifica critical [security] com requires_owner=false (ADD-0035).",
     "PROPOSTA: levar o token Git do Android para o Android Keystore numa fatia própria."
   ],
   "verification": [
     {
-      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo -- --filter-class Lunet.Tests.SecretVaultTests (com gnome-keyring via dbus-run-session)",
+      "check": "SecretVaultTests com gnome-keyring via dbus-run-session e LUNET_REQUIRE_OS_VAULT=1",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "baef90f7d94e90adab14fff7956265aac247d68c",
-      "evidence": "27/27 com Secret Service real, incluindo o cofre real do Linux."
+      "tested_commit": "7b94e62a7f1b926b30999d50d036a9c006f6c12f",
+      "evidence": "32/32 com Secret Service real. Com D-Bus sem provedor, o teste do cofre real é pulado."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "failed",
-      "tested_commit": "baef90f7d94e90adab14fff7956265aac247d68c",
-      "evidence": "1776 passaram, 1 skip (cofre real ausente no ambiente), 2 falhas de latência de digitação (TypingLatencyTests e IdePersistenceTests), já presentes localmente no head anterior, que passou no CI."
+      "tested_commit": "7b94e62a7f1b926b30999d50d036a9c006f6c12f",
+      "evidence": "1780 passaram, 1 skip (cofre real ausente), 3 falhas de desempenho local (TypingLatencyTests, IdePersistenceTests, PieceTableTests). PieceTableTests passou isolado; o CI do head anterior 70d789565 passou."
     },
     {
       "check": "dotnet run --project src/Lunet.Desktop -- --screens",
@@ -93,14 +99,14 @@
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "29b1c459959fc1e7631f95e6bd35f87a5d14b231",
+      "tested_commit": "7b94e62a7f1b926b30999d50d036a9c006f6c12f",
       "evidence": "22/22 PASS com este handoff."
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "29b1c459959fc1e7631f95e6bd35f87a5d14b231",
+      "tested_commit": "7b94e62a7f1b926b30999d50d036a9c006f6c12f",
       "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[security] critical_reason=security: apps/lunet2d/src/Lunet.Core/GitAccount.cs"
     }
   ],
@@ -110,7 +116,7 @@
     "FATO OBSERVADO: no Linux, chaveiro padrão bloqueado ou inexistente leva ao modo sessão, para não abrir um pedido de desbloqueio na inicialização.",
     "FATO OBSERVADO: no modo sessão, segredos legados não alterados permanecem no arquivo antigo até serem trocados, apagados ou migrados por um cofre disponível.",
     "FATO OBSERVADO: o aviso permanente do modo sessão ocupa espaço da tela enquanto esse modo vale.",
-    "FATO OBSERVADO: duas falhas locais de latência de digitação neste ambiente."
+    "FATO OBSERVADO: falhas locais de testes de desempenho neste ambiente; a Fiscalização as considerou flake pré-existente."
   ],
   "blockers": [
     "PR em draft até re-revisão da Pity / liberação do proprietário (critical integra sozinho ao sair do rascunho)."
