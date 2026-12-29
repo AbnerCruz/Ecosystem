@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-studios-barra-320-20261229",
   "base_commit": "537d8c4bb6756305cd93e1d006c9c45d181a20b5",
-  "commit": null,
+  "commit": "bc76acde8178869a1add396d99a515bf9ada613a",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
@@ -54,8 +54,9 @@
     {
       "check": "integration-gates",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodar após o commit no head."
+      "result": "passed",
+      "tested_commit": "bc76acde8178869a1add396d99a515bf9ada613a",
+      "evidence": "gate=ok criticality=routine (após commit do handoff com SHA)."
     }
   ],
   "known_issues": [
