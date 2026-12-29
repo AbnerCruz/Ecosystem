@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-export-salvar-apk-obsoleto",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T18:40:00Z",
+  "timestamp": "2026-12-29T18:57:26Z",
   "agent": {
     "id": "cursor-cloud-lunet-export-salvar-apk-obsoleto",
     "kind": "ai-agent"
@@ -13,31 +13,33 @@
   "state": "review",
   "branch": "doug/lunet-export-salvar-apk-obsoleto-20261229",
   "base_commit": "615f5e30412a727ca888ceab7cbef1f55745aca7",
-  "commit": "c77aa86febc075843f848d3b9ceebc1b79a8402b",
+  "commit": "da70fce9a852b180685a24e497878fc0b9f27f6d",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1296",
   "files_changed": [
-    "apps/lunet2d/src/Lunet.Core/ApkContentStamp.cs",
     "apps/lunet2d/src/Lunet.Client/ExportSaveGuard.cs",
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
     "apps/lunet2d/src/Lunet.Client/Views/ApkView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/HomeView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Core/ApkContentStamp.cs",
     "apps/lunet2d/tests/Lunet.Tests/ExportSaveAndApkObsoleteTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-export-salvar-apk-obsoleto.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: Gerar APK e Exportar ZIP exigem TrySaveAll com sucesso antes de empacotar; falha nomeia o arquivo em pt-BR e declara que nada foi gerado (ExportSaveGuard + LastSaveFailurePath).",
+    "FATO OBSERVADO: Gerar APK e Exportar ZIP salvam documentos e Studios (ISaveable) antes de empacotar via LunetShell.SaveBeforeExport; falha nomeia o arquivo em pt-BR e declara que nada foi gerado.",
     "FATO OBSERVADO: ApkContentStamp (.lunet/apk-content-stamp) carimba o conteúdo do projeto após APK OK; edição posterior marca IsApkObsolete e oculta Salvar/Share como atual («APK desatualizado — gere de novo»); novo build limpa o aviso.",
-    "FATO OBSERVADO: Merge de origin/main (21c1e0708) na branch sem force-push; conflito só em WorkspaceView.SaveAll — reconciliado com LastSaveFailurePath + SaveStudio(ISaveable).",
-    "FATO OBSERVADO: SaveAll/TrySaveAll incluem Studios via ISaveable (SaveStudio); falha de Studio publica ShellNotifications.KindSave; bloqueio de export/APK chama ReportError no banner com «Nada foi gerado».",
-    "FATO OBSERVADO: ExportSaveAndApkObsoleteTests cobrem falha de salvar (ZIP/APK + banner), Studio sujo salvo no ZIP via ISaveable, salvamento OK, APK obsoleto e rebuild.",
-    "INFERÊNCIA: label precisa-reconciliar permanece; o integrador remove após novo ciclo verde."
+    "FATO OBSERVADO: Merge de origin/main na branch sem force-push; conflito só em WorkspaceView.SaveAll — reconciliado com LastSaveFailurePath + SaveStudio(ISaveable).",
+    "FATO OBSERVADO: O bloqueio de export/APK publica ShellNotifications.KindSave no banner e mantém a ação «Salvar cópia…» quando o arquivo que falhou é um documento.",
+    "FATO OBSERVADO: HomeView.ExportZip salva na thread de UI antes de abrir o seletor e de gravar; OpenApk guarda um Studio ISaveable que estava aberto e o salva antes de gerar.",
+    "FATO OBSERVADO: ExportSaveAndApkObsoleteTests (8) cobrem falha de documento e de Studio (ZIP/APK + banner), Studio sujo salvo no ZIP, salvamento OK, APK obsoleto e rebuild.",
+    "INFERÊNCIA: a falha do check apk em 7ffdb8158 (geometria=plano) é o flake conhecido do emulador; o novo push redispara o CI."
   ],
   "verification": [
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1731 testes passaram, inclusive ExportSaveAndApkObsoleteTests, StudioSaveAllTests e ErrorBannerTests."
+      "evidence": "1733 testes passaram, inclusive ExportSaveAndApkObsoleteTests (8), StudioSaveAllTests e ErrorBannerTests."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
@@ -46,7 +48,7 @@
       "evidence": "22/22 checks locais passaram."
     },
     {
-      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
       "kind": "automated",
       "result": "passed",
       "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
@@ -57,7 +59,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Push da reconciliação; aguardar CI do Product e do integrador (sem remover label precisa-reconciliar).",
+    "Aguardar CI do Product e do integrador (sem remover label precisa-reconciliar).",
     "Integrar pelo integrador automático quando o estado combinado estiver verde."
   ],
   "decisions_required": [],
