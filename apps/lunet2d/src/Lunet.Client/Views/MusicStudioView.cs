@@ -102,6 +102,7 @@ public sealed class MusicStudioView : UserControl, ISaveable
     private readonly DockPanel _bpmRow = new() { Margin = new Thickness(LunetTokens.Space.M, 0) };
     private readonly TextBlock _status = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private readonly ScrollViewer _tracksRow, _patternsRow;
+    private StudioToolStrip? _tabsRow;
     private CancellationTokenSource? _previewCancellation;
     private CancellationTokenSource? _saveCancellation;
     private Control? _editor;
@@ -201,7 +202,7 @@ public sealed class MusicStudioView : UserControl, ISaveable
         _status.TextWrapping = TextWrapping.Wrap;
         _status.IsVisible = false;
 
-        var tabs = new Border { Child = _panelTabs, Padding = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs, LunetTokens.Space.S, 0) };
+        var tabs = _tabsRow = new StudioToolStrip(new Border { Child = _panelTabs, Padding = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs, LunetTokens.Space.S, 0) }, _panelTabs);
         var transport = new StackPanel { Children = { _status, plays } };
         DockPanel.SetDock(tabs, Dock.Top);
         DockPanel.SetDock(transport, Dock.Bottom);
@@ -667,6 +668,7 @@ public sealed class MusicStudioView : UserControl, ISaveable
             _tracks.Children.Add(addTrack);
         }
 
+        _tabsRow?.Reset();
         _panelTabs.Children.Clear();
         foreach (var (panel, label) in new[] { (MusicPanel.Notes, "Notas"), (MusicPanel.Track, "Faixa"), (MusicPanel.Arrangement, "Arranjo") })
         {
@@ -718,14 +720,14 @@ public sealed class MusicStudioView : UserControl, ISaveable
         var up = LunetUi.Button("+8ª", ButtonKind.Ghost, null, () => ShiftOctave(12));
         AutomationProperties.SetName(down, "Oitava abaixo");
         AutomationProperties.SetName(up, "Oitava acima");
-        _panel.Children.Add(Scroll(lengths));
+        _panel.Children.Add(new StudioToolStrip(Scroll(lengths), lengths));
         var pitches = Chips();
         var range = LunetUi.Secondary($"{MusicTheory.Name(_roll.LowestPitch)}–{MusicTheory.Name(_roll.PitchOfRow(0))}");
         range.VerticalAlignment = VerticalAlignment.Center;
         pitches.Children.Add(down);
         pitches.Children.Add(range);
         pitches.Children.Add(up);
-        _panel.Children.Add(Scroll(pitches));
+        _panel.Children.Add(new StudioToolStrip(Scroll(pitches), pitches));
     }
 
     private void TrackPanel()
@@ -768,7 +770,7 @@ public sealed class MusicStudioView : UserControl, ISaveable
         solo.MinHeight = 40; solo.Name = "TrackSolo";
         toggles.Children.Add(mute);
         toggles.Children.Add(solo);
-        _panel.Children.Add(Scroll(toggles));
+        _panel.Children.Add(new StudioToolStrip(Scroll(toggles), toggles));
     }
 
     private void ArrangementPanel()
@@ -795,8 +797,12 @@ public sealed class MusicStudioView : UserControl, ISaveable
             void Act(string label, Action act, string name) { var b = LunetUi.Button(label, ButtonKind.Ghost, null, act); b.MinHeight = 40; b.Name = name; actions.Children.Add(b); }
             Act("← Antes", () => MoveOrder(sel, -1), "OrderEarlier");
             Act("Depois →", () => MoveOrder(sel, 1), "OrderLater");
-            Act("Tirar", () => RemoveOrder(sel), "OrderRemove");
-            _panel.Children.Add(Scroll(actions));
+            var strip = new StudioToolStrip(Scroll(actions), actions);
+            var remove = StudioToolStrip.Confirming(() => strip.Compact, "Tirar", "Tirar mesmo?", ButtonKind.Ghost, null, () => RemoveOrder(sel));
+            remove.MinHeight = 40;
+            remove.Name = "OrderRemove";
+            actions.Children.Add(remove);
+            _panel.Children.Add(strip);
         }
         else _panel.Children.Add(new Border { Padding = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, LunetTokens.Space.Xs), Child = LunetUi.Text(Song.Order.Count == 0 ? "O arranjo está vazio: Música toca o padrão atual." : "Toque num padrão do arranjo para mudar a ordem.", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary) });
         _panel.Children.Add(_bpmRow);

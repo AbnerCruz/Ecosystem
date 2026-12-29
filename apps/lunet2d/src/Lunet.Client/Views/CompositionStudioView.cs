@@ -92,8 +92,7 @@ public sealed class CompositionStudioView : UserControl, ISaveable
             StudioKit.Tool(LunetIcons.Folder, "Grupo", () => Change(() => _editor.Add(CompositionResource.Group, null, GroupOfSelection())), "CompositionAddGroup"),
             StudioKit.Gap(),
             StudioKit.Tool(LunetIcons.Copy, "Duplicar", () => Change(() => _editor.Duplicate(Need())), "CompositionDuplicate"),
-            StudioKit.Gap(),
-            StudioKit.DestructiveTool("Apagar", () => Change(() => { _editor.Remove(Need()); return null; }), "CompositionRemove"));
+            StudioKit.Tool(LunetIcons.Trash, "Apagar", () => Change(() => { _editor.Remove(Need()); return null; }), "CompositionRemove"));
 
         _sheet.Add("Propriedades", Inspector);
         _sheet.Add("Hierarquia", Hierarchy);

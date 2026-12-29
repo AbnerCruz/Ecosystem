@@ -266,7 +266,21 @@ public sealed class DataView : UserControl, ISaveable
             var row = new DockPanel { MinHeight = LunetTokens.MinTouch };
             if (!column.Key)
             {
-                var remove = LunetUi.IconButton(LunetIcons.Trash, "Remover a coluna " + column.Name, () => RemoveColumn(c.Name), LunetTokens.Color.TextSecondary);
+                bool asked = false;
+                Button remove = null!;
+                remove = LunetUi.IconButton(LunetIcons.Trash, "Remover a coluna " + column.Name, () =>
+                {
+                    if (!asked && StudioToolStrip.IsCompact(this))
+                    {
+                        asked = true;
+                        remove.Content = LunetIcons.Create(LunetIcons.Trash, LunetTokens.Color.Danger, 20);
+                        remove.Background = LunetTokens.Brush(LunetTokens.Color.DangerSoft);
+                        AutomationProperties.SetName(remove, "Confirmar remoção da coluna " + c.Name);
+                        return;
+                    }
+                    RemoveColumn(c.Name);
+                }, LunetTokens.Color.TextSecondary);
+                StudioToolStrip.Apart(this, remove, last: true);
                 DockPanel.SetDock(remove, Dock.Right);
                 row.Children.Add(remove);
             }
@@ -425,11 +439,11 @@ public sealed class DataView : UserControl, ISaveable
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = LunetTokens.Space.Xs, Margin = new Thickness(0, LunetTokens.Space.M, 0, 0) };
         var dup = LunetUi.Button("Duplicar", ButtonKind.Secondary, LunetIcons.Copy, () => DuplicateRecord(row));
         dup.Name = "DuplicateRecord";
-        var remove = LunetUi.Button("Apagar registro", ButtonKind.Ghost, LunetIcons.Trash, () => RemoveRecord(row));
+        var remove = StudioToolStrip.Confirming(() => StudioToolStrip.IsCompact(this), "Apagar registro", "Apagar mesmo?", ButtonKind.Ghost, LunetIcons.Trash, () => RemoveRecord(row));
         remove.Name = "RemoveRecord";
         actions.Children.Add(dup);
         actions.Children.Add(remove);
-        _page.Children.Add(actions);
+        _page.Children.Add(new StudioToolStrip(new Border { Child = actions }, actions));
     }
 
     private static string TypeName(DataColumnType type) => type switch

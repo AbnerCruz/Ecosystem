@@ -97,6 +97,7 @@ public sealed class WaveEditorView : UserControl
         save.Name = "WaveSave";
         var actions = new Avalonia.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(LunetTokens.Space.S), Children = { play, save } };
         foreach (var b in new[] { play, save }) { b.MinHeight = 56; b.HorizontalAlignment = HorizontalAlignment.Stretch; b.Margin = new Thickness(LunetTokens.Space.Xxs); }
+        StudioToolStrip.FitGrid(this, actions);
         var root = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(actions, Dock.Bottom);

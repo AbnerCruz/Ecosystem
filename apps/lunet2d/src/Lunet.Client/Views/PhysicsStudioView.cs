@@ -89,7 +89,7 @@ public sealed class PhysicsStudioView : UserControl, ISaveable
             StudioKit.Tool(LunetIcons.ShapeCircle, "Círculo", () => AddShape(AuthoredShape.Circle), "PhysicsAddCircle"),
             StudioKit.Tool(LunetIcons.ShapeCapsule, "Cápsula", () => AddShape(AuthoredShape.Capsule), "PhysicsAddCapsule"),
             StudioKit.Gap(),
-            StudioKit.DestructiveTool("Apagar", RemoveSelected, "PhysicsRemove"));
+            StudioKit.Tool(LunetIcons.Trash, "Apagar", RemoveSelected, "PhysicsRemove"));
 
         _sheet.Add("Propriedades", Inspector);
         _sheet.Add("Elementos", Elements);
@@ -516,6 +516,7 @@ public sealed class PhysicsStudioView : UserControl, ISaveable
             var remove = LunetUi.IconButton(LunetIcons.Trash, "Apagar " + fixture.Id,
                 () => Modify(text => PhysicsPreviewSession.RemoveShape(text, info.Id, f.Id)), LunetTokens.Color.TextSecondary);
             var row = new DockPanel { MinHeight = LunetTokens.MinTouch };
+            StudioToolStrip.Apart(this, remove, last: true);
             DockPanel.SetDock(remove, Dock.Right);
             DockPanel.SetDock(sensor, Dock.Right);
             row.Children.Add(remove);

@@ -155,7 +155,9 @@ public sealed class SpriteStudioView : UserControl, ISaveable
     private readonly TextBlock _info = LunetUi.Text("", LunetTokens.Type.Caption, LunetTokens.Color.TextSecondary);
     private readonly Avalonia.Threading.DispatcherTimer _playTimer = new();
     private readonly Border _picker = new() { IsVisible = false, Padding = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S) };
-    private readonly ContentControl _selectionRow = new();
+    private readonly StackPanel _selectionBar = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private readonly StudioToolStrip _selectionRow;
+    private readonly StudioToolStrip _toolsRow;
     private readonly StackPanel _layerTools = new() { Spacing = 3 };
     private readonly Expander _layers = new() { Header = "Camadas e animação" };
     private bool _onionEnabled = true;
@@ -212,8 +214,9 @@ public sealed class SpriteStudioView : UserControl, ISaveable
         var bar = StudioKit.TopBar("Sprite", path, () => Close(), _state, _undoButton, _redoButton, play, fit, save);
 
         var framesRow = new ScrollViewer { Content = _frames, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs) };
-        _selectionRow.Margin = new Thickness(LunetTokens.Space.S, 0);
-        _selectionRow.IsVisible = false;
+        _selectionRow = new StudioToolStrip(new ScrollViewer { Content = _selectionBar, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, 0) }, _selectionBar) { IsVisible = false };
+        _toolsRow = new StudioToolStrip(new ScrollViewer { Content = _tools, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }, _tools);
         var colorsRow = new ScrollViewer { Content = _colors, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(LunetTokens.Space.S, LunetTokens.Space.Xs) };
         // Everything the thumb needs is at the bottom: frames, colours, then tools.
         _layers.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -241,9 +244,7 @@ public sealed class SpriteStudioView : UserControl, ISaveable
         var bottom = new StackPanel
         {
             Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-            Children = { framesRow, colorsRow,
-                new ScrollViewer { Content = _tools, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
-                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } },
+            Children = { framesRow, colorsRow, _toolsRow },
         };
         var root = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
@@ -669,6 +670,7 @@ public sealed class SpriteStudioView : UserControl, ISaveable
         _info.Text = $"{Document.Width}×{Document.Height} · quadro {Frame + 1} de {Document.Frames.Count} · {Document.Fps} FPS";
         _info.Foreground = LunetTokens.Brush(LunetTokens.Color.TextSecondary);
 
+        _toolsRow.Reset();
         _tools.Children.Clear();
         void ToolKey(SpriteTool tool, string icon, string label)
         {
@@ -744,7 +746,7 @@ public sealed class SpriteStudioView : UserControl, ISaveable
         }
         _frames.Children.Add(Action("+", "Novo quadro vazio", () => AddFrame(duplicate: false), true));
         _frames.Children.Add(Action("⧉", "Duplicar este quadro", () => AddFrame(duplicate: true), true));
-        _frames.Children.Add(Action("✕", "Apagar este quadro", RemoveFrame, Document.Frames.Count > 1));
+        _frames.Children.Add(StudioToolStrip.Apart(this, Action("✕", "Apagar este quadro", RemoveFrame, Document.Frames.Count > 1)));
     }
 
     private void LayerControls()
@@ -791,7 +793,7 @@ public sealed class SpriteStudioView : UserControl, ISaveable
         first.Children.Add(Action("+", "Adicionar camada", () => Edit(() => Document.AddLayer($"Camada {Math.Max(1, layers.Count) + 1}")), true));
         first.Children.Add(Action("↑", "Subir camada", () => Edit(() => Document.MoveLayer(active, 1)), active + 1 < layers.Count));
         first.Children.Add(Action("↓", "Descer camada", () => Edit(() => Document.MoveLayer(active, -1)), active > 0));
-        first.Children.Add(Action("×", "Remover camada", () => Edit(() => Document.RemoveLayer(active)), layers.Count > 1));
+        first.Children.Add(StudioToolStrip.Apart(this, Action("×", "Remover camada", () => Edit(() => Document.RemoveLayer(active)), layers.Count > 1)));
         _layerTools.Children.Add(first);
 
         var inspector = new WrapPanel { Children = { name, opacity, visible, locked, blend } };
@@ -905,9 +907,10 @@ public sealed class SpriteStudioView : UserControl, ISaveable
     /// <summary>Above the tools while Select is chosen: how to pick, then what to do with what is picked.</summary>
     private void BuildSelectionBar()
     {
+        _selectionRow.Reset();
+        _selectionBar.Children.Clear();
         _selectionRow.IsVisible = Tool == SpriteTool.Select;
-        if (!_selectionRow.IsVisible) { _selectionRow.Content = null; return; }
-        var tools = new List<Control>();
+        if (!_selectionRow.IsVisible) return;
         Button Key(string icon, string label, Action act, string name, bool on = false, bool iconOnly = false)
         {
             var b = new Button
@@ -925,7 +928,7 @@ public sealed class SpriteStudioView : UserControl, ISaveable
             AutomationProperties.SetName(b, label);
             ToolTip.SetTip(b, label);
             b.Click += (_, _) => act();
-            tools.Add(b);
+            _selectionBar.Children.Add(b);
             return b;
         }
         if (_selection is null && _floating is null)
@@ -934,20 +937,15 @@ public sealed class SpriteStudioView : UserControl, ISaveable
             Key(LunetIcons.Lasso, "Laço", () => SetSelectionMode(SpriteSelectMode.Lasso), "Mode-Lasso", SelectionMode == SpriteSelectMode.Lasso);
             Key(LunetIcons.Wand, "Mesma cor", () => SetSelectionMode(SpriteSelectMode.Wand), "Mode-Wand", SelectionMode == SpriteSelectMode.Wand);
             Key(LunetIcons.Fit, "Tudo", SelectAll, "SelectAll");
+            return;
         }
-        else
-        {
-            if (_floating is not null) Key(LunetIcons.Check, "Aplicar", CommitFloating, "CommitSelection", on: true);
-            Key(LunetIcons.Close, _floating is not null ? "Desfazer" : "Limpar", CancelSelection, "CancelSelection");
-            Key(LunetIcons.Rotate, "Girar", RotateSelection, "RotateSelection");
-            Key(LunetIcons.FlipH, "Espelhar na horizontal", () => FlipSelection(horizontal: true), "FlipH", iconOnly: true);
-            Key(LunetIcons.FlipV, "Espelhar na vertical", () => FlipSelection(horizontal: false), "FlipV", iconOnly: true);
-            Key(LunetIcons.Copy, "Duplicar", DuplicateSelection, "DuplicateSelection");
-            tools.Add(StudioKit.Gap());
-            // Apagar via DestructiveTool: on phones the strip parks it in «⋮»; Desfazer na barra desfaz o apagar.
-            tools.Add(StudioKit.DestructiveTool("Apagar", DeleteSelection, "DeleteSelection"));
-        }
-        _selectionRow.Content = StudioKit.Strip(tools.ToArray());
+        if (_floating is not null) Key(LunetIcons.Check, "Aplicar", CommitFloating, "CommitSelection", on: true);
+        Key(LunetIcons.Close, _floating is not null ? "Desfazer" : "Limpar", CancelSelection, "CancelSelection");
+        Key(LunetIcons.Rotate, "Girar", RotateSelection, "RotateSelection");
+        Key(LunetIcons.FlipH, "Espelhar na horizontal", () => FlipSelection(horizontal: true), "FlipH", iconOnly: true);
+        Key(LunetIcons.FlipV, "Espelhar na vertical", () => FlipSelection(horizontal: false), "FlipV", iconOnly: true);
+        Key(LunetIcons.Copy, "Duplicar", DuplicateSelection, "DuplicateSelection");
+        StudioToolStrip.Destructive(Key(LunetIcons.Trash, "Apagar", DeleteSelection, "DeleteSelection"));
     }
 
     private static Button Action(string face, string label, Action act, bool enabled)

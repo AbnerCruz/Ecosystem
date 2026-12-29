@@ -90,15 +90,13 @@ public sealed class AnimationStudioView : UserControl, ISaveable
         _sheet.VerticalAlignment = VerticalAlignment.Bottom;
         _sheet.PropertyChanged += (_, e) => { if (e.Property == HeightProperty) _curves?.InvalidateVisual(); };
 
-        // Apagar last (and after a Gap): on phones the strip parks it in «⋮», away from Nova chave.
         var tools = StudioKit.Strip(
             StudioKit.Tool(LunetIcons.Star, "Nova chave", AddKeyAtPlayhead, "AnimationAddKey"),
+            StudioKit.Tool(LunetIcons.Trash, "Apagar", DeleteKey, "AnimationDeleteKey"),
             StudioKit.Gap(),
             StudioKit.Tool(LunetIcons.Plus, "Trilha", () => _sheet.Open("Trilhas"), "AnimationTracks"),
             StudioKit.Tool(LunetIcons.Pulse, "Evento", () => _sheet.Open("Eventos"), "AnimationEvents"),
-            StudioKit.Tool(LunetIcons.Fit, "Clip", () => _sheet.Open("Clip"), "AnimationClipSettings"),
-            StudioKit.Gap(),
-            StudioKit.DestructiveTool("Apagar", DeleteKey, "AnimationDeleteKey"));
+            StudioKit.Tool(LunetIcons.Fit, "Clip", () => _sheet.Open("Clip"), "AnimationClipSettings"));
 
         // The curves are the stage; the sheet floats over them, so opening it never shifts the timeline under the finger.
         var stage = new Panel { Children = { _curves, _readout, transport, _notice, _sheet } };
@@ -407,6 +405,7 @@ public sealed class AnimationStudioView : UserControl, ISaveable
             select.Click += (_, _) => SelectTrack(index);
             var remove = LunetUi.IconButton(LunetIcons.Trash, $"Apagar trilha {track.Target} {track.Property}", () => Edit(() => _editor.RemoveTrack(index)), LunetTokens.Color.TextSecondary);
             var row = new DockPanel();
+            StudioToolStrip.Apart(this, remove, last: true);
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
             row.Children.Add(select);

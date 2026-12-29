@@ -85,6 +85,7 @@ public sealed class InterfaceStudioView : UserControl, ISaveable
         _testButton = LunetUi.IconButton(LunetIcons.Touch, "Testar toques", () => SetTest(!_test));
         _testButton.Name = "InterfaceTest";
         var floating = StudioKit.Floating(bar, _safeButton, _testButton);
+        SizeChanged += (_, e) => { foreach (var b in bar.Children.OfType<Button>()) b.MinWidth = e.NewSize.Width <= StudioToolStrip.CompactMaxWidth ? LunetTokens.MinTouch : 44; };
         floating.HorizontalAlignment = HorizontalAlignment.Right;
         floating.VerticalAlignment = VerticalAlignment.Top;
         _notice.Margin = new Thickness(LunetTokens.Space.M, LunetTokens.Space.S);
@@ -105,8 +106,7 @@ public sealed class InterfaceStudioView : UserControl, ISaveable
             StudioKit.Gap(),
             StudioKit.Tool(LunetIcons.ArrowUp, "Subir", () => Shift(-1), "InterfaceUp"),
             StudioKit.Tool(LunetIcons.ArrowDown, "Descer", () => Shift(1), "InterfaceDown"),
-            StudioKit.Gap(),
-            StudioKit.DestructiveTool("Apagar", RemoveSelected, "InterfaceRemove"));
+            StudioKit.Tool(LunetIcons.Trash, "Apagar", RemoveSelected, "InterfaceRemove"));
 
         _sheet.Add("Propriedades", Inspector);
         _sheet.Add("Hierarquia", Hierarchy);
