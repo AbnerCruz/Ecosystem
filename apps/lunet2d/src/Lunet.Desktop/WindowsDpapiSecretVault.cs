@@ -1,13 +1,14 @@
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
-using Lunet.Ai;
+using Lunet.Core;
 
 namespace Lunet.Desktop;
 
 /// <summary>
 /// LUN-R39 Windows backend: each secret is a DPAPI blob (<see cref="ProtectedData"/>,
 /// <see cref="DataProtectionScope.CurrentUser"/>) under an app-private directory. Never plaintext.
+/// <see cref="Get"/> returns null when absent; throws on decrypt/IO failure (fail closed).
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDpapiSecretVault : ISecretVault
@@ -33,7 +34,7 @@ public sealed class WindowsDpapiSecretVault : ISecretVault
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException or IOException or UnauthorizedAccessException)
         {
-            return null;
+            throw new InvalidOperationException("Falha ao ler o segredo no cofre DPAPI.", ex);
         }
     }
 

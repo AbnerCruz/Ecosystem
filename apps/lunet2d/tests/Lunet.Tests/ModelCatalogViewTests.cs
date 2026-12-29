@@ -9,7 +9,7 @@ namespace Lunet.Tests;
 /// <summary>H4/M7: the provider's model catalog in the shell's AI settings — real list, filter, pages, cache, manual id, honest offline.</summary>
 public sealed class ModelCatalogViewTests
 {
-    private sealed class Vault : Lunet.Ai.ISecretVault
+    private sealed class Vault : Lunet.Core.ISecretVault
     {
         private readonly Dictionary<string, string> _values = [];
         public string? Get(string name) => _values.GetValueOrDefault(name);

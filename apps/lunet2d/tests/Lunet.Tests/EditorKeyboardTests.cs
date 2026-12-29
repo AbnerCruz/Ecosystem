@@ -197,7 +197,7 @@ public sealed class EditorKeyboardTests
                 new AgentRuntime.Usage(1, 1, AgentRuntime.Money.Zero("USD"))));
     }
 
-    private sealed class NoVault : Lunet.Ai.ISecretVault
+    private sealed class NoVault : Lunet.Core.ISecretVault
     {
         public string? Get(string name) => null;
         public void Set(string name, string value) { }

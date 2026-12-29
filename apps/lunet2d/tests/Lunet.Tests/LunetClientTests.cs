@@ -879,7 +879,7 @@ public sealed class LunetClientTests
         finally { TempDirectory.Delete(root); }
     }
 
-    private sealed class MemoryVault : Lunet.Ai.ISecretVault
+    private sealed class MemoryVault : Lunet.Core.ISecretVault
     {
         private readonly Dictionary<string, string> _values = [];
         public string? Get(string name) => _values.GetValueOrDefault(name);

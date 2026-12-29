@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Lunet.Core;
 
 namespace Lunet.Ai;
 
@@ -44,14 +45,6 @@ public sealed record LunetAiLoadedSettings(LunetAiSettings Settings, string? Api
 {
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrWhiteSpace(Settings.Model)
                                 && !string.IsNullOrWhiteSpace(Settings.Endpoint);
-}
-
-/// <summary>Platform secret storage (Android Keystore on device). Implementations must never write plaintext to disk.</summary>
-public interface ISecretVault
-{
-    string? Get(string name);
-    void Set(string name, string value);
-    void Delete(string name);
 }
 
 /// <summary>Persists AI preferences atomically in app-private storage and the key in the <see cref="ISecretVault"/>.</summary>

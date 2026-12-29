@@ -3,7 +3,7 @@ using Android.Security.Keystore;
 using Java.Security;
 using Javax.Crypto;
 using Javax.Crypto.Spec;
-using Lunet.Ai;
+using Lunet.Core;
 
 namespace Lunet.Android;
 

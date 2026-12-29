@@ -162,7 +162,19 @@ public sealed class GitView : UserControl
     private bool _remoteBusy;
 
     public string? RemoteUrl => GitRepository.IsRepository(_directory) ? GitRepository.Open(_directory).Remotes().FirstOrDefault(r => r.Name == "origin")?.Url : null;
-    public GitAccount Account => _shell.LoadGitAccount();
+    public GitAccount Account
+    {
+        get
+        {
+            try { return _shell.LoadGitAccount(); }
+            catch (InvalidOperationException ex)
+            {
+                _remoteStatus = "Não foi possível: " + ex.Message;
+                // Fail closed: empty token in UI must not be saved over a vault that failed to read.
+                return new GitAccount();
+            }
+        }
+    }
     public string? RemoteStatus => _remoteStatus;
 
     public void SetRemoteUrl(string url)
@@ -178,9 +190,16 @@ public sealed class GitView : UserControl
 
     public void SaveAccount(GitAccount account)
     {
-        _shell.SaveGitAccount(account);
-        _accountOpen = false;
-        _remoteStatus = "Conta salva.";
+        try
+        {
+            _shell.SaveGitAccount(account);
+            _accountOpen = false;
+            _remoteStatus = "Conta salva.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            _remoteStatus = "Não foi possível: " + ex.Message;
+        }
         Refresh();
     }
 

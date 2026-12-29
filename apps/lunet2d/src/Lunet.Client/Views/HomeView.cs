@@ -850,7 +850,12 @@ public sealed class HomeView : UserControl
         };
         AutomationProperties.SetName(folderBox, "Pasta de destino");
 
-        var account = _shell.LoadGitAccount();
+        GitAccount account;
+        try { account = _shell.LoadGitAccount(); }
+        catch (InvalidOperationException)
+        {
+            account = new GitAccount(); // vault read failed — fail closed; do not invent a blank token to save
+        }
         var userBox = new TextBox
         {
             Text = account.Username,

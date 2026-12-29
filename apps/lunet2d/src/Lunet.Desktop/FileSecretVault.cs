@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Lunet.Ai;
+using Lunet.Core;
 
 namespace Lunet.Desktop;
 

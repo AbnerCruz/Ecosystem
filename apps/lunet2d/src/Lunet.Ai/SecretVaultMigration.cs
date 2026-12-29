@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Lunet.Core;
 
 namespace Lunet.Ai;
 
@@ -27,6 +28,7 @@ public sealed record SecretMigrationResult(SecretMigrationStatus Status, int Ent
 /// <summary>
 /// LUN-R39 migration: read the old plaintext <c>secrets.json</c>, write into the target vault,
 /// verify each value, and only then delete the file. A failed write/verify never deletes the file.
+/// Never overwrites a different value already present in the vault (keeps the vault's copy).
 /// </summary>
 public static class SecretVaultMigration
 {
@@ -70,6 +72,19 @@ public static class SecretVaultMigration
         {
             foreach (var (name, value) in entries)
             {
+                string? existing;
+                try { existing = target.Get(name); }
+                catch (Exception ex)
+                {
+                    return new SecretMigrationResult(SecretMigrationStatus.FailedPreserved, entries.Count, ex.Message);
+                }
+
+                if (existing is not null)
+                {
+                    // Vault already has a value — do not overwrite (may be newer than the file).
+                    continue;
+                }
+
                 target.Set(name, value);
                 if (!string.Equals(target.Get(name), value, StringComparison.Ordinal))
                     return new SecretMigrationResult(SecretMigrationStatus.FailedPreserved, entries.Count,

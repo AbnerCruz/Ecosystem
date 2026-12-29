@@ -228,21 +228,32 @@ public sealed class LunetShell : UserControl
     /// Optional platform secret vault (LUN-R39). Desktop wires DPAPI/Keychain/libsecret or a session vault;
     /// Android leaves this null for Git (token still in the private account file) and uses Keystore only for AI.
     /// </summary>
-    public Lunet.Ai.ISecretVault? SecretVault { get; set; }
+    public Lunet.Core.ISecretVault? SecretVault { get; set; }
 
     /// <summary>
     /// True when <see cref="SecretVault"/> persists across restarts (OS vault). False for session-only memory
-    /// or when no vault is set — then Git must not strip legacy plaintext tokens from disk.
+    /// or when no vault is set.
     /// </summary>
     public bool SecretsPersistInOsVault { get; set; }
 
+    /// <summary>
+    /// Sticky session-vault warning (LUN-R39 B5): kept while session mode applies so opening a game does not
+    /// erase the banner via <see cref="ShellNotifications.Dismiss"/>.
+    /// </summary>
+    public string? SessionSecretsWarning { get; set; }
+
+    private Lunet.Core.GitAccountStore? _gitAccounts;
+
+    /// <summary>Builds the Git account store with the shell's vault wiring (LUN-R39). Cached so a failed
+    /// vault read keeps <see cref="Lunet.Core.GitAccountStore.VaultReadFailed"/> for a subsequent Save.</summary>
+    public Lunet.Core.GitAccountStore GitAccounts() =>
+        _gitAccounts ??= new(GitAccountPath, SecretVault, persistSecrets: SecretsPersistInOsVault);
+
     /// <summary>Loads the Git account, reading the token from <see cref="SecretVault"/> when wired.</summary>
-    public Lunet.Core.GitAccount LoadGitAccount() =>
-        GitAccountVaultStore.Load(GitAccountPath, SecretVault, SecretsPersistInOsVault);
+    public Lunet.Core.GitAccount LoadGitAccount() => GitAccounts().Load();
 
     /// <summary>Saves the Git account; token goes to <see cref="SecretVault"/> when wired (never new plaintext on desktop).</summary>
-    public void SaveGitAccount(Lunet.Core.GitAccount account) =>
-        GitAccountVaultStore.Save(GitAccountPath, account, SecretVault, SecretsPersistInOsVault);
+    public void SaveGitAccount(Lunet.Core.GitAccount account) => GitAccounts().Save(account);
 
     /// <summary>Packs and signs a game's APK on the device (P5): the Android head gives the runtime template and the
     /// device key (Android Keystore). Input: the project and its files (game/Game.dll, game/Content/…, game/Assets/…).
@@ -396,7 +407,13 @@ public sealed class LunetShell : UserControl
                 new ShellNotificationAction("Tentar de novo", () => OpenProject(name), "ErrorBannerRetry"));
             return;
         }
+        // Keep the session-vault warning visible while session mode applies (LUN-R39 B5 / Pity).
+        var secretsBanner = Notifications.Current is { Kind: ShellNotifications.KindSecrets } current ? current : null;
         Notifications.Dismiss();
+        if (secretsBanner is not null)
+            Notifications.Publish(secretsBanner);
+        else if (SessionSecretsWarning is not null)
+            Notifications.Publish(ShellNotifications.KindSecrets, "Cofre do sistema indisponível", SessionSecretsWarning);
         try { LauncherPreferences()?.MarkOpenedProject(name, Workspace.Project!.Manifest.GameId); } // recents, as the previous screens
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
         Assistant = new Lunet.Editor.EditorAssistant(new Lunet.Compiler.LoadedAssembliesReferenceProvider(

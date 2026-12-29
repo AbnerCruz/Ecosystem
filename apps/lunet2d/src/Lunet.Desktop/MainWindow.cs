@@ -33,11 +33,19 @@ public sealed class MainWindow : Window
             SettingsPath = Path.Combine(root, "settings.json"),
             SecretVault = secrets.Vault,
             SecretsPersistInOsVault = secrets.Backend == DesktopSecretBackend.OperatingSystem,
+            SessionSecretsWarning = secrets.Backend == DesktopSecretBackend.Session ? secrets.UserWarning : null,
             AiHost = new Lunet.Client.Views.AiHost(new Lunet.Ai.LunetAiSettingsStore(Path.Combine(ai, "settings.json"),
                 secrets.Vault), ai, Web: new Lunet.Ai.LunetAiWebSession()),
         };
         // Migrate a legacy plaintext Git token into the vault on first open (same rules as AI secrets.json).
-        _ = Shell.LoadGitAccount();
+        try { _ = Shell.LoadGitAccount(); }
+        catch (InvalidOperationException ex)
+        {
+            Shell.Notifications.Publish(
+                ShellNotifications.KindSecrets,
+                "Não foi possível ler o token Git",
+                ex.Message);
+        }
         if (secrets.UserWarning is not null)
         {
             Shell.Notifications.Publish(

@@ -1,13 +1,14 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
-using Lunet.Ai;
+using Lunet.Core;
 
 namespace Lunet.Desktop;
 
 /// <summary>
 /// LUN-R39 Linux backend: freedesktop Secret Service via libsecret.
 /// Returns unavailable quickly when D-Bus or libsecret is missing; never falls back to plaintext.
+/// <see cref="Get"/> returns null when absent; throws on Secret Service failure (fail closed).
 /// </summary>
 [SupportedOSPlatform("linux")]
 public sealed class LinuxLibsecretSecretVault : ISecretVault
@@ -30,6 +31,11 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
         try
         {
             if (!NativeLibrary.TryLoad("libsecret-1.so.0", out _))
+                return null;
+            // g_cancellable_* lives in libgio, not libgobject (Pity B2).
+            if (!NativeLibrary.TryLoad("libgio-2.0.so.0", out _))
+                return null;
+            if (!NativeLibrary.TryLoad("libgobject-2.0.so.0", out _))
                 return null;
         }
         catch (Exception)
@@ -82,6 +88,8 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
         var key = StringToUtf8(name);
         var error = IntPtr.Zero;
         var ptr = secret_password_lookup_sync(_schema, IntPtr.Zero, ref error, StringToUtf8("key"), key, IntPtr.Zero);
+        if (error != IntPtr.Zero)
+            throw new InvalidOperationException("Falha ao ler o segredo no Secret Service.");
         if (ptr == IntPtr.Zero) return null;
         try { return Marshal.PtrToStringUTF8(ptr); }
         finally { secret_password_free(ptr); }
@@ -96,7 +104,7 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
         var ok = secret_password_store_sync(
             _schema, "default", label, password, IntPtr.Zero, ref error,
             StringToUtf8("key"), key, IntPtr.Zero);
-        if (!ok)
+        if (!ok || error != IntPtr.Zero)
             throw new InvalidOperationException("Secret Service recusou gravar o segredo.");
     }
 
@@ -104,7 +112,10 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     {
         var key = StringToUtf8(name);
         var error = IntPtr.Zero;
-        secret_password_clear_sync(_schema, IntPtr.Zero, ref error, StringToUtf8("key"), key, IntPtr.Zero);
+        var ok = secret_password_clear_sync(_schema, IntPtr.Zero, ref error, StringToUtf8("key"), key, IntPtr.Zero);
+        if (error != IntPtr.Zero)
+            throw new InvalidOperationException("Secret Service recusou apagar o segredo.");
+        _ = ok; // false can mean "not found" — treat as success for Delete
     }
 
     private static byte[] StringToUtf8(string value) => Encoding.UTF8.GetBytes(value + "\0");
@@ -136,10 +147,11 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     [DllImport("libsecret-1.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern void secret_password_free(IntPtr password);
 
-    [DllImport("libgobject-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
+    // g_cancellable_* is in libgio-2.0 (not libgobject) — B2 / Pity.
+    [DllImport("libgio-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr g_cancellable_new();
 
-    [DllImport("libgobject-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport("libgio-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern void g_cancellable_cancel(IntPtr cancellable);
 
     [DllImport("libgobject-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]

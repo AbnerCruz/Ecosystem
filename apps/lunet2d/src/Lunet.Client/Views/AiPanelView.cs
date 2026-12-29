@@ -176,7 +176,12 @@ public sealed class AiPanelView : UserControl
             return;
         }
         var loaded = host.Store.Load();
-        if (!loaded.IsConfigured && host.Provider is null) { root.Children.Clear(); root.Children.Add(new AiSettingsView(host, Refresh)); return; }
+        if (!loaded.IsConfigured && host.Provider is null)
+        {
+            root.Children.Clear();
+            root.Children.Add(new AiSettingsView(host, Refresh, _shell.SecretsPersistInOsVault));
+            return;
+        }
         if (!Running && _shell.Workspace.Project is { } project &&
             (!ReferenceEquals(_sessionProject, project) || _sessionLoad is null))
             _ = RefreshSessionAsync(host, project);

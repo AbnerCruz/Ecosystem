@@ -16,12 +16,14 @@ public sealed class AiSettingsView : UserControl
 {
     private readonly AiHost _host;
     private readonly Action? _saved;
+    private readonly bool _secretsPersist;
     private readonly TextBlock _status = LunetUi.Text("", LunetTokens.Type.Label, LunetTokens.Color.TextSecondary);
 
-    public AiSettingsView(AiHost host, Action? saved = null)
+    public AiSettingsView(AiHost host, Action? saved = null, bool secretsPersistInOsVault = true)
     {
         _host = host;
         _saved = saved;
+        _secretsPersist = secretsPersistInOsVault;
         Build();
     }
 
@@ -67,7 +69,9 @@ public sealed class AiSettingsView : UserControl
             _host.Store.Save(_host.Store.Load().Settings with { ProviderId = p.Id, Endpoint = url, Model = model.Text!.Trim() }, key.Text);
             key.Text = "";
             ShowProvider(p);
-            _status.Text = "Salvo. A chave fica no cofre do aparelho e vale para todo o Lunet.";
+            _status.Text = _secretsPersist
+                ? "Salvo. A chave fica no cofre do aparelho e vale para todo o Lunet."
+                : "Salvo nesta sessão. O cofre do sistema está indisponível — a chave não persiste após fechar o Lunet.";
             _saved?.Invoke();
         });
         save.Name = "AiSave";
@@ -81,7 +85,9 @@ public sealed class AiSettingsView : UserControl
         forget.Name = "AiForget";
 
         var form = new StackPanel { Spacing = LunetTokens.Space.M, Margin = new Thickness(LunetTokens.Space.M) };
-        form.Children.Add(LunetUi.Secondary("Configure uma vez: vale para a IA de cada jogo e para a conversa sem jogo. A chave fica no cofre do aparelho, nunca no jogo."));
+        form.Children.Add(LunetUi.Secondary(_secretsPersist
+            ? "Configure uma vez: vale para a IA de cada jogo e para a conversa sem jogo. A chave fica no cofre do aparelho, nunca no jogo."
+            : "Configure uma vez: vale para a IA de cada jogo e para a conversa sem jogo. O cofre do sistema está indisponível — a chave fica só nesta sessão."));
         form.Children.Add(LunetUi.Field("Provedor", providers));
         form.Children.Add(LunetUi.Field("Chave da API", key));
         form.Children.Add(LunetUi.Field("Modelo", model));
@@ -274,7 +280,8 @@ public sealed class GlobalAiView : UserControl
     {
         if (_settings || !Configured)
         {
-            _body.Content = new AiSettingsView(_host, () => { if (_settings) { _settings = false; Show(); } else Show(); });
+            _body.Content = new AiSettingsView(_host, () => { if (_settings) { _settings = false; Show(); } else Show(); },
+                _shell.SecretsPersistInOsVault);
             return;
         }
         var composer = new DockPanel { Margin = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, LunetTokens.Space.S) };

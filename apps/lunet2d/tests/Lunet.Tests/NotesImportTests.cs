@@ -54,7 +54,7 @@ public sealed class NotesImportTests
         finally { TempDirectory.Delete(root); }
     }
 
-    private sealed class NullVault : Lunet.Ai.ISecretVault
+    private sealed class NullVault : Lunet.Core.ISecretVault
     {
         public string? Get(string name) => null;
         public void Set(string name, string value) { }

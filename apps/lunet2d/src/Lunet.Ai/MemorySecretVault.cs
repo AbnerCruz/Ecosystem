@@ -1,3 +1,5 @@
+using Lunet.Core;
+
 namespace Lunet.Ai;
 
 /// <summary>

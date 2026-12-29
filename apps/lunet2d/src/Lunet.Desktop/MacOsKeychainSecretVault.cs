@@ -1,17 +1,19 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
-using Lunet.Ai;
+using Lunet.Core;
 
 namespace Lunet.Desktop;
 
 /// <summary>
 /// LUN-R39 macOS backend: generic passwords in the login Keychain via Security.framework.
+/// <see cref="Get"/> returns null when absent; throws on Keychain failure (fail closed).
 /// </summary>
 [SupportedOSPlatform("macos")]
 public sealed class MacOsKeychainSecretVault : ISecretVault
 {
     private const string Service = "io.lunet.studio";
+    private const int ErrSecItemNotFound = -25300;
 
     public MacOsKeychainSecretVault()
     {
@@ -30,7 +32,10 @@ public sealed class MacOsKeychainSecretVault : ISecretVault
             var status = SecKeychainFindGenericPassword(
                 IntPtr.Zero, (uint)service.Length, service, (uint)account.Length, account,
                 out var length, out data, out item);
-            if (status != 0 || data == IntPtr.Zero || length == 0) return null;
+            if (status == ErrSecItemNotFound) return null;
+            if (status != 0)
+                throw new InvalidOperationException("Falha ao ler o segredo no Keychain (status " + status + ").");
+            if (data == IntPtr.Zero || length == 0) return null;
             var bytes = new byte[length];
             Marshal.Copy(data, bytes, 0, (int)length);
             return Encoding.UTF8.GetString(bytes);
@@ -66,8 +71,15 @@ public sealed class MacOsKeychainSecretVault : ISecretVault
             var status = SecKeychainFindGenericPassword(
                 IntPtr.Zero, (uint)service.Length, service, (uint)account.Length, account,
                 out _, out data, out item);
-            if (status == 0 && item != IntPtr.Zero)
-                SecKeychainItemDelete(item);
+            if (status == ErrSecItemNotFound) return;
+            if (status != 0)
+                throw new InvalidOperationException("Falha ao localizar o segredo no Keychain (status " + status + ").");
+            if (item != IntPtr.Zero)
+            {
+                var deleted = SecKeychainItemDelete(item);
+                if (deleted != 0)
+                    throw new InvalidOperationException("Keychain recusou apagar o segredo (status " + deleted + ").");
+            }
         }
         finally
         {

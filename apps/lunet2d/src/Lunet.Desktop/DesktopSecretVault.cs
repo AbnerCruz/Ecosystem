@@ -1,4 +1,5 @@
 using Lunet.Ai;
+using Lunet.Core;
 
 namespace Lunet.Desktop;
 
@@ -40,20 +41,46 @@ public static class DesktopSecretVault
     /// Opens the best available vault, migrates <paramref name="legacySecretsFile"/> when present,
     /// and reports a user-facing warning when persistence is session-only.
     /// </summary>
-    public static DesktopSecretVaultResult Open(string protectedDirectory, string legacySecretsFile)
+    /// <param name="forceSession">
+    /// When true, skips the OS vault and uses a session vault (deterministic tests; Pity B7).
+    /// </param>
+    /// <param name="injectedVault">
+    /// Optional vault used instead of probing the OS (tests inject a fake). Backend is OS when
+    /// <paramref name="forceSession"/> is false, otherwise Session.
+    /// </param>
+    public static DesktopSecretVaultResult Open(
+        string protectedDirectory,
+        string legacySecretsFile,
+        bool forceSession = false,
+        ISecretVault? injectedVault = null)
     {
-        var os = TryCreateOsVault(protectedDirectory);
-        if (os is not null && Probe(os))
+        if (injectedVault is not null)
         {
-            var migration = SecretVaultMigration.MigrateLegacyFile(legacySecretsFile, os, persistent: true);
-            string? warning = migration.Status == SecretMigrationStatus.FailedPreserved
-                ? "Não foi possível migrar os segredos antigos para o cofre (" + (migration.Error ?? "erro")
-                  + "). O arquivo antigo foi mantido."
-                : null;
-            return new DesktopSecretVaultResult(os, DesktopSecretBackend.OperatingSystem, migration, warning);
+            var backend = forceSession ? DesktopSecretBackend.Session : DesktopSecretBackend.OperatingSystem;
+            var migration = SecretVaultMigration.MigrateLegacyFile(
+                legacySecretsFile, injectedVault, persistent: backend == DesktopSecretBackend.OperatingSystem);
+            return new DesktopSecretVaultResult(
+                injectedVault,
+                backend,
+                migration,
+                backend == DesktopSecretBackend.Session ? UnavailableDetail : null);
         }
 
-        var session = new MemorySecretVault();
+        if (!forceSession)
+        {
+            var os = TryCreateOsVault(protectedDirectory);
+            if (os is not null && Probe(os))
+            {
+                var migration = SecretVaultMigration.MigrateLegacyFile(legacySecretsFile, os, persistent: true);
+                string? warning = migration.Status == SecretMigrationStatus.FailedPreserved
+                    ? "Não foi possível migrar os segredos antigos para o cofre (" + (migration.Error ?? "erro")
+                      + "). O arquivo antigo foi mantido."
+                    : null;
+                return new DesktopSecretVaultResult(os, DesktopSecretBackend.OperatingSystem, migration, warning);
+            }
+        }
+
+        var session = new SessionSecretVault(legacySecretsFile);
         var seeded = SecretVaultMigration.MigrateLegacyFile(legacySecretsFile, session, persistent: false);
         return new DesktopSecretVaultResult(session, DesktopSecretBackend.Session, seeded, UnavailableDetail);
     }
