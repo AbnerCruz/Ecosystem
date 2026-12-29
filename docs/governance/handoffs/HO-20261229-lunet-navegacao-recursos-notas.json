@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-navegacao-recursos-notas",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:26:03Z",
+  "timestamp": "2026-12-29T16:35:00Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-navegacao-recursos-notas-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": "2e12f217e66fd540ecbcfb15ad83b8c67a950bf9",
+  "commit": "6c46468c8a751df794f28c0a79140905b31cf1ae",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1291",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
@@ -31,7 +31,8 @@
     "Menu + / Novo do Explorador: Novo arquivo C#, Nova pasta, Novo recurso…, Importar…, Nova nota.",
     "Mesmos comandos de navegação/criação na paleta de comandos (Ir para Código/Jogo/Recursos/Notas, Novo recurso…, Importar…, Nova nota, Novo arquivo C#, Nova pasta).",
     "AssetsView reconstrói Recursos quando os arquivos do projeto mudam (Studio que acabou de salvar), sem depender só de Parent.",
-    "Testes headless WorkspaceNavigationResourcesNotesTests + ajuste de IdeLayoutTests e Chrome_FollowsTheDesignStudy."
+    "Testes headless WorkspaceNavigationResourcesNotesTests + ajuste de IdeLayoutTests e Chrome_FollowsTheDesignStudy.",
+    "Diagnóstico apk #1291 (job 162622310627 / head 6c46468c8 e run 52552484808 / head 2e12f217e): FATO — diff origin/main...HEAD não toca GeometryStudioView/StudiosView/ShellActivity/ci-android-shell; jornada abre via Home.ShowStudios().OpenGeometry(), não pela barra Código·Jogo·Recursos·Notas; toque Plano ocorreu nas mesmas coords do sucesso (56,343); shader=vulkan passou na mesma execução; #1289 e main apk passaram no mesmo dia com a mesma jornada. FATO — falha é HasPreviewFrame/Objects após o toque (sem log geometria=plano). INFERÊNCIA — intermitência de prévia Vulkan/emulador, não regressão causal da navegação. Ação: redisparo sem mudança de produto."
   ],
   "verification": [
     {
@@ -58,11 +59,12 @@
   ],
   "known_issues": [
     "Validação headless ≠ teste no aparelho (ADD-0035 / NN-017): toque, layout em 320 dp real e picker de Importar no Android não foram exercidos neste ambiente.",
-    "Novo sprite só aparece em Recursos depois de sujar/salvar (Paint); Close sem alteração não grava arquivo — comportamento já existente do Sprite Studio."
+    "Novo sprite só aparece em Recursos depois de sujar/salvar (Paint); Close sem alteração não grava arquivo — comportamento já existente do Sprite Studio.",
+    "lunet2d-release/apk falhou 2× neste branch (heads 2e12f217e e 6c46468c8) em RunGeometryJourney: geometria=aberta + toque Plano (56,343) sem geometria=plano (~15s). Diagnóstico: intermitente de prévia GPU no emulador — ver work_completed."
   ],
   "blockers": [],
   "next_actions": [
-    "Abrir PR pronto contra main (sem label integrar); acompanhar CI do head; reconciliar com main se o PR paralelo de TestsView/ApkView tocar WorkspaceView/CommandPaletteView."
+    "Acompanhar redisparo do lunet2d-release/apk após commit de redisparo; sem label integrar; reconciliar com main se necessário."
   ],
   "decisions_required": [],
   "normative_sources": [
