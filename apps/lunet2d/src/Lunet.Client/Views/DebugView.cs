@@ -10,7 +10,7 @@ namespace Lunet.Client.Views;
 
 /// <summary>
 /// Painel Depurador (L3c-2 / LUN-R05): controla a sessão embutida, mostra pilha e locais,
-/// e abre arquivo:linha ao tocar um frame. Breakpoints na margem do editor ficam para a parte B.
+/// e abre arquivo:linha ao tocar um frame. Breakpoints na margem do editor (parte B).
 /// </summary>
 public sealed class DebugView : UserControl
 {

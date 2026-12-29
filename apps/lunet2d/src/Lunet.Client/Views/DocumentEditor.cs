@@ -69,6 +69,90 @@ public sealed class DocumentEditor : UserControl
                 _analysisDelay.Start();
                 if (KeyboardVisible) _keyboard?.TextChanged();
             };
+            code.BreakpointToggled += line => ToggleBreakpoint(line);
+            code.DocumentEditing += OnCodeEditing;
+            _shell.Debug.Changed += OnDebugChanged;
+            _shell.Breakpoints.Changed += OnBreakpointStoreChanged;
+        }
+    }
+
+    private string? _pausedKey;
+
+    /// <summary>Alterna o breakpoint na linha do cursor (F9 / margem). Devolve se ficou ligado.</summary>
+    public bool ToggleBreakpointAtCaret()
+    {
+        if (_surface is not CodeSurface code || OpenPath is null) return false;
+        return ToggleBreakpoint(code.CaretLine);
+    }
+
+    /// <summary>Liga ou desliga o breakpoint na linha (1-based) do arquivo aberto.</summary>
+    public bool ToggleBreakpoint(int line)
+    {
+        if (_tab != WorkspaceTab.Code || OpenPath is not { } path || line < 1) return false;
+        var on = _shell.Breakpoints.Toggle(path, line);
+        PushBreakpoints(path);
+        if (_surface is CodeSurface code) code.SetBreakpointLines(_shell.Breakpoints.LinesOf(path));
+        return on;
+    }
+
+    /// <summary>Empurra todos os breakpoints do jogo para o <see cref="DebugController"/>.</summary>
+    public void SyncBreakpointsToDebugger()
+    {
+        foreach (var (path, lines) in _shell.Breakpoints.Snapshot())
+            _shell.Debug.SetBreakpoints(path, lines);
+    }
+
+    private void PushBreakpoints(string path) =>
+        _shell.Debug.SetBreakpoints(path, _shell.Breakpoints.LinesOf(path));
+
+    private void OnCodeEditing(string textBefore, int offset, int removalLength, string insert)
+    {
+        if (_loading || OpenPath is null) return;
+        _shell.Breakpoints.ShiftAfterEdit(OpenPath, textBefore, offset, offset + removalLength, insert);
+        if (_surface is CodeSurface code) code.SetBreakpointLines(_shell.Breakpoints.LinesOf(OpenPath));
+        PushBreakpoints(OpenPath);
+    }
+
+    private void OnBreakpointStoreChanged()
+    {
+        if (_surface is not CodeSurface code || OpenPath is null) return;
+        code.SetBreakpointLines(_shell.Breakpoints.LinesOf(OpenPath));
+    }
+
+    private void OnDebugChanged()
+    {
+        // A sessão de depuração notifica de uma thread de fundo: o destaque e o JumpTo ficam na UI.
+        Avalonia.Threading.Dispatcher.UIThread.Post(ApplyPausedHighlight);
+    }
+
+    private void ApplyPausedHighlight()
+    {
+        if (_surface is not CodeSurface code) return;
+        string? key = null;
+        DebugStackFrame? frame = null;
+        if (_shell.Debug.IsStopped && _shell.Debug.StackFrames.Count > 0)
+        {
+            frame = _shell.Debug.StackFrames[0];
+            key = $"{frame.File}:{frame.Line}";
+        }
+        if (key == _pausedKey) return;
+        _pausedKey = key;
+        if (frame is null || frame.Line < 1)
+        {
+            code.SetPausedLine(null);
+            return;
+        }
+        var file = frame.File.Replace('\\', '/');
+        var files = _shell.Workspace.Project?.ListFiles() ?? [];
+        var match = files.FirstOrDefault(f => string.Equals(f, file, StringComparison.OrdinalIgnoreCase))
+            ?? files.FirstOrDefault(f => string.Equals(Path.GetFileName(f), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase));
+        _shell.State.SelectTab(WorkspaceTab.Code);
+        if (match is not null && match != OpenPath && _shell.Workspace.Files().Contains(match))
+            Load(match);
+        if (_surface is CodeSurface still)
+        {
+            still.SetPausedLine(frame.Line);
+            still.GoTo(frame.Line, Math.Max(1, frame.Column));
         }
     }
 
@@ -336,7 +420,14 @@ public sealed class DocumentEditor : UserControl
         _loading = true;
         try { _surface.Text = text; }
         finally { _loading = false; }
-        if (_surface is CodeSurface loaded) { loaded.SetDiagnostics([]); _analysisDelay.Stop(); _analysisDelay.Start(); }
+        if (_surface is CodeSurface loaded)
+        {
+            loaded.SetDiagnostics([]);
+            loaded.SetBreakpointLines(path is null ? [] : _shell.Breakpoints.LinesOf(path));
+            if (_pausedKey is null) loaded.SetPausedLine(null);
+            _analysisDelay.Stop();
+            _analysisDelay.Start();
+        }
         ApplyChangedLines();
         if (path is not null && _session is not null)
         {
