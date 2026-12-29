@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-export-salvar-apk-obsoleto",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T18:35:00Z",
+  "timestamp": "2026-12-29T18:40:00Z",
   "agent": {
     "id": "cursor-cloud-lunet-export-salvar-apk-obsoleto",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-export-salvar-apk-obsoleto-20261229",
   "base_commit": "615f5e30412a727ca888ceab7cbef1f55745aca7",
-  "commit": null,
+  "commit": "c77aa86febc075843f848d3b9ceebc1b79a8402b",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1296",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Core/ApkContentStamp.cs",
@@ -42,14 +42,14 @@
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodar após o commit de reconciliação."
+      "result": "passed",
+      "evidence": "22/22 checks locais passaram."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodar após o commit de reconciliação."
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
     }
   ],
   "known_issues": [
