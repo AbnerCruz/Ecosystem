@@ -275,9 +275,84 @@ public sealed class GitTests : IDisposable
         repo.Checkout("main");
         Write(dir, "a.txt", "de main\n");
         repo.StageAll();
-        repo.Commit("main muda a", Me);
-        var conflict = Assert.Throws<GitException>(() => repo.Merge(x, Me));
-        Assert.Contains("a.txt", conflict.Message);
+        var mainBefore = repo.Commit("main muda a", Me);
+        Assert.Equal(MergeOutcome.Conflicts, repo.Merge(x, Me));
+        Assert.True(repo.IsMerging);
+        Assert.Equal(mainBefore, repo.Head); // HEAD still ours until CommitMerge
+        var conflicts = repo.Conflicts();
+        Assert.Contains(conflicts, c => c.Path == "a.txt" && !c.IsBinary && !c.Resolved);
+        Assert.Contains("<<<<<<<", File.ReadAllText(Path.Combine(dir, "a.txt")));
+        Assert.Throws<GitException>(() => repo.CommitMerge(Me)); // still has markers
+        repo.ResolveOurs("a.txt");
+        Assert.True(repo.Conflicts().Single(c => c.Path == "a.txt").Resolved);
+        Assert.Equal("de main\n", File.ReadAllText(Path.Combine(dir, "a.txt")));
+        var merged = repo.CommitMerge(Me);
+        Assert.False(repo.IsMerging);
+        Assert.Equal(2, repo.GetCommit(merged).Parents.Count);
+        Assert.Equal("", RunGit(dir, "status", "--porcelain").Trim());
+    }
+
+    [Fact]
+    public void Merge_Conflict_TheirsManualMarkersAbortAndBinary()
+    {
+        var dir = Dir("merge-resolve");
+        var repo = GitRepository.Init(dir);
+        Write(dir, "texto.txt", "base\n");
+        Write(dir, "bin.dat", "B\0ASE");
+        repo.StageAll();
+        repo.Commit("base", Me);
+
+        repo.CheckoutNewBranch("outro");
+        Write(dir, "texto.txt", "deles\n");
+        Write(dir, "bin.dat", "D\0ELES");
+        repo.StageAll();
+        var other = repo.Commit("outro muda", Me);
+
+        repo.Checkout("main");
+        Write(dir, "texto.txt", "meu\n");
+        Write(dir, "bin.dat", "M\0EU");
+        repo.StageAll();
+        var mine = repo.Commit("main muda", Me);
+
+        Assert.Equal(MergeOutcome.Conflicts, repo.Merge(other, Me));
+        Assert.Equal(mine, repo.Head);
+        Assert.Equal(2, repo.Conflicts().Count);
+
+        // Manual edit: leave markers → commit blocked; then remove markers.
+        Assert.Contains("<<<<<<<", File.ReadAllText(Path.Combine(dir, "texto.txt")));
+        Assert.Throws<GitException>(() => repo.CommitMerge(Me));
+        File.WriteAllText(Path.Combine(dir, "texto.txt"), "manual\n");
+        Assert.False(repo.HasConflictMarkers("texto.txt"));
+        Assert.True(repo.Conflicts().Single(c => c.Path == "texto.txt").Resolved);
+
+        // Binary: only ours / theirs.
+        var bin = repo.Conflicts().Single(c => c.Path == "bin.dat");
+        Assert.True(bin.IsBinary);
+        Assert.False(bin.Resolved);
+        repo.ResolveTheirs("bin.dat");
+        Assert.Equal(new byte[] { (byte)'D', 0, (byte)'E', (byte)'L', (byte)'E', (byte)'S' }, File.ReadAllBytes(Path.Combine(dir, "bin.dat")));
+
+        var done = repo.CommitMerge(Me);
+        Assert.Equal("manual\n", File.ReadAllText(Path.Combine(dir, "texto.txt")));
+        Assert.Equal(2, repo.GetCommit(done).Parents.Count);
+
+        // Fresh conflict then abort restores HEAD tree.
+        repo.CheckoutNewBranch("y");
+        Write(dir, "texto.txt", "y\n");
+        repo.StageAll();
+        var y = repo.Commit("y", Me);
+        repo.Checkout("main");
+        Write(dir, "texto.txt", "main2\n");
+        repo.StageAll();
+        var main2 = repo.Commit("main2", Me);
+        Assert.Equal(MergeOutcome.Conflicts, repo.Merge(y, Me));
+        Assert.Contains("<<<<<<<", File.ReadAllText(Path.Combine(dir, "texto.txt")));
+        repo.AbortMerge();
+        Assert.False(repo.IsMerging);
+        Assert.Equal(main2, repo.Head);
+        Assert.Equal("main2\n", File.ReadAllText(Path.Combine(dir, "texto.txt")));
+        Assert.Equal("", RunGit(dir, "status", "--porcelain").Trim());
+        RunGit(dir, "fsck", "--strict");
     }
 
     [Fact]

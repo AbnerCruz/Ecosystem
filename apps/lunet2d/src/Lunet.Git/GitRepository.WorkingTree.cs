@@ -178,6 +178,7 @@ public sealed partial class GitRepository
 
     public ObjectId Commit(string message, GitSignature author, GitSignature? committer = null, bool allowEmpty = false)
     {
+        if (IsMerging) throw new GitException("Há um merge em andamento. Conclua ou cancele o merge antes de salvar uma versão.");
         if (string.IsNullOrWhiteSpace(message)) throw new GitException("Escreva uma mensagem para o commit.");
         var index = LoadIndex();
         var tree = WriteTree(index);
@@ -456,9 +457,15 @@ public sealed partial class GitRepository
         if (dirty.Count > 0) throw new GitException("Há mudanças não commitadas: " + string.Join(", ", dirty.Take(5)) + (dirty.Count > 5 ? "…" : "") + ". Faça commit ou descarte antes.");
     }
 
-    /// <summary>Mescla o commit <paramref name="theirs"/> no ramo atual: avanço rápido quando possível, senão mescla arquivo a arquivo (sem conflitos).</summary>
+    /// <summary>
+    /// Mescla o commit <paramref name="theirs"/> no ramo atual: avanço rápido quando possível; senão mescla arquivo a
+    /// arquivo. Em conflito, deixa o repositório em estado de merge (MERGE_HEAD) com marcadores nos textos e não
+    /// move o HEAD — use <see cref="Conflicts"/>, <see cref="ResolveOurs"/>/<see cref="ResolveTheirs"/>,
+    /// <see cref="CommitMerge"/> ou <see cref="AbortMerge"/>.
+    /// </summary>
     public MergeOutcome Merge(ObjectId theirs, GitSignature author, string? message = null)
     {
+        if (IsMerging) throw new GitException("Já há um merge em andamento. Conclua ou cancele antes de mesclar de novo.");
         var ours = Head;
         if (ours is null)
         {
@@ -480,7 +487,7 @@ public sealed partial class GitRepository
         var ourTree = Flatten(GetCommit(ours.Value).Tree);
         var theirTree = Flatten(GetCommit(theirs).Tree);
         var merged = new Dictionary<string, (string Mode, ObjectId Id)>(ourTree, StringComparer.Ordinal);
-        var conflicts = new List<string>();
+        var conflictPaths = new List<string>();
         foreach (var path in baseTree.Keys.Concat(ourTree.Keys).Concat(theirTree.Keys).Distinct())
         {
             var hasBase = baseTree.TryGetValue(path, out var baseEntry);
@@ -495,16 +502,257 @@ public sealed partial class GitRepository
                 continue;
             }
             if (hasOurs == hasTheirs && (!hasOurs || ourEntry.Id == theirEntry.Id)) continue; // mudaram igual
-            conflicts.Add(path);
+            conflictPaths.Add(path);
         }
-        if (conflicts.Count > 0)
-            throw new GitException("Conflito ao mesclar: os dois lados alteraram " + string.Join(", ", conflicts.Take(5)) + ". Resolva os conflitos manualmente em outro cliente Git.");
 
-        ApplyTree(ourTree, merged);
-        var index = LoadIndex();
-        var tree = WriteTree(index);
         var text = message ?? $"Mesclar {theirs.Short} em {CurrentBranch ?? "HEAD"}";
-        CommitTree(tree, [ours.Value, theirs], text, author, author);
-        return MergeOutcome.Merged;
+        if (conflictPaths.Count == 0)
+        {
+            ApplyTree(ourTree, merged);
+            var index = LoadIndex();
+            var tree = WriteTree(index);
+            CommitTree(tree, [ours.Value, theirs], text, author, author);
+            return MergeOutcome.Merged;
+        }
+
+        // Auto-merge do que não conflitou; conflitos ficam com o nosso lado no disco até a pessoa escolher.
+        var conflictSet = conflictPaths.ToHashSet(StringComparer.Ordinal);
+        foreach (var path in conflictSet) merged.Remove(path);
+        foreach (var (path, entry) in ourTree)
+            if (conflictSet.Contains(path)) merged[path] = entry;
+        ApplyTree(ourTree, merged);
+
+        var records = new List<ConflictRecord>();
+        var indexAfter = LoadIndex();
+        foreach (var path in conflictPaths.OrderBy(p => p, StringComparer.Ordinal))
+        {
+            var hasOurs = ourTree.TryGetValue(path, out var ourEntry);
+            var hasTheirs = theirTree.TryGetValue(path, out var theirEntry);
+            var hasBase = baseTree.TryGetValue(path, out var baseEntry);
+            var oursBytes = hasOurs ? Objects.Read(ourEntry.Id).Data : null;
+            var theirsBytes = hasTheirs ? Objects.Read(theirEntry.Id).Data : null;
+            var baseBytes = hasBase ? Objects.Read(baseEntry.Id).Data : null;
+            var binary = IsBinary(oursBytes) || IsBinary(theirsBytes) || IsBinary(baseBytes);
+            if (!binary && (hasOurs || hasTheirs))
+            {
+                var label = CurrentBranch ?? "HEAD";
+                var marked = ConflictMarkers(
+                    hasOurs ? Utf8.GetString(oursBytes!) : "",
+                    hasTheirs ? Utf8.GetString(theirsBytes!) : "",
+                    label, theirs.Short);
+                var absolute = WorkPath(path);
+                Directory.CreateDirectory(Path.GetDirectoryName(absolute)!);
+                File.WriteAllText(absolute, marked, Utf8);
+                // Índice sem o arquivo em conflito: ainda não está resolvido.
+                indexAfter.Remove(path);
+            }
+            else
+            {
+                // Binário (ou apagado dos dois lados de forma incompatível): mantém o nosso no disco, fora do índice.
+                indexAfter.Remove(path);
+            }
+            records.Add(new ConflictRecord(
+                path,
+                binary,
+                hasBase ? baseEntry.Id.Hex : "",
+                hasOurs ? ourEntry.Id.Hex : "",
+                hasTheirs ? theirEntry.Id.Hex : "",
+                hasOurs ? ourEntry.Mode : "100644",
+                hasTheirs ? theirEntry.Mode : "100644"));
+        }
+        SaveIndex(indexAfter);
+        File.WriteAllText(Path.Combine(GitDirectory, "ORIG_HEAD"), ours.Value.Hex + "\n");
+        File.WriteAllText(Path.Combine(GitDirectory, "MERGE_HEAD"), theirs.Hex + "\n");
+        File.WriteAllText(Path.Combine(GitDirectory, "MERGE_MSG"), text.TrimEnd('\n') + "\n\n# Conflitos:\n" + string.Join('\n', conflictPaths.Select(p => "#\t" + p)) + "\n");
+        SaveConflictRecords(records);
+        return MergeOutcome.Conflicts;
+    }
+
+    /// <summary>Há um merge/pull com conflito em andamento (MERGE_HEAD presente).</summary>
+    public bool IsMerging => File.Exists(Path.Combine(GitDirectory, "MERGE_HEAD"));
+
+    /// <summary>Arquivos em conflito do merge atual (vazio quando não há merge).</summary>
+    public IReadOnlyList<MergeConflictInfo> Conflicts()
+    {
+        if (!IsMerging) return [];
+        return LoadConflictRecords().Select(r => new MergeConflictInfo(r.Path, r.IsBinary, IsConflictResolved(r))).ToList();
+    }
+
+    /// <summary>Verdadeiro quando o arquivo de texto ainda contém marcadores <c>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</c> / <c>=======</c> / <c>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</c>.</summary>
+    public bool HasConflictMarkers(string path)
+    {
+        var absolute = WorkPath(path);
+        if (!File.Exists(absolute)) return false;
+        var bytes = File.ReadAllBytes(absolute);
+        if (IsBinary(bytes)) return false;
+        var text = Utf8.GetString(bytes);
+        return text.Contains("<<<<<<<", StringComparison.Ordinal)
+            || text.Contains(">>>>>>>", StringComparison.Ordinal);
+    }
+
+    /// <summary>Mantém a versão local (a minha) e marca o arquivo como resolvido.</summary>
+    public void ResolveOurs(string path) => ResolveSide(path, ours: true);
+
+    /// <summary>Usa a versão do outro lado (servidor / MERGE_HEAD) e marca o arquivo como resolvido.</summary>
+    public void ResolveTheirs(string path) => ResolveSide(path, ours: false);
+
+    /// <summary>
+    /// Cria o commit de merge com os dois pais. Só funciona quando todos os conflitos estão resolvidos
+    /// (sem marcadores restantes nos textos).
+    /// </summary>
+    public ObjectId CommitMerge(GitSignature author)
+    {
+        if (!IsMerging) throw new GitException("Não há merge em andamento.");
+        var theirs = ObjectId.Parse(File.ReadAllText(Path.Combine(GitDirectory, "MERGE_HEAD")).Trim());
+        var ours = Head ?? throw new GitException("HEAD ausente durante o merge.");
+        var pending = Conflicts().Where(c => !c.Resolved).Select(c => c.Path).ToList();
+        if (pending.Count > 0)
+            throw new GitException("Ainda há conflitos sem resolver: " + string.Join(", ", pending.Take(5)) + (pending.Count > 5 ? "…" : "") + ".");
+
+        // Garante que cada arquivo de conflito (já sem marcadores) está no índice.
+        var records = LoadConflictRecords();
+        var index = LoadIndex();
+        foreach (var record in records)
+        {
+            var absolute = WorkPath(record.Path);
+            if (!File.Exists(absolute))
+            {
+                index.Remove(record.Path);
+                continue;
+            }
+            if (HasConflictMarkers(record.Path))
+                throw new GitException($"«{record.Path}» ainda tem marcadores de conflito. Remova-os antes de concluir.");
+            var id = Objects.Write(ObjectType.Blob, File.ReadAllBytes(absolute));
+            var mode = record.OursHex.Length > 0 ? record.OursMode : record.TheirsMode;
+            index.Set(EntryFor(record.Path, mode, id));
+        }
+        SaveIndex(index);
+        var message = ReadMergeMessage(theirs);
+        var tree = WriteTree(index);
+        var idCommit = CommitTree(tree, [ours, theirs], message, author, author);
+        ClearMergeState();
+        return idCommit;
+    }
+
+    private string ReadMergeMessage(ObjectId theirs)
+    {
+        var fallback = $"Mesclar {theirs.Short} em {CurrentBranch ?? "HEAD"}";
+        var path = Path.Combine(GitDirectory, "MERGE_MSG");
+        if (!File.Exists(path)) return fallback;
+        var lines = File.ReadAllLines(path).Where(l => !l.StartsWith('#')).Select(l => l.TrimEnd('\r')).ToList();
+        while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+        while (lines.Count > 0 && lines[0].Length == 0) lines.RemoveAt(0);
+        var text = string.Join('\n', lines).Trim();
+        return text.Length > 0 ? text : fallback;
+    }
+
+    /// <summary>
+    /// Aborta o merge: devolve arquivos e índice ao HEAD (antes do merge), apaga MERGE_HEAD e não perde commits locais.
+    /// </summary>
+    public void AbortMerge()
+    {
+        if (!IsMerging) throw new GitException("Não há merge em andamento.");
+        var head = Head ?? throw new GitException("HEAD ausente; não dá para cancelar o merge.");
+        ClearMergeState();
+        ResetHard(head);
+    }
+
+    private void ResolveSide(string path, bool ours)
+    {
+        if (!IsMerging) throw new GitException("Não há merge em andamento.");
+        var records = LoadConflictRecords();
+        var record = records.FirstOrDefault(r => r.Path == path) ?? throw new GitException($"«{path}» não está na lista de conflitos.");
+        var hex = ours ? record.OursHex : record.TheirsHex;
+        var mode = ours ? record.OursMode : record.TheirsMode;
+        var absolute = WorkPath(path);
+        var index = LoadIndex();
+        if (hex.Length == 0)
+        {
+            if (File.Exists(absolute)) File.Delete(absolute);
+            RemoveEmptyParents(absolute);
+            index.Remove(path);
+        }
+        else
+        {
+            WriteBlob(absolute, ObjectId.Parse(hex));
+            index.Set(EntryFor(path, mode, ObjectId.Parse(hex)));
+        }
+        SaveIndex(index);
+        record.Chosen = ours ? "ours" : "theirs";
+        SaveConflictRecords(records);
+    }
+
+    private bool IsConflictResolved(ConflictRecord record)
+    {
+        if (record.Chosen is "ours" or "theirs") return true;
+        if (record.IsBinary) return false;
+        // Texto: resolvido quando o arquivo existe sem marcadores, ou foi apagado de propósito (sem marcadores possíveis).
+        var absolute = WorkPath(record.Path);
+        if (!File.Exists(absolute)) return record.OursHex.Length == 0 && record.TheirsHex.Length == 0;
+        return !HasConflictMarkers(record.Path);
+    }
+
+    private static bool IsBinary(byte[]? data) => data is not null && Array.IndexOf(data, (byte)0) >= 0;
+
+    private static string ConflictMarkers(string ours, string theirs, string oursLabel, string theirsLabel)
+    {
+        var a = ours.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
+        var b = theirs.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
+        var builder = new StringBuilder();
+        builder.Append("<<<<<<< ").Append(oursLabel).Append('\n');
+        if (a.Length > 0) builder.Append(a).Append('\n');
+        builder.Append("=======\n");
+        if (b.Length > 0) builder.Append(b).Append('\n');
+        builder.Append(">>>>>>> ").Append(theirsLabel).Append('\n');
+        return builder.ToString();
+    }
+
+    private void ClearMergeState()
+    {
+        foreach (var name in new[] { "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", ConflictStateFile, "ORIG_HEAD" })
+        {
+            var path = Path.Combine(GitDirectory, name);
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    private const string ConflictStateFile = "lunet-merge-conflicts";
+
+    private sealed class ConflictRecord
+    {
+        public ConflictRecord(string path, bool isBinary, string baseHex, string oursHex, string theirsHex, string oursMode, string theirsMode)
+        {
+            Path = path; IsBinary = isBinary; BaseHex = baseHex; OursHex = oursHex; TheirsHex = theirsHex; OursMode = oursMode; TheirsMode = theirsMode;
+        }
+        public string Path { get; }
+        public bool IsBinary { get; }
+        public string BaseHex { get; }
+        public string OursHex { get; }
+        public string TheirsHex { get; }
+        public string OursMode { get; }
+        public string TheirsMode { get; }
+        public string? Chosen { get; set; }
+    }
+
+    private void SaveConflictRecords(IEnumerable<ConflictRecord> records)
+    {
+        var lines = records.Select(r => string.Join('\t', r.IsBinary ? "1" : "0", r.BaseHex, r.OursHex, r.TheirsHex, r.OursMode, r.TheirsMode, r.Chosen ?? "", r.Path));
+        File.WriteAllText(Path.Combine(GitDirectory, ConflictStateFile), string.Join('\n', lines) + (records.Any() ? "\n" : ""));
+    }
+
+    private List<ConflictRecord> LoadConflictRecords()
+    {
+        var path = Path.Combine(GitDirectory, ConflictStateFile);
+        if (!File.Exists(path)) return [];
+        var list = new List<ConflictRecord>();
+        foreach (var line in File.ReadAllLines(path))
+        {
+            if (line.Length == 0) continue;
+            var parts = line.Split('\t');
+            if (parts.Length < 8) continue;
+            var record = new ConflictRecord(parts[7], parts[0] == "1", parts[1], parts[2], parts[3], parts[4], parts[5]) { Chosen = parts[6].Length == 0 ? null : parts[6] };
+            list.Add(record);
+        }
+        return list;
     }
 }

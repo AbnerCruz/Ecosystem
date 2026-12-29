@@ -685,6 +685,124 @@ public sealed class LunetClientGitTests
             }
         }
     }
+
+    [Theory]
+    [InlineData(320)]
+    [InlineData(1280)]
+    public void Versions_Pull_BlocksWhenDirty_ConflictMineServerManual_CompleteAndCancel(double width)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-git-pull-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            var bare = Path.Combine(root, "servidor.git");
+            Directory.CreateDirectory(bare);
+            Git(bare, "init", "--bare", "-q");
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(Path.Combine(root, "jogos")) { GitTransport = (_, _) => new ProcessGitTransport(bare) };
+                var window = new Window { Width = width, Height = 800, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var dir = shell.Workspace.Project!.Directory;
+                var entry = shell.Workspace.Project.Manifest.EntryPoint;
+                var git = shell.WorkspaceView.OpenGit();
+                git.Start();
+                git.SaveVersion("base", "Ana", "ana@example.com");
+                git.SetRemoteUrl("https://example.com/ana/jogo.git");
+                git.OpenAccount();
+                git.SaveAccount(new Lunet.Core.GitAccount { Name = "Ana", Email = "ana@example.com", Token = "tok" });
+                Assert.StartsWith("Enviado", Wait(git.SendAsync()));
+
+                // Dirty working tree blocks receive — same pattern as branch switch.
+                File.AppendAllText(Path.Combine(dir, entry), "\n// sujo");
+                git.Refresh();
+                Click(window, "Receive");
+                Assert.Equal("pull", git.PendingAction);
+                Click(window, "CancelPending");
+                Assert.Null(git.PendingAction);
+                Assert.Contains("// sujo", File.ReadAllText(Path.Combine(dir, entry)));
+
+                Click(window, "Receive");
+                Click(window, "CommitBeforePull");
+                Find<TextBox>(window, "VersionMessage").Text = "guarda antes do pull";
+                Click(window, "SaveVersion");
+                for (var i = 0; i < 600; i++)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var status = git.RemoteStatus;
+                    if (status is null) break;
+                    if (status.Length > 0 && !status.Contains('…', StringComparison.Ordinal) && status != "Recebendo…") break;
+                }
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                // Server and local both change the entry → conflict UI.
+                var other = Path.Combine(root, "outra");
+                var line = Lunet.Git.GitRepository.Open(dir).CurrentBranch!;
+                Git(root, "clone", "-q", "-b", line, bare, other);
+                File.AppendAllText(Path.Combine(other, entry), "\n// servidor");
+                Git(other, "commit", "-qam", "servidor");
+                Git(other, "push", "-q", "origin", line);
+                File.AppendAllText(Path.Combine(dir, entry), "\n// local");
+                git.SaveVersion("local", "Ana", "ana@example.com");
+
+                git = shell.WorkspaceView.OpenGit();
+                var received = Wait(git.ReceiveAsync());
+                Assert.Contains("Conflito", received);
+                Assert.True(git.IsMerging);
+                Assert.Contains(git.MergeConflicts(), c => c.Path == entry && !c.Resolved);
+                Assert.NotNull(Find<StackPanel>(window, "ConflictList"));
+                Assert.False(Find<Button>(window, "CompleteMerge").IsEnabled);
+
+                // Manual with markers still present keeps CompleteMerge disabled.
+                Click(window, "ConflictEdit:" + entry);
+                git = shell.WorkspaceView.OpenGit();
+                Assert.False(Find<Button>(window, "CompleteMerge").IsEnabled);
+                Assert.Equal(ShellNotifications.KindGit, shell.Notifications.Current?.Kind);
+
+                Click(window, "ConflictOurs:" + entry);
+                Assert.True(git.MergeConflicts().Single(c => c.Path == entry).Resolved);
+                Assert.DoesNotContain("// servidor", File.ReadAllText(Path.Combine(dir, entry)));
+                Assert.Contains("// local", File.ReadAllText(Path.Combine(dir, entry)));
+                Assert.True(Find<Button>(window, "CompleteMerge").IsEnabled);
+                Click(window, "CompleteMerge");
+                Assert.False(git.IsMerging);
+                Assert.Equal(2, Lunet.Git.GitRepository.Open(dir).Log(1)[0].Parents.Count);
+
+                // Cancel merge restores previous state.
+                File.AppendAllText(Path.Combine(other, entry), "\n// srv2");
+                Git(other, "commit", "-qam", "srv2");
+                Git(other, "push", "-q", "origin", line);
+                File.AppendAllText(Path.Combine(dir, entry), "\n// loc2");
+                git.SaveVersion("loc2", "Ana", "ana@example.com");
+                var head = Lunet.Git.GitRepository.Open(dir).Head;
+                var before = File.ReadAllText(Path.Combine(dir, entry));
+                Wait(git.ReceiveAsync());
+                Assert.True(git.IsMerging);
+                Click(window, "CancelMerge");
+                Assert.False(git.IsMerging);
+                Assert.Equal(head, Lunet.Git.GitRepository.Open(dir).Head);
+                Assert.Equal(before, File.ReadAllText(Path.Combine(dir, entry)));
+
+                // Theirs on a fresh conflict.
+                Wait(git.ReceiveAsync());
+                Click(window, "ConflictTheirs:" + entry);
+                Assert.Contains("// srv2", File.ReadAllText(Path.Combine(dir, entry)));
+                Click(window, "CompleteMerge");
+                Assert.False(git.IsMerging);
+                Git(dir, "fsck", "--strict");
+                window.Close();
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+                TempDirectory.Delete(root);
+            }
+        }
+    }
 }
 
 /// <summary>A5: the particles Studio in the shell.</summary>
