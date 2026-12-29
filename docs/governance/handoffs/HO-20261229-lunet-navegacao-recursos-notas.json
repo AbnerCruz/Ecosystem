@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-navegacao-recursos-notas-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": null,
+  "commit": "5e86f62e0b5911b37cf746f2409a92f7d9c32ecf",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
@@ -38,19 +38,22 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "evidence": "Suite local: 1670 ok antes do ajuste de Chrome; após o ajuste Chrome_FollowsTheDesignStudy + WorkspaceNavigation* verdes. Reexecução completa após commit."
+      "tested_commit": "5e86f62e0b5911b37cf746f2409a92f7d9c32ecf",
+      "evidence": "1671/1671 passed no head 5e86f62e0."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
+      "tested_commit": "5e86f62e0b5911b37cf746f2409a92f7d9c32ecf",
       "evidence": "22/22 PASS"
     },
     {
-      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff origin/main...HEAD>",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Rodar após commit com a lista de arquivos do diff vs origin/main."
+      "result": "passed",
+      "tested_commit": "5e86f62e0b5911b37cf746f2409a92f7d9c32ecf",
+      "evidence": "gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
     }
   ],
   "known_issues": [
