@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-clonar-git-home",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:50:00Z",
+  "timestamp": "2026-12-29T15:52:00Z",
   "agent": {
     "id": "cursor-cloud-lunet-clonar-git-home",
     "kind": "ai-agent"
@@ -13,8 +13,8 @@
   "state": "review",
   "branch": "doug/lunet-clonar-git-home-20261229",
   "base_commit": "615f5e30412a727ca888ceab7cbef1f55745aca7",
-  "commit": "a8dbc7b8b51eb5b9f53d8725fa67fb20ce38f00f",
-  "pr": null,
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1297",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/ProjectCloneService.cs",
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
