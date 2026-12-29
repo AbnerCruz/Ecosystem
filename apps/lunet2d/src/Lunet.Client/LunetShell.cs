@@ -859,7 +859,7 @@ public sealed class LunetShell : UserControl
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        State.Resize(e.NewSize.Width);
+        State.Resize(e.NewSize.Width, e.NewSize.Height);
     }
 
     private void OnBackRequested(object? sender, RoutedEventArgs e)

@@ -384,12 +384,12 @@
       "dependencies": []
     },
     "institution": {
-      "name": "Plataforma Institucional",
+      "name": "Mai (Instituição)",
       "type": "product",
       "language": "csharp",
       "path": "apps/institution",
       "status": "active",
-      "description": "Product independente: servidor C# (SQLite, fila durável, sandbox bwrap, agentes com autoridade por concessão e orçamento) e cliente Android nativo para compor organizações, agentes e missões livremente (ADR-0052).",
+      "description": "Mai começa pelas conversas. Prévia Android com Conta Abi desativada, cliente histórico da Instituição e runtime próprio de organizações, missões e agentes com concessões e orçamento (ADR-0052).",
       "owners": [
         "AbnerCruz"
       ],

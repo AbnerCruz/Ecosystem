@@ -1,0 +1,102 @@
+using System.Text.Json.Nodes;
+using Institution.Core;
+using Institution.Core.Application;
+using Institution.Core.Storage;
+using Mai.Client;
+
+namespace Mai.Local;
+
+// Only the disposable host compiles this adapter. Binding and grants are provided
+// independently by that host. Bytes and message share one transaction. The
+// ordinary participant API transmits no binary data or private filesystem paths.
+internal sealed class LocalFiles : IConversationFiles
+{
+    private readonly Platform host;
+    private readonly Actor actor;
+    private readonly string room;
+    private readonly Func<MessagesBinding,bool> current;
+    internal LocalFiles(Platform host,Actor actor,string room,Func<MessagesBinding,bool> current)
+    {
+        this.host=host;
+        this.actor=actor;
+        this.room=room;
+        this.current=current;
+        host.Db.Write((c,tx)=>Db.Exec(c,tx,"""
+            CREATE TABLE IF NOT EXISTS mai_local_files(
+                owner TEXT NOT NULL,request TEXT NOT NULL,room TEXT NOT NULL,name TEXT NOT NULL,
+                hash TEXT NOT NULL,bytes BLOB NOT NULL, PRIMARY KEY(owner,request))
+            """));
+    }
+    public bool Supports(MessagesBinding b,string chat)=>!actor.IsOwner && actor.Kind=="human" &&
+        actor.PrincipalId==b.PrincipalId && room==chat && current(b);
+
+    private void Require(Ctx x,MessagesBinding b,string chat)
+    {
+        if(!Supports(b,chat) || Db.Scalar(x.C,x.Tx,"""
+            SELECT 1 FROM participants p WHERE p.conversation_id=$r AND p.principal_id=$p AND
+            NOT EXISTS (SELECT 1 FROM participants a JOIN agents g ON a.principal_id=g.id WHERE a.conversation_id=$r)
+            """,("$r",room),("$p",actor.PrincipalId))==null) throw new UnauthorizedAccessException();
+        Authz.EnsureActive(x.C,x.Tx,actor);
+    }
+
+    public Task<JsonNode> SendAsync(MessagesBinding b,string chat,string body,PdfPart pdf,string key,CancellationToken ct)
+    {
+        return Task.Run(()=>{
+            if (!Guid.TryParseExact(key,"N",out _) || !pdf.Valid()) throw new InvalidDataException();
+            var intent="mai-pdf:"+key;
+            var receipt=host.ExecuteMessages(actor,"messages.send",new(){["conversation_id"]=chat,["body"]=body},intent,x=>{
+                ct.ThrowIfCancellationRequested();
+                Require(x,b,chat);
+                if(x.Tx==null) throw new InvalidOperationException();
+                var prior=Db.Row(x.C,x.Tx,"SELECT room,name,hash FROM mai_local_files WHERE owner=$p AND request=$k",
+                    ("$p",actor.PrincipalId),("$k",intent));
+                if(prior==null)
+                {
+                    if(Db.Scalar(x.C,x.Tx,"SELECT 1 FROM idempotency WHERE principal_id=$p AND key=$k",
+                        ("$p",actor.PrincipalId),("$k",intent))!=null) throw new InvalidDataException();
+                    Db.Exec(x.C,x.Tx,"INSERT INTO mai_local_files VALUES ($p,$k,$r,$n,$h,$b)",
+                        ("$p",actor.PrincipalId),("$k",intent),("$r",room),("$n",pdf.Name),("$h",pdf.Hash),("$b",pdf.Bytes));
+                }
+                else if((string)prior["room"]! != room || (string)prior["name"]! != pdf.Name || (string)prior["hash"]! != pdf.Hash)
+                    throw new InvalidDataException();
+            }) as JsonObject ?? throw new InvalidDataException();
+            receipt["file_sha256"]=pdf.Hash;
+            return (JsonNode)receipt;
+        },ct);
+    }
+
+    private const string Join="""
+         FROM mai_local_files f JOIN idempotency i ON i.principal_id=f.owner AND i.key=f.request
+         JOIN messages m ON m.id=json_extract(i.result,'$.id') AND m.sender_id=f.owner AND m.conversation_id=f.room
+         WHERE i.command='messages.send' AND f.room=$r AND m.id=$m
+        """;
+
+    public Task<FileLink[]> ListAsync(MessagesBinding b,string chat,string[] ids,CancellationToken ct)=>Task.Run(()=>
+        host.Db.Read(c=>{
+            if(ids.Length>100) throw new InvalidDataException();
+            var x=new Ctx(host,actor,c,null);
+            Require(x,b,chat);
+            var links=new List<FileLink>();
+            foreach(var id in ids)
+            {
+                ct.ThrowIfCancellationRequested();
+                var row=Db.Row(c,null,"SELECT f.owner,f.name,f.hash,length(f.bytes) AS size "+Join,("$r",room),("$m",id));
+                if (row!=null) links.Add(new(room,id,(string)row["owner"]!,(string)row["name"]!,
+                    (string)row["hash"]!,Convert.ToInt32(row["size"])));
+            }
+            Require(x,b,chat);
+            return links.ToArray();
+        }),ct);
+
+    public Task<PdfPart> ReadAsync(MessagesBinding b,FileLink link,CancellationToken ct)=>Task.Run(()=>
+        host.Db.Read(c=>{
+            var x=new Ctx(host,actor,c,null);
+            Require(x,b,link.Room);
+            var row=Db.Row(c,null,"SELECT f.* "+Join,("$r",room),("$m",link.Message)) ?? throw new InvalidDataException();
+            var file=new PdfPart((string)row["name"]!,(byte[])row["bytes"]!,(string)row["hash"]!);
+            if (!file.Valid() || file.Hash!=link.Hash || file.Name!=link.Name || file.Bytes.Length!=link.Length ||
+                (string)row["owner"]! !=link.Sender) throw new InvalidDataException();
+            Require(x,b,link.Room);
+            return file;
+        }),ct);
+}

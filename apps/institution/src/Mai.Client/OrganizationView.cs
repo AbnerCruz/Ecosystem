@@ -638,6 +638,7 @@ internal sealed partial class ThreadView
                 body.Children.Add(Label(active.Acceptance,16,wrap:true));
             }
             MissionInstructions(body,active);
+            MissionFile(body,data,active.Id);
             if(_host.Organization is IMissionResources)
             {
                 int count=data.Plans?.Count(p=>p.Mission==active.Id)??0;
