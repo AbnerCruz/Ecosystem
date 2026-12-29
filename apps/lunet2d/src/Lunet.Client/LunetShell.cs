@@ -455,11 +455,51 @@ public sealed class LunetShell : UserControl
         return project.Name;
     }
 
-    /// <summary>Writes a game as a ZIP (the same format as the previous screens and the importer). The open game is saved first.</summary>
+    /// <summary>
+    /// Writes a game as a ZIP (the same format as the previous screens and the importer).
+    /// The open game (documents + Studios via <see cref="ISaveable"/>) is saved first; a failed save blocks the
+    /// export (nothing is written), shows the global error banner, and throws a clear pt-BR message.
+    /// </summary>
     public void ExportProjectZip(string name, Stream destination)
     {
-        if (State.Project == name) _workspaceViewOrNull?.SaveAll();
-        Workspace.Store.Open(name).ExportZip(destination);
+        if (SaveBeforeExportingZip(name) is { } blocked) throw new Lunet.Core.ProjectException(blocked);
+        WriteProjectZip(name, destination);
+    }
+
+    /// <summary>Saves the open game before its ZIP is written (UI thread). Returns the block message, or null.</summary>
+    internal string? SaveBeforeExportingZip(string name) => State.Project == name ? SaveBeforeExport() : null;
+
+    /// <summary>Writes the ZIP of what is on disk; call <see cref="SaveBeforeExportingZip"/> first.</summary>
+    internal void WriteProjectZip(string name, Stream destination) => Workspace.Store.Open(name).ExportZip(destination);
+
+    /// <summary>
+    /// Saves documents and Studios (<see cref="ISaveable"/>) before anything is generated. On failure the global
+    /// banner shows why, keeping the save actions already offered, and the block message is returned.
+    /// </summary>
+    internal string? SaveBeforeExport(Control? displacedStudio = null)
+    {
+        var before = Notifications.Current;
+        var saved = TrySaveAll();
+        var failed = LastSaveFailurePath;
+        if (displacedStudio is ISaveable studio && !SaveStudio(displacedStudio))
+        {
+            saved = false;
+            failed ??= studio.DocumentPath;
+        }
+        if (saved) return null;
+
+        var message = ExportSaveGuard.BlockedMessage(failed);
+        var current = Notifications.Current;
+        var saveError = current is { Kind: ShellNotifications.KindSave } && !ReferenceEquals(current, before) ? current : null;
+        var detail = saveError is null ? message : message + " " + saveError.Detail;
+        var editor = _workspaceViewOrNull is { } workspace && failed is not null
+            ? new[] { workspace.Code, workspace.Notes }.FirstOrDefault(e => e.OpenPath == failed)
+            : null;
+        ShellNotificationAction[] actions = editor is null
+            ? []
+            : [new ShellNotificationAction("Salvar cópia…", () => editor.SaveSafetyCopy(), "ErrorBannerSaveCopy")];
+        ReportError(ShellNotifications.KindSave, "Não foi possível salvar", detail, actions);
+        return message;
     }
 
     /// <summary>Imports a game from a ZIP; a name already used gets a suffix. Returns the new game's name.</summary>
@@ -687,14 +727,25 @@ public sealed class LunetShell : UserControl
         if (Math.Abs(Margin.Bottom - covered) > .5) Margin = new Thickness(0, 0, 0, covered);
     }
 
+    /// <summary>
+    /// Relative path of the last document or Studio that failed inside <see cref="TrySaveAll"/>,
+    /// or null when the last call succeeded. Named in Gerar APK / Exportar ZIP blocks.
+    /// </summary>
+    public string? LastSaveFailurePath { get; private set; }
+
     /// <summary>Saves the open documents and the open Studio now (the Android head calls it when the app leaves the screen).</summary>
     public void SaveAll() => TrySaveAll();
 
     /// <summary>Saves the workspace (documents and its Studio) and a Studio open on Home. False when any write failed.</summary>
     public bool TrySaveAll()
     {
+        LastSaveFailurePath = null;
         var workspaceSaved = _workspaceViewOrNull?.SaveAll() ?? true;
-        var homeSaved = SaveStudio((_home.Sheet as StudiosView)?.Studio);
+        if (!workspaceSaved) LastSaveFailurePath = _workspaceViewOrNull?.LastSaveFailurePath;
+        var homeStudio = (_home.Sheet as StudiosView)?.Studio;
+        var homeSaved = SaveStudio(homeStudio);
+        if (!homeSaved && LastSaveFailurePath is null && homeStudio is ISaveable saveable)
+            LastSaveFailurePath = saveable.DocumentPath;
         return workspaceSaved && homeSaved;
     }
 

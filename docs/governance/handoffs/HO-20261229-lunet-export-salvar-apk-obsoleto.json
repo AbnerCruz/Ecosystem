@@ -1,0 +1,107 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-export-salvar-apk-obsoleto",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T18:57:26Z",
+  "agent": {
+    "id": "cursor-cloud-lunet-export-salvar-apk-obsoleto",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-448",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-export-salvar-apk-obsoleto-20261229",
+  "base_commit": "615f5e30412a727ca888ceab7cbef1f55745aca7",
+  "commit": "da70fce9a852b180685a24e497878fc0b9f27f6d",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1296",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/ExportSaveGuard.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ApkView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/HomeView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Core/ApkContentStamp.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ExportSaveAndApkObsoleteTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-export-salvar-apk-obsoleto.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: Gerar APK e Exportar ZIP salvam documentos e Studios (ISaveable) antes de empacotar via LunetShell.SaveBeforeExport; falha nomeia o arquivo em pt-BR e declara que nada foi gerado.",
+    "FATO OBSERVADO: ApkContentStamp (.lunet/apk-content-stamp) carimba o conteúdo do projeto após APK OK; edição posterior marca IsApkObsolete e oculta Salvar/Share como atual («APK desatualizado — gere de novo»); novo build limpa o aviso.",
+    "FATO OBSERVADO: Merge de origin/main na branch sem force-push; conflito só em WorkspaceView.SaveAll — reconciliado com LastSaveFailurePath + SaveStudio(ISaveable).",
+    "FATO OBSERVADO: O bloqueio de export/APK publica ShellNotifications.KindSave no banner e mantém a ação «Salvar cópia…» quando o arquivo que falhou é um documento.",
+    "FATO OBSERVADO: HomeView.ExportZip salva na thread de UI antes de abrir o seletor e de gravar; OpenApk guarda um Studio ISaveable que estava aberto e o salva antes de gerar.",
+    "FATO OBSERVADO: ExportSaveAndApkObsoleteTests (8) cobrem falha de documento e de Studio (ZIP/APK + banner), Studio sujo salvo no ZIP, salvamento OK, APK obsoleto e rebuild.",
+    "INFERÊNCIA: a falha do check apk em 7ffdb8158 (geometria=plano) é o flake conhecido do emulador; o novo push redispara o CI."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1733 testes passaram, inclusive ExportSaveAndApkObsoleteTests (8), StudioSaveAllTests e ErrorBannerTests."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 checks locais passaram."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017): salvamento antes de Gerar APK/Exportar ZIP, banner e o aviso de APK desatualizado não foram validados no aparelho; não alegar DEVICE."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Aguardar CI do Product e do integrador (sem remover label precisa-reconciliar).",
+    "Integrar pelo integrador automático quando o estado combinado estiver verde."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "ApkContentStamp em .lunet/apk-content-stamp é a autoridade local do carimbo do último APK; ShellNotifications.Current é a autoridade do erro de banner."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Fluxo local sem Hub/conta/rede."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com evidência de testes e gates."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ aparelho (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Suite Lunet.Tests e consistency registrados com evidência."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-export-save-before-pack",
+      "status": "product-specific",
+      "rationale": "Guardas de exportação e carimbo de APK são da casca Lunet.Client / Lunet.Core do Product; um só consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI/casca Lunet e testes headless; sem assinatura, keystore, pipeline extreme ou mudança de governança."
+  }
+}

@@ -1010,6 +1010,7 @@ public sealed class HomeView : UserControl
     /// </summary>
     public async Task ExportZip(string name)
     {
+        if (_shell.SaveBeforeExportingZip(name) is { } blocked) { ShowSnackbar(blocked, null); return; }
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanSave: true } storage) { ShowSnackbar("Este aparelho não oferece onde salvar arquivos.", null); return; }
         var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
@@ -1017,10 +1018,11 @@ public sealed class HomeView : UserControl
             FileTypeChoices = [ZipType],
         });
         if (file is null) return;
+        if (_shell.SaveBeforeExportingZip(name) is { } late) { ShowSnackbar(late, null); return; }
         try
         {
             await using var stream = await file.OpenWriteAsync();
-            await Task.Run(() => _shell.ExportProjectZip(name, stream));
+            await Task.Run(() => _shell.WriteProjectZip(name, stream));
             ShowSnackbar($"\"{name}\" exportado como ZIP", null);
             Haptics.Confirm?.Invoke();
         }
