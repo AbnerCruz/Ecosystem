@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-rodar-erros-clicaveis",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T19:40:01Z",
+  "timestamp": "2026-12-29T19:40:51Z",
   "agent": {
     "id": "cursor-cloud-lunet-rodar-erros-clicaveis",
     "kind": "ai-agent"
@@ -13,7 +13,7 @@
   "state": "review",
   "branch": "doug/lunet-rodar-erros-clicaveis-20261229",
   "base_commit": "d06d2fe76608479a2c01da40576585ed982d14df",
-  "commit": "d06d2fe76608479a2c01da40576585ed982d14df",
+  "commit": "bf5678d4245556a512e576f5c5d6e7865957a7e1",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Shell/GameSession.cs",
@@ -36,19 +36,19 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (apps/lunet2d)",
       "kind": "automated",
       "result": "passed",
-      "evidence": "1737 testes passaram, inclusive RunCompileErrorsNavigationTests (3)."
+      "evidence": "1737 testes passaram, inclusive RunCompileErrorsNavigationTests (3). SDK 10.0.405."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "evidence": "pendente neste handoff — preenchido após Check local."
+      "evidence": "22/22 checks locais passaram."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <diff>",
       "kind": "automated",
       "result": "passed",
-      "evidence": "pendente neste handoff — preenchido após gates locais."
+      "evidence": "gate=ok, criticality=routine, requires_owner=false, products=[lunet2d]."
     }
   ],
   "known_issues": [
