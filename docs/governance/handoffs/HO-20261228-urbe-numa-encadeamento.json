@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261228-urbe-numa-encadeamento",
   "category": "HANDOFF",
-  "timestamp": "2026-12-28T19:53:15Z",
+  "timestamp": "2026-12-29T16:57:25Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -11,23 +11,28 @@
   "component": "urbe",
   "state": "review",
   "branch": "codex/numa-continuacao-segura",
-  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": "cffaf60a14b7b3eb8c82e6b9ad7cfeecd20d97b0",
-  "pr": null,
+  "base_commit": "525153d563a34f6ff17b3fa2b7a9a08fd0048105",
+  "commit": "ac5d62ed31808bcb82dd8416b0c6ba8f61ba452f",
+  "pr": 1288,
   "files_changed": [
     ".github/workflows/numa-account-promote.yml",
     ".github/workflows/release-reconcile.yml",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20261228-urbe-numa-encadeamento.json",
+    "docs/governance/responses/DEC-0087.md",
     "tools/numa-return/README.md",
     "tools/numa-return/authorization.py",
     "tools/numa-return/dispatch.py",
     "tools/numa-return/single.py",
     "tools/numa-return/test_chain.py",
-    "tools/numa-return/test_single.py",
-    "docs/governance/handoffs/HO-20261228-urbe-numa-encadeamento.json"
+    "tools/numa-return/test_reissue.py",
+    "tools/numa-return/test_single.py"
   ],
   "work_completed": [
     "Encadear verificações oficiais, empacotamento e validação privada no coordenador existente. Manter recuperação agendada, autorização por recibo, identidade, ticket e aprovação do proprietário sobre os bytes finais.",
-    "O gatilho por conclusão não executa a fila de outros produtos. Sem intenção nova, mudança de permissões, publicação ou alteração de aplicativo."
+    "O gatilho por conclusão não executa a fila de outros produtos. Sem intenção nova, mudança de permissões, publicação ou alteração de aplicativo.",
+    "Registrar a DEC-0087 e admitir exclusivamente a reemissão de 2.0.3 como 2000088 após conciliação do código interrompido. A intenção anterior permanece como histórico."
   ],
   "verification": [
     {
@@ -36,16 +41,23 @@
       "result": "passed",
       "tested_commit": "cffaf60a14b7b3eb8c82e6b9ad7cfeecd20d97b0",
       "evidence": "Em tools/numa-return, python3 -B -m unittest -v test_chain test_single. Oito testes locais, incluindo conclusão, repetição, colisão, evento e artefato incorretos e recusa sem aprovação. Conferidos YAML, sintaxe bash e hashes dos verificadores."
+    },
+    {
+      "check": "Admissão DEC-0087 e recibo da edição anterior",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "ac5d62ed31808bcb82dd8416b0c6ba8f61ba452f",
+      "evidence": "Em tools/numa-return, python3 -B -m unittest -v test_reissue. Duas provas sintéticas. Nova cadeia válida, bloqueio sem aprovação, rejeição de código, salto, artefato, origem, validação e destinatário indevidos. Sem emissão."
     }
   ],
   "known_issues": [
     "Sem execução real de workflow_run, assinatura ou aprovação de publicação nesta preparação. A elegibilidade da conta técnica no GitHub ainda precisa ser observada em uma edição autorizada."
   ],
   "blockers": [
-    "Não integrar enquanto a edição 2.0.3 aguarda conclusão. A ativação exige revisão conjunta dos pins e atualização da custódia em janela autorizada."
+    "Exigir conciliação da tentativa interrompida, controle de concorrência, admissão retirada e revisão coordenada da custódia. Resultado da assinatura de 2000087 indeterminado."
   ],
   "next_actions": [
-    "Após o encerramento, revisar ambas as mudanças e seguir o rito de atualização com admissão ausente. Confirmar o emissor, o ambiente protegido e a continuidade antes de reativar."
+    "Rever os dois lotes e proceder com a janela controlada. Gerar nova intenção somente depois da comprovação da troca."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -54,7 +66,8 @@
     "docs/governance/responses/DEC-0083.md",
     "docs/governance/responses/DEC-0084.md",
     "docs/governance/responses/DEC-0085.md",
-    "docs/adr/0063-numa-autorizacao-por-versao.md"
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/responses/DEC-0087.md"
   ],
   "invariants": [
     {
