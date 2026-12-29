@@ -68,7 +68,8 @@
     "reason": "Autoridade e idempotência de gestão, concorrência no worker, migração SQLite 2→3 e recuperação de dados; mesmo que path gate não detecte storage/autoridade de institution. Código somente; sem ativação, publicação ou mudança de produção."
   },
   "work_completed": [
-    "FATO OBSERVADO — Recortes 67–87 do candidato f29b2c47d8a770808ed7b3482ba8bcb1677a1ecf, 41 arquivos líquidos sem remoções. Gestão contextual, criação/atribuição de missões, histórico de instruções, revisões, seleção iterativa, conexão e busca, correções de execução e migração."
+    "FATO OBSERVADO — Recortes 67–87 do candidato f29b2c47d8a770808ed7b3482ba8bcb1677a1ecf, 41 arquivos líquidos sem remoções. Gestão contextual, criação/atribuição de missões, histórico de instruções, revisões, seleção iterativa, conexão e busca, correções de execução e migração.",
+    "Referências reconciliadas com NN-011: ADR-0052 aceito (DEC-0070) fundamenta o Product institution, runtime durável próprio, autoridade central, SQLite WAL/IMMEDIATE, checkpoints e Android. Db.cs referencia explicitamente ADR-0052; esta fatia mantém essas decisões, sem terceiro runtime ou dependência nova. ADR-0058 é proposta de migração incremental/backup prévio, não decisão aceita nem autorização de implantação; citado como contexto técnico candidato."
   ],
   "verification": [
     {
@@ -106,12 +107,19 @@
       "kind": "automated",
       "result": "pending",
       "evidence": "Integrador deve validar o estado combinado; CI atual não substitui build próprio de Mai.Client, Mai.Android, Mai.Tests."
+    },
+    {
+      "check": "Revisão das referências normativas NN-011",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Main db2a4489f6af: ADR-0052 Status Aceito, DEC-0070 e escopo canônico de runtime/SQLite; ADR-0058 explicitamente Proposto. Código da fatia não alterado. Integrador run 52633876476 indicou ausência de referência ADR aceita no handoff. Referências existentes corrigidas sem alterar política, classes ou decisão."
     }
   ],
   "known_issues": [
     "SQLite esquema 3 não abre em builds antigos. Antes de qualquer implantação, backup completo verificado e binário anterior correspondente, sem downgrade automático. Nenhuma base operacional foi migrada.",
     "DeviceAccount.LinkEnabled=false, Reviewed=null; ContextEndpoints.Reviewed=null, não há mapeamento de rota nova. Gestão real/Conta requer autorização operacional, sessão própria e provedor. Revisões não comprovam dispositivo físico ou serviço ativo.",
-    "Recortes 88–95 e preparações de CI/assinatura/Hub não estão neste lote."
+    "Recortes 88–95 e preparações de CI/assinatura/Hub não estão neste lote.",
+    "ADR-0058 permanece Proposto. A implementação de schema 3 é candidata code-only; a integração de fonte não autoriza migrar a base operacional nem declarar ADR aceito."
   ],
   "blockers": [],
   "next_actions": [
@@ -129,7 +137,9 @@
     "docs/governance/integration-policy.json",
     "docs/contracts/schemas/handoff.schema.json",
     "apps/institution/docs/OPERACAO.md",
-    "docs/distribution/automatic-releases.json"
+    "docs/distribution/automatic-releases.json",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/adr/0058-mai-migracao-de-esquema-com-backup-previo.md"
   ],
   "invariants": [
     {
