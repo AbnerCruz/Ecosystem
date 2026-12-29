@@ -72,11 +72,6 @@ public sealed partial class CodeSurface
     {
         // On the editor, so Ctrl+D is seen before AvaloniaEdit's own DeleteLine binding on the text area.
         _editor.AddHandler(InputElement.KeyDownEvent, OnMultiKeyDown, RoutingStrategies.Tunnel);
-        // Esc bubbles, so a popup open over the code closes before the carets do.
-        _editor.AddHandler(InputElement.KeyDownEvent, (_, e) =>
-        {
-            if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && ClearExtraCursors()) e.Handled = true;
-        }, RoutingStrategies.Bubble);
         _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, OnMultiPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         _editor.TextArea.AddHandler(InputElement.PointerReleasedEvent, OnMultiPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         _ime.SelectionOverride = OnImeSelection;
@@ -202,6 +197,11 @@ public sealed partial class CodeSurface
         doc.Changing += OnMultiChanging;
         doc.UpdateFinished += OnMultiUpdateFinished;
         _editor.TextArea.TextEntering += OnMultiTextEntering;
+        // Registered late, so a popup already listening on the text area closes first.
+        _editor.TextArea.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && ClearExtraCursors()) e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         _editor.TextArea.Caret.PositionChanged += OnMultiCaretMoved;
         _selectionLayer = new MultiCursorRenderer(this, KnownLayer.Selection);
         _caretLayer = new MultiCursorRenderer(this, KnownLayer.Caret);
