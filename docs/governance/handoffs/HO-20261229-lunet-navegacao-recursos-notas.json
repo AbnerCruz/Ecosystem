@@ -12,8 +12,8 @@
   "state": "review",
   "branch": "doug/lunet-navegacao-recursos-notas-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": "5e86f62e0b5911b37cf746f2409a92f7d9c32ecf",
-  "pr": null,
+  "commit": "2e12f217e66fd540ecbcfb15ad83b8c67a950bf9",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1291",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/ExplorerView.cs",
