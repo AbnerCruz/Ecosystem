@@ -36,6 +36,9 @@ public sealed class SupportPanelView : UserControl
     /// <summary>The frame graph of the running game (M6).</summary>
     public PerformanceView Performance { get; }
 
+    /// <summary>The embedded debugger panel (L3c-2 / LUN-R05).</summary>
+    public DebugView Debug { get; }
+
     /// <summary>The offline documentation (P3), kept so its page and history survive closing it.</summary>
     public DocsView Docs { get; } = new();
     public ObjectivesView Objectives => _objectives ??= new ObjectivesView(_shell);
@@ -48,6 +51,7 @@ public sealed class SupportPanelView : UserControl
         Ai = new AiPanelView(shell);
         Inspector = new InspectorView(shell);
         Performance = new PerformanceView(shell);
+        Debug = new DebugView(shell);
         _consoleScroll.Content = _consoleText;
         _consoleScroll.Padding = new Thickness(LunetTokens.Space.M, 0, LunetTokens.Space.M, LunetTokens.Space.M);
     }
@@ -77,7 +81,7 @@ public sealed class SupportPanelView : UserControl
         var close = LunetUi.IconButton(LunetIcons.Close, "Fechar painel", () => _shell.State.TogglePanel(panel));
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
-        var title = LunetUi.Title(panel switch { SupportPanel.Console => "Console", SupportPanel.More => "Painéis", SupportPanel.Commands => "Comandos", SupportPanel.Inspector => "Inspector", SupportPanel.Performance => "Desempenho", SupportPanel.Docs => "Documentação", SupportPanel.Objectives => "Objetivos", _ => "Problemas" });
+        var title = LunetUi.Title(panel switch { SupportPanel.Console => "Console", SupportPanel.More => "Painéis", SupportPanel.Commands => "Comandos", SupportPanel.Inspector => "Inspector", SupportPanel.Performance => "Desempenho", SupportPanel.Docs => "Documentação", SupportPanel.Objectives => "Objetivos", SupportPanel.Debug => "Depurador", _ => "Problemas" });
         title.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(title);
 
@@ -99,10 +103,17 @@ public sealed class SupportPanelView : UserControl
             Objectives.Refresh();
             root.Children.Add(Objectives);
         }
-        else if (panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs)
+        else if (panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Debug)
         {
-            Control view = panel switch { SupportPanel.Inspector => Inspector, SupportPanel.Performance => Performance, _ => Docs };
+            Control view = panel switch
+            {
+                SupportPanel.Inspector => Inspector,
+                SupportPanel.Performance => Performance,
+                SupportPanel.Debug => Debug,
+                _ => Docs,
+            };
             if (view.Parent is Panel oldView) oldView.Children.Remove(view);
+            if (panel == SupportPanel.Debug) Debug.Refresh();
             root.Children.Add(view);
         }
         else if (panel == SupportPanel.Commands)
@@ -159,11 +170,16 @@ public sealed class SupportPanelView : UserControl
             (SupportPanel.Docs, "Documentação", LunetIcons.Book),
             (SupportPanel.Inspector, "Inspector", LunetIcons.Inspector),
             (SupportPanel.Performance, "Desempenho", LunetIcons.Pulse),
+            (SupportPanel.Debug, "Depurador", LunetIcons.Step),
             (SupportPanel.Console, "Console", LunetIcons.Console),
             (SupportPanel.Problems, problems > 0 ? $"Problemas ({problems})" : "Problemas", LunetIcons.Problems),
         }.Where(p => p.Item1 != SupportPanel.Objectives || objectives))
         {
-            var b = LunetUi.Button(label, ButtonKind.Ghost, icon, () => { if (panel == SupportPanel.Commands) _shell.OpenPalette(); else _shell.State.ShowPanel(panel); });
+            var b = LunetUi.Button(label, ButtonKind.Ghost, icon, () =>
+            {
+                if (panel == SupportPanel.Commands) _shell.OpenPalette();
+                else _shell.State.ShowPanel(panel);
+            });
             b.HorizontalAlignment = HorizontalAlignment.Stretch;
             b.HorizontalContentAlignment = HorizontalAlignment.Left;
             list.Children.Add(b);

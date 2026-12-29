@@ -494,7 +494,7 @@ public sealed class WorkspaceView : UserControl
             // AI, Inspector, Documentação…: a sheet over the bottom; the game stays above it when it is running.
             var sheet = _sheetHost;
             sheet.Height = state.Panel == SupportPanel.Ai ? CompactAiHeight(Bounds.Height)
-                : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives && Bounds.Height > 0
+                : state.Panel is SupportPanel.Inspector or SupportPanel.Performance or SupportPanel.Docs or SupportPanel.Objectives or SupportPanel.Debug && Bounds.Height > 0
                     ? Math.Max(280, Math.Round(Bounds.Height * 0.5)) : 280;
             Host(sheet, _support);
             DockPanel.SetDock(sheet, Dock.Bottom);

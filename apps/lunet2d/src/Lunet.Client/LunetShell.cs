@@ -32,6 +32,7 @@ public sealed class LunetShell : UserControl
     public LunetShell(Lunet.Core.ProjectStore store, string projectsRoot)
     {
         Workspace = new WorkspaceSession(store, projectsRoot);
+        Debug = new DebugController(Workspace);
         RecoveryPath = Path.Combine(projectsRoot, ".lunet", "drafts");
         LearningProgressPath = Path.Combine(projectsRoot, ".lunet", "learning", "progress.json");
         LauncherPreferencesPath = Path.Combine(projectsRoot, ".lunet", "launcher-preferences.json");
@@ -90,6 +91,10 @@ public sealed class LunetShell : UserControl
     public int KeyboardRequests { get; private set; }
 
     public WorkspaceSession Workspace { get; }
+
+    /// <summary>Depurador embutido da casca (L3c-2 / LUN-R05) — sessão em thread dedicada.</summary>
+    public DebugController Debug { get; }
+
     public string RecoveryPath { get; set; }
 
     /// <summary>
@@ -308,6 +313,7 @@ public sealed class LunetShell : UserControl
     {
         if (!_workspaceView.SaveAll()) return;
         StopGame();
+        Debug.Stop();
         _home.Forget(name); // it may change while open: the Home re-reads its edit time on return
         try { Workspace.Open(name); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Lunet.Core.ProjectException)
@@ -430,7 +436,20 @@ public sealed class LunetShell : UserControl
     }
 
     /// <summary>Back to the Home. Saving and stopping happen in <see cref="Render"/>, so every way back (button, Back, Esc) does it.</summary>
-    public void GoHome() { if (TrySaveAll()) State.GoHome(); }
+    public void GoHome()
+    {
+        if (!TrySaveAll()) return;
+        Debug.Stop();
+        State.GoHome();
+    }
+
+    /// <summary>Abre o painel Depurador e inicia a sessão (palette / Painéis).</summary>
+    public void OpenDebug()
+    {
+        if (State.Level != ShellLevel.Workspace) return;
+        State.ShowPanel(SupportPanel.Debug);
+        _ = Task.Run(() => Debug.Start());
+    }
 
     /// <summary>
     /// Plays a game: full screen on its own (Android: the head's <see cref="PlayGame"/>), else running in the

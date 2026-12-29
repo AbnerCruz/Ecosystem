@@ -1,10 +1,14 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+using System.Text.Json;
 using Lunet.Compiler;
 using Lunet.Content;
 using Lunet.Core;
 using Lunet.Input;
 using Lunet.Runtime;
+using Lunet.Runtime.Debugging;
 
 namespace Lunet.Host;
 
@@ -110,6 +114,85 @@ public sealed class WorkspaceSession
     public UserTestRunResult RunUserTests(TimeSpan? timeoutPerTest = null, string? filter = null, CancellationToken cancellationToken = default) =>
         new UserTestRunner().Run(Require(), timeoutPerTest, filter, cancellationToken);
 
+    /// <summary>
+    /// Compila com <see cref="GameCompileMode.DebugInstrumented"/> e inicia uma <see cref="DebugSession"/>
+    /// (L3c-2 / LUN-R05). A execução do método ocorre na thread dedicada da sessão — nunca na UI.
+    /// </summary>
+    /// <param name="typeName">Tipo a invocar; se null, descobre o primeiro tipo público com o método indicado.</param>
+    /// <param name="methodName">Método de entrada (padrão <c>Run</c>).</param>
+    /// <param name="breakpoints">Mapa caminho→linhas (1-based) antes do <c>configurationDone</c>.</param>
+    /// <param name="args">Argumentos opcionais do método.</param>
+    public DebugStartResult StartDebug(
+        string? typeName = null,
+        string methodName = "Run",
+        IReadOnlyDictionary<string, IReadOnlyList<int>>? breakpoints = null,
+        object?[]? args = null)
+    {
+        var project = Require();
+        var compile = Compile(project, GameCompileMode.DebugInstrumented);
+        LastCompile = compile;
+        if (!compile.Success || compile.Assembly is null)
+            return new DebugStartResult(compile, null, null, null, "A compilação instrumentada falhou.");
+
+        var resolved = ResolveDebugEntry(compile.Assembly, typeName, methodName);
+        if (resolved is null)
+            return new DebugStartResult(compile, null, null, null,
+                $"Não há método público '{methodName}' para depurar. Declare um método público (estático ou de instância com construtor sem parâmetros).");
+
+        var session = new DebugSession();
+        session.Handle(new DapRequest(DapRequests.Initialize));
+        if (breakpoints is not null)
+        {
+            var seq = 2;
+            foreach (var (path, lines) in breakpoints)
+            {
+                var bpArgs = JsonSerializer.SerializeToElement(new { sourcePath = path, lines = lines.ToArray() });
+                session.Handle(new DapRequest(DapRequests.SetBreakpoints, seq++, bpArgs));
+            }
+        }
+
+        var launch = session.LaunchAssembly(compile.Assembly, compile.Symbols, resolved.Value.TypeName, resolved.Value.MethodName, args);
+        if (!launch.Success)
+        {
+            session.Dispose();
+            return new DebugStartResult(compile, null, resolved.Value.TypeName, resolved.Value.MethodName, launch.Message);
+        }
+
+        session.Handle(new DapRequest(DapRequests.ConfigurationDone));
+        return new DebugStartResult(compile, session, resolved.Value.TypeName, resolved.Value.MethodName, null);
+    }
+
+    private static (string TypeName, string MethodName)? ResolveDebugEntry(byte[] assemblyBytes, string? preferredType, string methodName)
+    {
+        var context = new AssemblyLoadContext("lunet-debug-entry-" + Guid.NewGuid().ToString("N"), isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromStream(new MemoryStream(assemblyBytes, writable: false));
+            var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+            if (!string.IsNullOrWhiteSpace(preferredType))
+            {
+                var type = assembly.GetType(preferredType) ?? assembly.GetTypes().FirstOrDefault(t => t.Name == preferredType);
+                if (type?.GetMethod(methodName, flags) is { } preferred && CanInvoke(preferred, type))
+                    return (type.FullName ?? type.Name, methodName);
+            }
+
+            foreach (var type in assembly.GetExportedTypes())
+            {
+                if (type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance) is { } method
+                    && CanInvoke(method, type))
+                    return (type.FullName ?? type.Name, methodName);
+            }
+            return null;
+        }
+        finally
+        {
+            context.Unload();
+        }
+
+        static bool CanInvoke(MethodInfo method, Type type) =>
+            method.IsStatic || type.GetConstructor(Type.EmptyTypes) is not null;
+    }
+
     /// <summary>Compiles and starts the game with a CPU renderer of the given surface size; null when compilation fails.</summary>
     public RunningGame? Run(int surfaceWidth, int surfaceHeight)
     {
@@ -128,3 +211,11 @@ public sealed class WorkspaceSession
         return running;
     }
 }
+
+/// <summary>Resultado de <see cref="WorkspaceSession.StartDebug"/> — sessão já em thread dedicada quando <see cref="Session"/> não é null.</summary>
+public sealed record DebugStartResult(
+    CompileResult Compile,
+    DebugSession? Session,
+    string? TypeName,
+    string? MethodName,
+    string? Error);
