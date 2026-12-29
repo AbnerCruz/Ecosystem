@@ -133,6 +133,7 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         if (p.MessageWorker != null) return; // No schedule or event triggers in this host.
         // R49: pending approvals past expires_at end their waits even when dispatch is paused.
         p.ExpireDueApprovals();
+        if (p.LocalMissions != null) return; // Dedicated to pinned mission jobs, no general triggers.
         var now = p.Clock.Now;
         if (p.Setting("dispatch.paused") == "true") return;
         foreach (var t in p.Db.Read(c => Db.Rows(c, null, "SELECT * FROM triggers WHERE enabled=1 AND kind IN ('interval','daily') AND next_at<=$n", ("$n", Ids.Ts(now)))))
