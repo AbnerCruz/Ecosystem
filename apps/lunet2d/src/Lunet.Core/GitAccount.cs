@@ -149,6 +149,10 @@ public sealed class GitAccountStore
         if ((account.TokenUnavailable || VaultReadFailed) && !replacing)
             throw new InvalidOperationException("O cofre não pôde ser lido; a conta não foi gravada para não apagar o token.");
 
+        var token = (account.Token ?? "").Trim();
+        if (replacing && token.Length == 0)
+            throw new InvalidOperationException("Informe um token novo. Nada foi alterado no cofre.");
+
         string? stored;
         if (replacing)
         {
@@ -167,7 +171,6 @@ public sealed class GitAccountStore
         }
 
         var legacy = LoadFile().Token ?? "";
-        var token = account.Token ?? "";
         try
         {
             if (token.Length > 0)

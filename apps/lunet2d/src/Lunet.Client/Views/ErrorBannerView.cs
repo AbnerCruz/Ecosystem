@@ -93,11 +93,14 @@ public sealed class ErrorBannerView : UserControl
             actions.Children.Add(button);
         }
 
-        var close = LunetUi.IconButton(LunetIcons.Close, "Fechar", () => _notifications.Dismiss(),
-            secrets ? LunetTokens.Color.Info : LunetTokens.Color.Danger);
+        var close = LunetUi.IconButton(LunetIcons.Close, "Fechar", () =>
+        {
+            if (_notifications.IsShowingStanding) _notifications.ShrinkStanding();
+            else _notifications.Dismiss();
+        }, secrets ? LunetTokens.Color.Info : LunetTokens.Color.Danger);
         close.Name = "ErrorBannerClose";
         AutomationProperties.SetName(close, "Fechar");
-        // Standing notices may shrink once; the compact form stays while the condition holds.
+        // Standing notices may shrink once via Fechar; the compact form stays while the condition holds.
         close.IsVisible = !(_notifications.IsShowingStanding && _notifications.StandingMinimized);
 
         var row = new DockPanel();

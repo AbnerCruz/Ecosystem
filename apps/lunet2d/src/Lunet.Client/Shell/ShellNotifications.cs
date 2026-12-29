@@ -64,17 +64,18 @@ public sealed class ShellNotifications
 
     public void Dismiss()
     {
-        if (Current is null) return;
-        if (IsShowingStanding)
-        {
-            // Standing notices stay visible while the condition holds; Fechar only shrinks them.
-            if (StandingMinimized) return;
-            StandingMinimized = true;
-            Standing = new ShellError(CompactTitle(Standing!), "", Standing!.Actions, Standing.Kind);
-            Current = Standing;
-            Changed?.Invoke();
-            return;
-        }
+        // Standing notices are only shrunk by Fechar (<see cref="ShrinkStanding"/>), not by OpenProject etc.
+        if (Current is null || IsShowingStanding) return;
+        Current = Standing;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Shrinks the standing notice to its compact form (Fechar on the secrets banner).</summary>
+    public void ShrinkStanding()
+    {
+        if (!IsShowingStanding || StandingMinimized || Standing is null) return;
+        StandingMinimized = true;
+        Standing = new ShellError(CompactTitle(Standing), "", Standing.Actions, Standing.Kind);
         Current = Standing;
         Changed?.Invoke();
     }

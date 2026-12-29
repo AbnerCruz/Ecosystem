@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-lun-r39-delta",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T23:22:35Z",
+  "timestamp": "2026-12-29T23:43:15Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -34,15 +34,16 @@
     "FATO OBSERVADO (5): --screens/--measure já usavam dataRoot com MemorySecretVault; o teste reforça MainWindow + ShellScreens + SpikeMeasurement.",
     "FATO OBSERVADO (6): LoadForDisplay não propaga E/S de migração (não trava a abertura); DesktopSecretVault.Open captura exceção de migração e preserva o arquivo; MainWindow captura falha ao abrir o cofre e cai em sessão.",
     "INFERÊNCIA: com GitAccount.cs no diff o gate deve classificar critical [security], requires_owner=false (ADD-0035).",
-    "PROPOSTA: revisão da Fiscalização (Pity) no #1109 antes de sair do rascunho, como no #1309."
+    "PROPOSTA: revisão da Fiscalização (Pity) no #1109 antes de sair do rascunho, como no #1309.",
+    "FATO OBSERVADO (D1 / Pity 8203544798): reconfiguração recusa token vazio ou só espaços com «Informe um token novo. Nada foi alterado no cofre.» antes de tocar no vault; testes com FailGet até a gravação e com campo vazio após o cofre voltar.",
+    "FATO OBSERVADO (sugestões): desbloqueio do chaveiro tem UnlockTimeout de 15 s separado do OpenTimeout de 3 s; OpenProject não recolhe o aviso — só Fechar chama ShrinkStanding."
   ],
   "verification": [
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo -- --filter-class Lunet.Tests.SecretVaultTests",
       "kind": "automated",
       "result": "passed",
-      "evidence": "36 passaram, 1 skip (cofre real ausente neste runner).",
-      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
+      "evidence": "37 passaram, 1 skip (cofre real ausente). Inclui D1: empty refuse + FailGet até Set."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
@@ -72,11 +73,11 @@
     "FATO OBSERVADO: se o cofre permanecer ilegível após «Informar novo token», a gravação do valor novo ainda pode falhar — a UI mostra o erro e não apaga o arquivo da conta."
   ],
   "blockers": [
-    "PR em rascunho até revisão da Fiscalização (Pity) no #1109."
+    "PR em rascunho até nova revisão da Fiscalização (Pity) no #1109 após o D1."
   ],
   "next_actions": [
-    "Pedir revisão da Pity no #1109.",
-    "Manter draft; sair do rascunho só após OK da Fiscalização e CI verde."
+    "Pedir nova revisão da Pity no #1109 com o novo head.",
+    "Manter draft; sair só após OK da Fiscalização e CI verde."
   ],
   "decisions_required": [],
   "normative_sources": [

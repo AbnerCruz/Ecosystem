@@ -30,10 +30,14 @@ public sealed class SecretVaultTests : IDisposable
         public bool FailDelete { get; set; }
         public bool CorruptWrites { get; set; }
         public bool FailSetAfterProbe { get; set; }
+        /// <summary>When set with <see cref="FailGet"/>, Get succeeds only for names written after FailGet turned on (verify-after-write).</summary>
+        public bool AllowVerifyAfterSet { get; set; }
+        private readonly HashSet<string> _readableAfterWrite = new(StringComparer.Ordinal);
 
         public string? Get(string name)
         {
-            if (FailGet) throw new InvalidOperationException("cofre ilegível");
+            if (FailGet && !(AllowVerifyAfterSet && _readableAfterWrite.Contains(name)))
+                throw new InvalidOperationException("cofre ilegível");
             return Values.TryGetValue(name, out var v) ? v : null;
         }
 
@@ -42,12 +46,14 @@ public sealed class SecretVaultTests : IDisposable
             if (FailSet || (FailSetAfterProbe && !name.StartsWith("lunet.secrets.probe.", StringComparison.Ordinal)))
                 throw new IOException("cofre recusou");
             Values[name] = CorruptWrites ? "corrompido" : value;
+            if (AllowVerifyAfterSet) _readableAfterWrite.Add(name);
         }
 
         public void Delete(string name)
         {
             if (FailDelete) throw new InvalidOperationException("cofre recusou apagar");
             Values.Remove(name);
+            _readableAfterWrite.Remove(name);
         }
     }
 
@@ -346,30 +352,28 @@ public sealed class SecretVaultTests : IDisposable
             shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
             shell.CreateProject();
             shell.OpenProject(shell.Workspace.Projects()[0]);
-            // OpenProject dismisses other banners; the standing secrets notice shrinks but stays visible.
+            // OpenProject must not shrink the standing secrets notice — only Fechar does.
             Assert.Equal(ShellNotifications.KindSecrets, shell.Notifications.Current?.Kind);
             Assert.True(shell.Notifications.IsShowingStanding);
-            Assert.True(shell.Notifications.StandingMinimized);
-            Assert.Equal("Segredos só nesta sessão", shell.Notifications.Current?.Title);
+            Assert.False(shell.Notifications.StandingMinimized);
+            Assert.Equal(DesktopSecretVault.UnavailableTitle, shell.Notifications.Current?.Title);
 
             shell.Notifications.Publish(ShellNotifications.KindSave, "Falha", "detalhe");
             Assert.Equal(ShellNotifications.KindSave, shell.Notifications.Current?.Kind);
             shell.Notifications.Dismiss();
             Assert.Equal(ShellNotifications.KindSecrets, shell.Notifications.Current?.Kind);
             Assert.True(shell.Notifications.IsShowingStanding);
+            Assert.False(shell.Notifications.StandingMinimized);
 
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ErrorBannerClose").IsVisible);
+            shell.Notifications.ShrinkStanding();
+            Assert.True(shell.Notifications.StandingMinimized);
+            Assert.Equal("Segredos só nesta sessão", shell.Notifications.Current?.Title);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.False(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ErrorBannerClose").IsVisible);
             shell.Notifications.Dismiss(); // compact form stays while session mode holds
             Assert.True(shell.Notifications.IsShowingStanding);
-
-            // A fresh full standing notice can shrink once via Fechar.
-            shell.Notifications.Stand(new ShellError(DesktopSecretVault.UnavailableTitle, DesktopSecretVault.UnavailableDetail, [], ShellNotifications.KindSecrets));
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.True(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ErrorBannerClose").IsVisible);
-            shell.Notifications.Dismiss();
-            Assert.True(shell.Notifications.StandingMinimized);
-            Assert.Equal("Segredos só nesta sessão", shell.Notifications.Current?.Title);
             window.Close();
         });
     }
@@ -564,24 +568,45 @@ public sealed class SecretVaultTests : IDisposable
     }
 
     [Fact]
-    public void GitAccountStore_ReplaceUnavailableToken_WritesNewValue()
+    public void GitAccountStore_ReplaceUnavailableToken_WritesNewValue_WhileGetStillFails()
     {
         var path = Path.Combine(_root, "git-account.json");
         var vault = new FakeVault();
         vault.Set(GitAccountStore.TokenSecretName, "token-ilegivel");
         vault.FailGet = true;
+        vault.AllowVerifyAfterSet = true; // Get fails until Set; verify-after-write still works
         var store = new GitAccountStore(path, vault);
         var shown = store.LoadForDisplay();
         Assert.True(shown.TokenUnavailable);
 
-        vault.FailGet = false; // the vault accepts a new write after the person chooses to reconfigure
         store.Save(new GitAccount
         {
             Name = "Ana", Email = "a@b.c", Token = "token-novo",
             TokenUnavailable = true, ReplaceUnavailableToken = true,
         });
-        Assert.Equal("token-novo", vault.Get(GitAccountStore.TokenSecretName));
-        Assert.False(store.Load().TokenUnavailable);
+        Assert.Equal("token-novo", vault.Values[GitAccountStore.TokenSecretName]);
+        vault.FailGet = false;
+        Assert.Equal("token-novo", store.Load().Token);
+    }
+
+    [Fact]
+    public void GitAccountStore_ReplaceUnavailableToken_RefusesEmpty_AndLeavesVault()
+    {
+        var path = Path.Combine(_root, "git-account.json");
+        var vault = new FakeVault();
+        vault.Set(GitAccountStore.TokenSecretName, "token-guardado");
+        vault.FailGet = true;
+        var store = new GitAccountStore(path, vault);
+        _ = store.LoadForDisplay();
+
+        vault.FailGet = false; // vault readable again — empty reconfigure must still refuse and not delete
+        var ex = Assert.Throws<InvalidOperationException>(() => store.Save(new GitAccount
+        {
+            Name = "Ana", Email = "a@b.c", Token = "   ",
+            TokenUnavailable = true, ReplaceUnavailableToken = true,
+        }));
+        Assert.Contains("Informe um token novo", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("token-guardado", vault.Get(GitAccountStore.TokenSecretName));
     }
 
     [Fact]
@@ -607,11 +632,27 @@ public sealed class SecretVaultTests : IDisposable
             var save = git.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SaveAccount");
             Assert.True(secret.IsEnabled);
             Assert.True(save.IsEnabled);
+
+            // Empty field must refuse and leave the vault alone (even if Get recovers).
             vault.FailGet = false;
+            secret.Text = "";
+            save.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Contains("Informe um token novo", git.RemoteStatus ?? "", StringComparison.Ordinal);
+            Assert.Equal("token-guardado", vault.Get(GitAccountStore.TokenSecretName));
+            Assert.DoesNotContain("Conta salva", git.RemoteStatus ?? "", StringComparison.Ordinal);
+
+            // Reading still fails until Set; a real new token is accepted (still in reconfigure mode).
+            vault.FailGet = true;
+            vault.AllowVerifyAfterSet = true;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            secret = git.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "AccountToken");
+            save = git.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SaveAccount");
             secret.Text = "token-reconfigurado";
             save.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.Equal("token-reconfigurado", vault.Get(GitAccountStore.TokenSecretName));
+            Assert.Equal("token-reconfigurado", vault.Values[GitAccountStore.TokenSecretName]);
+            Assert.Equal("Conta salva.", git.RemoteStatus);
             window.Close();
         });
     }
