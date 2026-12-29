@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-lun-r39-cofre-segredos",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T21:45:00Z",
+  "timestamp": "2026-12-29T21:52:12Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-lun-r39-cofre-segredos-20261229",
   "base_commit": "c0fac41c6bcb7ccb3280eb9691906374c16331d5",
-  "commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
+  "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1309",
   "files_changed": [
     "apps/lunet2d/docs/guides/git.md",
@@ -24,10 +24,11 @@
     "apps/lunet2d/src/Lunet.Android/AndroidKeystoreVault.cs",
     "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
     "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
-    "apps/lunet2d/src/Lunet.Client/Views/AiPanelView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ErrorBannerView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/GitView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/GlobalAiView.cs",
     "apps/lunet2d/src/Lunet.Client/Views/HomeView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SettingsView.cs",
     "apps/lunet2d/src/Lunet.Core/GitAccount.cs",
     "apps/lunet2d/src/Lunet.Core/ISecretVault.cs",
     "apps/lunet2d/src/Lunet.Desktop/DesktopSecretVault.cs",
@@ -38,55 +39,78 @@
     "apps/lunet2d/src/Lunet.Desktop/MainWindow.cs",
     "apps/lunet2d/src/Lunet.Desktop/SpikeMeasurement.cs",
     "apps/lunet2d/src/Lunet.Desktop/WindowsDpapiSecretVault.cs",
+    "apps/lunet2d/tests/Lunet.Tests/AccessibilityAuditTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/AiCoworkShellTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/AiReviewInFileTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/BackSequenceTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/EditorKeyboardTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/GlobalAiTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ModelCatalogViewTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/NotesImportTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/ObjectivesTests.cs",
     "apps/lunet2d/tests/Lunet.Tests/SecretVaultTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-lun-r39-cofre-segredos.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: GitAccount.cs / GitAccountStore agora recebem ISecretVault (movido para Lunet.Core); no desktop o Token não é serializado no JSON; Android sem vault mantém o arquivo privado.",
-    "FATO OBSERVADO (B2): g_cancellable_new/cancel importados de libgio-2.0.so.0; NativeLibrary.TryLoad de libgio + libgobject antes de abrir o schema.",
-    "FATO OBSERVADO (B3): em modo sessão, Save grava identidade sem token no arquivo e atualiza/apaga o token só na memória — trocar ou apagar o legado vale no Load seguinte.",
-    "FATO OBSERVADO (B4): SessionSecretVault.Delete também remove a entrada do secrets.json legado, então apagar a chave de IA não a ressuscita na próxima abertura.",
-    "FATO OBSERVADO (B5): OpenProject preserva/republica o banner KindSecrets enquanto SessionSecretsWarning estiver definido.",
-    "FATO OBSERVADO (B6): Get dos vaults OS lança em falha de leitura (null só = ausência); GitAccountStore.VaultReadFailed + Save recusa sobrescrever; GitView trata o erro sem gravar token vazio.",
-    "FATO OBSERVADO (B7): DesktopSecretVault.Open(forceSession/injectedVault) torna o teste de sessão determinístico; SecretVaultTests cobrem fake de leitura/ausência/gravação/remoção e skip explícito do cofre real Linux quando TryCreate é null.",
-    "FATO OBSERVADO: PR permanece draft; criticality declarada critical/security; requer re-revisão da Pity antes de sair do rascunho.",
-    "INFERÊNCIA: com GitAccount.cs no diff o gate deve classificar critical [security], requires_owner=false (ADD-0035).",
-    "PROPOSTA: nenhuma mudança de direção; token Git no Android Keystore permanece dívida LUN-R39."
+    "FATO OBSERVADO: retrabalho conforme o parecer da Fiscalização em https://github.com/AbnerCruz/Ecosystem/pull/1109#issuecomment-8200477752.",
+    "FATO OBSERVADO: ISecretVault passou para Lunet.Core e GitAccountStore (GitAccount.cs) grava o token Git nesse cofre; no desktop o arquivo git-account.json guarda só nome, e-mail e usuário. Sem cofre (Android) o formato antigo é mantido.",
+    "FATO OBSERVADO: backends do desktop são DPAPI CurrentUser (Windows), Keychain (macOS) e libsecret/Secret Service (Linux). O pacote System.Security.Cryptography.ProtectedData 10.0.1 foi adicionado porque ProtectedData não faz parte do framework compartilhado do .NET. O FileSecretVault em texto puro foi removido.",
+    "FATO OBSERVADO: a migração grava no cofre, confere a leitura e só então remove o valor legado; falha preserva o arquivo antigo e um valor já presente no cofre não é sobrescrito.",
+    "FATO OBSERVADO (defeito 1): g_cancellable_new/cancel vêm de libgio-2.0.so.0; os demais símbolos foram conferidos em libsecret-1, libgobject-2.0 e libglib-2.0. Só APIs não variádicas do libsecret são usadas. Cofre real exercitado com gnome-keyring local.",
+    "FATO OBSERVADO (defeito 2): no modo sessão, trocar ou apagar o token Git legado remove o legado do arquivo; o valor novo fica só na memória.",
+    "FATO OBSERVADO (defeito 3): SessionSecretVault remove do secrets.json legado a chave de IA apagada ou substituída, sem gravar valor novo em disco.",
+    "FATO OBSERVADO (defeito 4): o aviso do modo sessão é um aviso permanente de ShellNotifications; volta depois de qualquer outro banner e não tem botão de fechar.",
+    "FATO OBSERVADO (defeito 5): Get devolve null só na ausência e lança em erro de leitura. GitAccountStore.Load lança, LoadForDisplay marca TokenUnavailable e Save recusa gravar nesse estado; a tela de conta desativa o salvamento. A chave de IA também não é substituída após erro de leitura.",
+    "FATO OBSERVADO (defeito 6): DesktopSecretVault.Open aceita uma fábrica de cofre injetada. SecretVaultTests usa um fake com ausência, erro de leitura, gravação e remoção, e exercita o cofre real quando disponível, com skip explícito caso contrário.",
+    "FATO OBSERVADO: capturas e medições (dataRoot próprio) usam um cofre em memória e não tocam o cofre do sistema da pessoa.",
+    "INFERÊNCIA: com GitAccount.cs no diff o gate classifica critical [security] com requires_owner=false (ADD-0035).",
+    "PROPOSTA: levar o token Git do Android para o Android Keystore numa fatia própria."
   ],
   "verification": [
     {
-      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~SecretVaultTests",
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo -- --filter-class Lunet.Tests.SecretVaultTests (com gnome-keyring via dbus-run-session)",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
-      "evidence": "16/16 SecretVaultTests passed."
+      "tested_commit": "baef90f7d94e90adab14fff7956265aac247d68c",
+      "evidence": "27/27 com Secret Service real, incluindo o cofre real do Linux."
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
+      "result": "failed",
+      "tested_commit": "baef90f7d94e90adab14fff7956265aac247d68c",
+      "evidence": "1776 passaram, 1 skip (cofre real ausente no ambiente), 2 falhas de latência de digitação (TypingLatencyTests e IdePersistenceTests), já presentes localmente no head anterior, que passou no CI."
+    },
+    {
+      "check": "dotnet run --project src/Lunet.Desktop -- --screens",
+      "kind": "automated",
       "result": "passed",
-      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
-      "evidence": "1766 passed, 2 failed (TypingLatency + IdePersistence harness latency flakes)."
+      "tested_commit": "baef90f7d94e90adab14fff7956265aac247d68c",
+      "evidence": "Capturas headless geradas com cofre em memória isolado."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
-      "evidence": "22/22 PASS"
+      "tested_commit": "29b1c459959fc1e7631f95e6bd35f87a5d14b231",
+      "evidence": "22/22 PASS com este handoff."
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "74b026338014b3b8aed70ed828d54db6c17d3787",
+      "tested_commit": "29b1c459959fc1e7631f95e6bd35f87a5d14b231",
       "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[security] critical_reason=security: apps/lunet2d/src/Lunet.Core/GitAccount.cs"
     }
   ],
   "known_issues": [
-    "FATO OBSERVADO: cofre OS real Windows/macOS não exercitado neste agent Linux; Linux libsecret skip quando TryCreate é null (ADD-0035 / NN-017).",
-    "FATO OBSERVADO: no Android o token Git continua em git-account.json privado; só a chave de IA usa AndroidKeystoreVault.",
-    "FATO OBSERVADO: flakes de latência TypingLatencyTests / IdePersistenceTests no harness."
+    "FATO OBSERVADO: DPAPI do Windows e Keychain do macOS não foram executados neste ambiente Linux nem no CI. Nenhum teste em aparelho (ADD-0035 / NN-017).",
+    "FATO OBSERVADO: no Android o token Git continua em git-account.json privado; só a chave de IA usa AndroidKeystoreVault, que ainda devolve null em falha.",
+    "FATO OBSERVADO: no Linux, chaveiro padrão bloqueado ou inexistente leva ao modo sessão, para não abrir um pedido de desbloqueio na inicialização.",
+    "FATO OBSERVADO: no modo sessão, segredos legados não alterados permanecem no arquivo antigo até serem trocados, apagados ou migrados por um cofre disponível.",
+    "FATO OBSERVADO: o aviso permanente do modo sessão ocupa espaço da tela enquanto esse modo vale.",
+    "FATO OBSERVADO: duas falhas locais de latência de digitação neste ambiente."
   ],
   "blockers": [
     "PR em draft até re-revisão da Pity / liberação do proprietário (critical integra sozinho ao sair do rascunho)."
@@ -105,8 +129,7 @@
     "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
     "docs/governance/integration-policy.json",
     "docs/contracts/schemas/handoff.schema.json",
-    "docs/governance/communication.md",
-    "https://github.com/AbnerCruz/Ecosystem/pull/1109#issuecomment-8200477752"
+    "docs/governance/communication.md"
   ],
   "invariants": [
     {
