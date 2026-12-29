@@ -37,17 +37,28 @@ public sealed class EditorAssistant
     }
 
     public Task<Analysis> AnalyzeAsync(string path, string text, int caret, int version, long revision, bool complete,
-        CancellationToken token) => RunAsync(a =>
+        CancellationToken token, bool forceComplete = false) => RunAsync(a =>
     {
         token.ThrowIfCancellationRequested();
         UpdateSnapshot(path, text, revision);
         var help = caret >= 0 ? a.GetCallSignatures(path, caret) : null;
-        var completions = complete && ShouldComplete(text, caret) ? a.GetCompletions(path, caret) : [];
+        var completions = complete && (forceComplete || ShouldComplete(text, caret)) ? a.GetCompletions(path, caret) : [];
         token.ThrowIfCancellationRequested();
         if (!_fileAnalysis.TryGetValue(path, out var cached))
             _fileAnalysis[path] = cached = (a.GetDiagnostics(path), a.GetFoldRegions(path));
         return new Analysis(version, completions, cached.Diagnostics, cached.Folds, help);
     });
+
+    /// <summary>
+    /// Completions at the caret even without a typed prefix (Ctrl+Space / «Sugerir código»). Empty when the
+    /// assistant has no analyzer yet; the shell may fall back to the local API catalog.
+    /// </summary>
+    public Task<IReadOnlyList<CompletionItem>> CompletionsAtAsync(string path, string text, int caret, long revision) =>
+        RunAsync(a =>
+        {
+            UpdateSnapshot(path, text, revision);
+            return a.GetCompletions(path, caret);
+        });
 
     public void UpdateSnapshot(string path, string text, long revision)
     {

@@ -172,6 +172,7 @@ public sealed class CommandPaletteView : UserControl
         if (hasCode)
         {
             yield return new("Formatar documento", "Arruma indentação e espaços do arquivo", () => { EditWhole(CodeFormatter.Format(Code!.Text)); Close(); });
+            yield return new("Sugerir código", "Lista de completions no cursor (Ctrl+Space)", () => { Close(); _ = _shell.WorkspaceView.Code.SuggestCodeAsync(); });
             yield return new("Ir para definição", "Onde o símbolo sob o cursor foi declarado", () => _ = GoToDefinition());
             yield return new("Documentação do símbolo", "A página do que está sob o cursor, sem internet", () => _ = SymbolDocs());
             yield return new("Encontrar referências", "Todos os usos do símbolo sob o cursor", () => _ = References());

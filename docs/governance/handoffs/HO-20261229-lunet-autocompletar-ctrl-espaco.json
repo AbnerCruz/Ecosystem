@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-autocompletar-ctrl-espaco",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T15:42:41Z",
+  "agent": {
+    "id": "cursor-doug-lunet-autocompletar-ctrl-espaco",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUN-1290",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-autocompletar-ctrl-espaco-20261229",
+  "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Views/CodeCompletionPopup.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CodeBar.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Editor/EditorAssistant.cs",
+    "apps/lunet2d/tests/Lunet.Tests/CodeCompletionTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-autocompletar-ctrl-espaco.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: o provedor Roslyn já existia em Lunet.Editor (CodeAnalyzer.GetCompletions / EditorAssistant); a casca só mostrava chips na CodeBar após prefixo digitado, sem atalho Ctrl+Space nem lista navegável.",
+    "FATO OBSERVADO: CodeCompletionPopup (Lunet.Client) abre lista no cursor com nomes pt-BR (KindName), MinHeight ≥ 48 dp; setas navegam, Enter/Tab aceitam, Esc fecha. DocumentEditor.SuggestCodeAsync reusa CompletionsAtAsync (força sem prefixo) e cai no MethodCatalog local se o assistente não devolver itens.",
+    "FATO OBSERVADO: Ctrl+Space em LunetShell.OnKeyDown; comando «Sugerir código» adicionado de forma mínima na CommandPaletteView; botão na aba Atalhos da CodeBar. Somente leitura: SuggestCodeAsync é no-op. UI só em Lunet.Client (ADD-0036).",
+    "FATO OBSERVADO: CodeCompletionTests cobre abrir sem prefixo (Ctrl+Space), filtrar por prefixo, aceitar (insere texto), Esc/Back fecha, nenhum efeito em IsReadOnly. Lunet.Tests 1673/1673 verdes.",
+    "INFERÊNCIA: a lista overlay no painel do documento é suficiente para desktop e toque; posicionamento pixel-perfect no caret fica como melhoria visual, não bloqueia o atalho.",
+    "PROPOSTA: nenhuma mudança de governança/boundary; routine."
+  ],
+  "verification": [
+    {
+      "check": "Lunet.Tests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → total 1673, failed 0, succeeded 1673 (inclui 6 CodeCompletionTests). SDK 10.0.405."
+    },
+    {
+      "check": "consistency Check.cs",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A executar antes do push final."
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "A executar antes do push final."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless Linux/CI ≠ aparelho Android (ADD-0035 / NN-017). Ctrl+Space em teclado físico Bluetooth, alvo de toque real e IME do aparelho não foram validados neste host; não apresentar CI/headless como DEVICE.",
+    "FATO OBSERVADO: a lista de completions é um overlay no painel do editor (não um CompletionWindow colado ao caret); posição visual pode diferir do desktop tipográfico em telas estreitas.",
+    "INFERÊNCIA: se o assistente Roslyn ainda não carregou o projeto, o fallback MethodCatalog (API Lunet + símbolos do documento via SetProjectSources) cobre o mínimo declarado no brief."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar.",
+    "Flakes conhecidos (apk geometria=plano/saf=gravado; IdeSafetyNetTests.AFailingHandler_…): commit vazio para redisparar se aparecerem."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Uma autoridade de completions: CodeAnalyzer via EditorAssistant; MethodCatalog só como fallback local declarado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "Sem Hub, conta ou rede; completions locais."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-autocompletar-ctrl-espaco com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "AGENTS, ADD-0035/0036, schema de handoff e integration-policy lidos diretamente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "1673 testes e evidência de comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-code-completion-popup",
+      "status": "product-specific",
+      "rationale": "Lista e atalho do editor Lunet sobre o provedor já local; sem segundo consumidor real nem extração para platform/."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Mudança de UX no editor Lunet (Client + EditorAssistant + testes + handoff); não altera chave de assinatura, portão de integração, estágio, versão nem governança extreme."
+  }
+}
