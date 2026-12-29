@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-depurador-painel",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:43:36Z",
+  "timestamp": "2026-12-29T15:46:00Z",
   "agent": {
     "id": "cursor-doug-lunet-depurador-painel",
     "kind": "ai-agent"
@@ -45,14 +45,14 @@
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A executar antes do push final."
+      "result": "passed",
+      "evidence": "22/22 PASS (CHK-HANDOFFS incluso)."
     },
     {
-      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates",
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A executar com diff da branch vs main."
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]; components=[ecosystem,lunet2d]."
     }
   ],
   "known_issues": [
