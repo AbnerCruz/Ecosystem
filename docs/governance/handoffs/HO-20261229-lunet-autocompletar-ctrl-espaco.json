@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-autocompletar-ctrl-espaco",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T15:43:35Z",
+  "timestamp": "2026-12-29T15:43:45Z",
   "agent": {
     "id": "cursor-doug-lunet-autocompletar-ctrl-espaco",
     "kind": "ai-agent"
@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-autocompletar-ctrl-espaco-20261229",
   "base_commit": "0232133225f2bc13f67f140fb18eaafb846ec36b",
-  "commit": "7604dc9e6781f069931ae7ff153268af41820d38",
+  "commit": "26ffd29accd7e519710635109af6c20df9058f2c",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1294",
   "files_changed": [
     "apps/lunet2d/src/Lunet.Client/Views/CodeCompletionPopup.cs",
