@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Lunet.Client.Shell;
 using Lunet.Client.Ui;
 using Lunet.Core;
 using Lunet.Git;
@@ -13,7 +14,8 @@ namespace Lunet.Client.Views;
 /// Versões (Git) of the game in the shell (P6), in plain words: what changed since the last version, save a version
 /// with a sentence, and the list of versions with what each one changed. Built on Lunet.Git (no external git). Sending
 /// to and receiving from a remote (GitHub and others) is here too: the address, the account (token in the app's private
-/// storage) and Receber/Enviar.
+/// storage) and Receber/Enviar. Also: local lines (branches), switch with a block when dirty, revert (new commit) and
+/// discard a file — each with confirmation; never rewrite history and never discard without asking.
 /// </summary>
 public sealed class GitView : UserControl
 {
@@ -24,6 +26,8 @@ public sealed class GitView : UserControl
     private readonly string _directory;
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
     private string? _message;
+    private string? _pendingKind;   // switch | revert | discard
+    private string? _pendingTarget; // branch name, commit hex, or file path
 
     public GitView(LunetShell shell, Action close)
     {
@@ -48,6 +52,19 @@ public sealed class GitView : UserControl
 
     public bool IsRepository => GitRepository.IsRepository(_directory);
 
+    /// <summary>Pending confirmation kind (<c>switch</c>, <c>revert</c>, <c>discard</c>), or null.</summary>
+    public string? PendingAction => _pendingKind;
+
+    /// <summary>Target of the pending confirmation (branch, commit hex, or file path).</summary>
+    public string? PendingTarget => _pendingTarget;
+
+    /// <summary>Current line name, or null when HEAD is detached / no repo.</summary>
+    public string? CurrentBranchName => IsRepository ? GitRepository.Open(_directory).CurrentBranch : null;
+
+    /// <summary>Local branches only (no remotes), current first.</summary>
+    public IReadOnlyList<BranchInfo> LocalBranches() =>
+        !IsRepository ? [] : GitRepository.Open(_directory).Branches(includeRemote: false);
+
     public bool Close() { _close(); return true; }
 
     /// <summary>Starts the history (git init with the game's ignore list).</summary>
@@ -70,9 +87,174 @@ public sealed class GitView : UserControl
         config.Save();
         repo.StageAll();
         var id = repo.Commit(message.Trim(), new GitSignature(name.Trim(), email.Trim(), DateTimeOffset.Now));
-        _message = null;
+        var switchAfter = _pendingKind == "switch" ? _pendingTarget : null;
+        ClearPending();
+        _message = "Versão salva.";
+        if (switchAfter is { } branch)
+        {
+            // "commitar antes": after a successful save, finish the blocked switch.
+            if (TrySwitchBranch(branch)) _message = "Versão salva. Linha ativa: " + CurrentBranchName;
+            else _message = "Versão salva.";
+            return id;
+        }
         Refresh();
         return id;
+    }
+
+    /// <summary>Creates a local line from the current tip and switches to it (working tree unchanged).</summary>
+    public void CreateBranch(string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0) throw new ArgumentException("Escreva um nome para a linha (sem espaços).");
+        _shell.SaveAll();
+        var repo = GitRepository.Open(_directory);
+        repo.CheckoutNewBranch(name);
+        AfterTreeChanged("Linha criada e ativa: " + name);
+    }
+
+    /// <summary>
+    /// Switches to an existing local line. When tracked changes would be lost, blocks with a clear warning
+    /// (commit first or cancel) — never discards without a separate confirmation. Returns false when blocked.
+    /// </summary>
+    public bool TrySwitchBranch(string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0) throw new ArgumentException("Informe a linha.");
+        _shell.SaveAll();
+        var repo = GitRepository.Open(_directory);
+        if (name == repo.CurrentBranch)
+        {
+            ClearPending();
+            _message = "Já está nesta linha.";
+            Refresh();
+            return true;
+        }
+        if (HasTrackedPending(repo))
+        {
+            _pendingKind = "switch";
+            _pendingTarget = name;
+            _message = null;
+            Refresh();
+            return false;
+        }
+        try
+        {
+            repo.Checkout(name);
+            ClearPending();
+            AfterTreeChanged("Linha ativa: " + repo.CurrentBranch);
+            return true;
+        }
+        catch (GitException e) when (WouldLoseLocalChanges(e))
+        {
+            _pendingKind = "switch";
+            _pendingTarget = name;
+            _message = null;
+            Refresh();
+            return false;
+        }
+    }
+
+    /// <summary>Asks for confirmation before creating a revert commit for <paramref name="id"/>.</summary>
+    public void RequestRevert(ObjectId id)
+    {
+        _pendingKind = "revert";
+        _pendingTarget = id.Hex;
+        _message = null;
+        Refresh();
+    }
+
+    /// <summary>Asks for confirmation before discarding unstaged changes of <paramref name="path"/>.</summary>
+    public void RequestDiscard(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Informe o arquivo.");
+        _pendingKind = "discard";
+        _pendingTarget = path;
+        _message = null;
+        Refresh();
+    }
+
+    /// <summary>Confirms the pending switch / revert / discard. Never discards without this step.</summary>
+    public void ConfirmPending()
+    {
+        if (_pendingKind is null || _pendingTarget is null) return;
+        var kind = _pendingKind;
+        var target = _pendingTarget;
+        Run(() =>
+        {
+            switch (kind)
+            {
+                case "switch":
+                    ClearPending();
+                    if (!TrySwitchBranch(target))
+                        throw new InvalidOperationException("Ainda há alterações não commitadas. Salve uma versão antes de trocar, ou cancele.");
+                    break;
+                case "revert":
+                    ClearPending();
+                    RevertCommit(ObjectId.Parse(target));
+                    break;
+                case "discard":
+                    ClearPending();
+                    DiscardFile(target);
+                    break;
+            }
+        });
+    }
+
+    /// <summary>Cancels the pending confirmation without changing the repository.</summary>
+    public void CancelPending()
+    {
+        ClearPending();
+        _message = "Cancelado.";
+        Refresh();
+    }
+
+    /// <summary>
+    /// Creates a new commit that undoes <paramref name="id"/> (never rewrites history). On conflict, aborts
+    /// cleanly, warns on <see cref="ShellNotifications"/>, and leaves the repository usable.
+    /// </summary>
+    public ObjectId? RevertCommit(ObjectId id)
+    {
+        _shell.SaveAll();
+        var repo = GitRepository.Open(_directory);
+        var (name, email) = Author(repo);
+        var before = repo.Head;
+        try
+        {
+            var revert = repo.Revert(id, new GitSignature(name, email, DateTimeOffset.Now));
+            AfterTreeChanged("Revertido: novo commit " + revert.Short);
+            return revert;
+        }
+        catch (GitException e)
+        {
+            // Revert throws before mutating the tree when it cannot apply; ensure we stay clean and warn.
+            var after = GitRepository.Open(_directory);
+            var dirty = after.GetStatus().Where(s => s.Staged != FileChange.None || s.Unstaged is FileChange.Modified or FileChange.Deleted).ToList();
+            if (dirty.Count > 0 || after.Head != before)
+            {
+                // Defensive: should not happen with Lunet.Git.Revert; surface loudly if it ever does.
+                _shell.ReportError(ShellNotifications.KindGit, "Revert com conflito",
+                    "O revert não pôde ser concluído e o repositório pode precisar de atenção: " + e.Message,
+                    new ShellNotificationAction("Fechar", () => _shell.Notifications.Dismiss(), "ErrorBannerClose"));
+            }
+            else
+            {
+                _shell.ReportError(ShellNotifications.KindGit, "Não foi possível reverter",
+                    e.Message + " O histórico não foi alterado.",
+                    new ShellNotificationAction("Fechar", () => _shell.Notifications.Dismiss(), "ErrorBannerClose"));
+            }
+            _message = null;
+            Refresh();
+            return null;
+        }
+    }
+
+    /// <summary>Discards unstaged changes of one file (after confirmation). Reloads open documents.</summary>
+    public void DiscardFile(string path)
+    {
+        _shell.SaveAll();
+        var repo = GitRepository.Open(_directory);
+        repo.DiscardChanges(path);
+        AfterTreeChanged("Alterações de " + path + " descartadas.");
     }
 
     public void Refresh()
@@ -88,20 +270,29 @@ public sealed class GitView : UserControl
         GitRepository repo;
         IReadOnlyList<StatusEntry> status;
         IReadOnlyList<CommitInfo> log;
+        IReadOnlyList<BranchInfo> branches;
         try
         {
             _shell.SaveAll();
             repo = GitRepository.Open(_directory);
             status = repo.GetStatus().Where(s => s.Staged != FileChange.None || s.Unstaged != FileChange.None).ToArray();
             log = repo.Head is null ? [] : repo.Log(50);
+            branches = repo.Branches(includeRemote: false);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
         {
             _page.Children.Add(Notice("Não foi possível ler o histórico: " + e.Message, LunetTokens.Color.Danger));
             return;
         }
-        if (_message is { } note) _page.Children.Add(Notice(note, LunetTokens.Color.Success));
-        _page.Children.Add(LunetUi.Text(repo.CurrentBranch is { } branch ? "Linha: " + branch : "", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary));
+        if (_message is { } note) _page.Children.Add(Notice(note, note.StartsWith("Cancel", StringComparison.Ordinal) ? LunetTokens.Color.Info : LunetTokens.Color.Success));
+        var branchLabel = LunetUi.Text(repo.CurrentBranch is { } branch ? "Linha: " + branch : "Linha: (commit solto)", LunetTokens.Type.Caption, LunetTokens.Color.TextTertiary);
+        branchLabel.Name = "CurrentBranch";
+        _page.Children.Add(branchLabel);
+
+        if (_pendingKind is { } pending) PendingSection(pending, repo, status);
+
+        // ---- local lines ----
+        BranchesSection(branches);
 
         // ---- changes and saving a version ----
         _page.Children.Add(Section(status.Count == 0 ? "Nada mudou desde a última versão" : $"Mudanças ({status.Count})"));
@@ -109,8 +300,18 @@ public sealed class GitView : UserControl
         {
             var change = entry.Unstaged != FileChange.None ? entry.Unstaged : entry.Staged;
             var path = entry.Path;
-            _page.Children.Add(Expandable("change:" + path, $"{Badge(change)}  {path}",
+            var row = new DockPanel();
+            if (entry.Unstaged != FileChange.None)
+            {
+                var discard = Named(LunetUi.Button("Descartar", ButtonKind.Ghost, null, () => RequestDiscard(path)), "Discard:" + path);
+                discard.MinHeight = LunetTokens.MinTouch;
+                discard.MinWidth = LunetTokens.MinTouch;
+                DockPanel.SetDock(discard, Dock.Right);
+                row.Children.Add(discard);
+            }
+            row.Children.Add(Expandable("change:" + path, $"{Badge(change)}  {path}",
                 () => SafeDiff(() => repo.DiffWorking(path) is { Length: > 0 } d ? d : repo.DiffStaged(path))));
+            _page.Children.Add(row);
         }
         if (status.Count > 0)
         {
@@ -126,7 +327,8 @@ public sealed class GitView : UserControl
                 _page.Children.Add(LunetUi.Field("Seu nome", nameBox, "Quem assina as versões (fica neste jogo)."));
                 _page.Children.Add(LunetUi.Field("Seu e-mail", emailBox));
             }
-            var save = LunetUi.Button("Salvar versão", ButtonKind.Primary, LunetIcons.Check, () => Run(() =>
+            var saveLabel = _pendingKind == "switch" ? "Salvar versão e trocar" : "Salvar versão";
+            var save = LunetUi.Button(saveLabel, ButtonKind.Primary, LunetIcons.Check, () => Run(() =>
             {
                 var text = message.Text ?? "";
                 var who = nameBox?.Text ?? name;
@@ -134,8 +336,6 @@ public sealed class GitView : UserControl
                 if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Escreva em uma frase o que mudou.");
                 if (string.IsNullOrWhiteSpace(who) || string.IsNullOrWhiteSpace(mail)) throw new ArgumentException("Informe nome e e-mail para assinar a versão.");
                 SaveVersion(text, who, mail);
-                _message = "Versão salva.";
-                Refresh();
             }));
             save.Name = "SaveVersion";
             save.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -148,11 +348,123 @@ public sealed class GitView : UserControl
         foreach (var commit in log)
         {
             var id = commit.Id;
-            _page.Children.Add(Expandable("commit:" + id, $"{commit.Summary}\n{commit.Author.Name} · {commit.Author.When.ToLocalTime():dd/MM/yyyy HH:mm}",
+            var block = new DockPanel();
+            if (commit.Parents.Count == 1)
+            {
+                var revert = Named(LunetUi.Button("Reverter", ButtonKind.Ghost, null, () => RequestRevert(id)), "Revert:" + id.Short);
+                revert.MinHeight = LunetTokens.MinTouch;
+                DockPanel.SetDock(revert, Dock.Right);
+                block.Children.Add(revert);
+            }
+            block.Children.Add(Expandable("commit:" + id, $"{commit.Summary}\n{commit.Author.Name} · {commit.Author.When.ToLocalTime():dd/MM/yyyy HH:mm}",
                 () => SafeDiff(() => string.Join("\n", repo.CommitChanges(id).Select(f => $"{Badge(f.Change)}  {f.Path}")))));
+            _page.Children.Add(block);
         }
 
         RemoteSection(repo);
+    }
+
+    private void PendingSection(string kind, GitRepository repo, IReadOnlyList<StatusEntry> status)
+    {
+        var target = _pendingTarget ?? "";
+        string text = kind switch
+        {
+            "switch" => $"Há alterações não commitadas. Salve uma versão antes de trocar para «{target}», ou cancele. Nada será descartado sem confirmação.",
+            "revert" => $"Criar um novo commit que desfaz «{Summarize(repo, target)}»? O histórico antigo permanece.",
+            "discard" => $"As alterações de «{target}» serão perdidas e não dá para desfazer.",
+            _ => "Confirme a ação.",
+        };
+        _page.Children.Add(Notice(text, LunetTokens.Color.Warning));
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = LunetTokens.Space.S };
+        if (kind is "revert" or "discard" || (kind == "switch" && status.Count == 0))
+        {
+            var okLabel = kind switch { "discard" => "Descartar", "revert" => "Reverter", _ => "Trocar" };
+            var ok = Named(LunetUi.Button(okLabel, kind == "discard" ? ButtonKind.Destructive : ButtonKind.Primary, null, ConfirmPending), "ConfirmPending");
+            ok.MinHeight = LunetTokens.MinTouch;
+            actions.Children.Add(ok);
+        }
+        var cancel = Named(LunetUi.Button("Cancelar", ButtonKind.Ghost, null, CancelPending), "CancelPending");
+        cancel.MinHeight = LunetTokens.MinTouch;
+        actions.Children.Add(cancel);
+        _page.Children.Add(actions);
+    }
+
+    private void BranchesSection(IReadOnlyList<BranchInfo> branches)
+    {
+        _page.Children.Add(Section("Linhas"));
+        var nameBox = Box("ex.: experimento", "", "BranchName");
+        var create = Named(LunetUi.Button("Criar linha", ButtonKind.Secondary, LunetIcons.Plus, () => Run(() => CreateBranch(nameBox.Text ?? ""))), "CreateBranch");
+        create.MinHeight = LunetTokens.MinTouch;
+        var row = new DockPanel();
+        DockPanel.SetDock(create, Dock.Right);
+        create.Margin = new Thickness(LunetTokens.Space.Xs, 0, 0, 0);
+        row.Children.Add(create);
+        row.Children.Add(nameBox);
+        _page.Children.Add(LunetUi.Field("Nova linha a partir da atual", row));
+
+        var list = new StackPanel { Spacing = LunetTokens.Space.Xxs, Name = "BranchList" };
+        if (branches.Count == 0) list.Children.Add(LunetUi.Secondary("Sem linhas ainda: salve a primeira versão."));
+        foreach (var branch in branches)
+        {
+            var captured = branch.Name;
+            var label = (branch.IsCurrent ? "● " : "○ ") + branch.Name + " · " + branch.Id.Short;
+            if (branch.IsCurrent)
+            {
+                var current = LunetUi.Text(label, LunetTokens.Type.Callout, LunetTokens.Color.TextPrimary, FontWeight.SemiBold);
+                current.Name = "BranchCurrent:" + captured;
+                list.Children.Add(current);
+            }
+            else
+            {
+                var switchTo = Named(LunetUi.Button(label, ButtonKind.Ghost, null, () => Run(() =>
+                {
+                    if (!TrySwitchBranch(captured) && PendingAction == "switch")
+                    { /* blocked: pending section shows the warning */ }
+                })), "SwitchBranch:" + captured);
+                switchTo.HorizontalAlignment = HorizontalAlignment.Stretch;
+                switchTo.HorizontalContentAlignment = HorizontalAlignment.Left;
+                switchTo.MinHeight = LunetTokens.MinTouch;
+                list.Children.Add(switchTo);
+            }
+        }
+        _page.Children.Add(list);
+    }
+
+    private void AfterTreeChanged(string success)
+    {
+        _shell.WorkspaceView.ReloadFromDisk();
+        _message = success;
+        Refresh();
+    }
+
+    private void ClearPending()
+    {
+        _pendingKind = null;
+        _pendingTarget = null;
+    }
+
+    private static bool HasTrackedPending(GitRepository repo) =>
+        repo.GetStatus().Any(s => s.Staged != FileChange.None || s.Unstaged is FileChange.Modified or FileChange.Deleted);
+
+    private static bool WouldLoseLocalChanges(GitException e) =>
+        e.Message.Contains("alterações locais", StringComparison.OrdinalIgnoreCase)
+        || e.Message.Contains("não commitadas", StringComparison.OrdinalIgnoreCase);
+
+    private static string Summarize(GitRepository repo, string hex)
+    {
+        if (!ObjectId.TryParse(hex, out var id)) return hex;
+        try { return repo.GetCommit(id).Summary; }
+        catch { return id.Short; }
+    }
+
+    private (string Name, string Email) Author(GitRepository repo)
+    {
+        var account = Account;
+        var name = account.Name.Length > 0 ? account.Name : repo.Config.Get("user", null, "name") ?? "";
+        var email = account.Email.Length > 0 ? account.Email : repo.Config.Get("user", null, "email") ?? "";
+        if (name.Length == 0 || email.Length == 0)
+            throw new ArgumentException("Informe nome e e-mail (conta ou ao salvar uma versão) para assinar o revert.");
+        return (name, email);
     }
 
     // ---------- Sending and receiving (remote) ----------

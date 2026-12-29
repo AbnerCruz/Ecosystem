@@ -532,6 +532,105 @@ public sealed class LunetClientGitTests
         }
         finally { TempDirectory.Delete(root); }
     }
+
+    [Fact]
+    public void Versions_CreateAndSwitchBranch_BlockWhenDirty_RevertDiscardAndConflictAbort()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-git-lines-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(root);
+                var window = new Window { Width = 320, Height = 720, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var git = shell.WorkspaceView.OpenGit();
+                git.Start();
+                var dir = shell.Workspace.Project!.Directory;
+                var entry = shell.Workspace.Project.Manifest.EntryPoint;
+                git.SaveVersion("base", "Ana", "ana@example.com");
+
+                // (1) current branch + create/switch local lines
+                Assert.Equal("main", git.CurrentBranchName);
+                git.CreateBranch("experimento");
+                Assert.Equal("experimento", git.CurrentBranchName);
+                Assert.Contains(git.LocalBranches(), b => b.Name == "main" && !b.IsCurrent);
+                Assert.Contains(git.LocalBranches(), b => b.Name == "experimento" && b.IsCurrent);
+                Assert.True(git.TrySwitchBranch("main"));
+                Assert.Equal("main", git.CurrentBranchName);
+                Assert.True(File.Exists(Path.Combine(dir, entry)));
+
+                // (2) dirty switch blocked — commit first or cancel; never discard silently
+                File.AppendAllText(Path.Combine(dir, entry), "\n// sujo");
+                Assert.False(git.TrySwitchBranch("experimento"));
+                Assert.Equal("switch", git.PendingAction);
+                Assert.Equal("experimento", git.PendingTarget);
+                Assert.Equal("main", git.CurrentBranchName);
+                Assert.Contains("// sujo", File.ReadAllText(Path.Combine(dir, entry)));
+                git.CancelPending();
+                Assert.Null(git.PendingAction);
+                Assert.False(git.TrySwitchBranch("experimento"));
+                Assert.Equal("switch", git.PendingAction);
+                git.SaveVersion("guarda o sujo", "Ana", "ana@example.com"); // finishes the pending switch
+                Assert.Equal("experimento", git.CurrentBranchName);
+                Assert.Null(git.PendingAction);
+                Assert.DoesNotContain("// sujo", File.ReadAllText(Path.Combine(dir, entry))); // experimento tip is still "base"
+
+                // Stay on a line with a non-root tip to exercise revert (one parent).
+                Assert.True(git.TrySwitchBranch("main"));
+                Assert.Contains("// sujo", File.ReadAllText(Path.Combine(dir, entry)));
+
+                // (3) simple revert → new commit, history kept; editors reloaded from disk
+                var tip = Lunet.Git.GitRepository.Open(dir).Log(1)[0];
+                Assert.Equal("guarda o sujo", tip.Summary);
+                git.RequestRevert(tip.Id);
+                Assert.Equal("revert", git.PendingAction);
+                git.ConfirmPending();
+                var afterRevert = Lunet.Git.GitRepository.Open(dir);
+                Assert.StartsWith("Reverter", afterRevert.Log(1)[0].Summary);
+                Assert.DoesNotContain("// sujo", File.ReadAllText(Path.Combine(dir, entry)));
+                Assert.Empty(afterRevert.GetStatus());
+
+                // (4) discard file with confirmation
+                File.AppendAllText(Path.Combine(dir, entry), "\n// rascunho");
+                git.Refresh();
+                git.RequestDiscard(entry);
+                Assert.Equal("discard", git.PendingAction);
+                git.CancelPending();
+                Assert.Contains("// rascunho", File.ReadAllText(Path.Combine(dir, entry)));
+                git.RequestDiscard(entry);
+                git.ConfirmPending();
+                Assert.DoesNotContain("// rascunho", File.ReadAllText(Path.Combine(dir, entry)));
+                Assert.Empty(Lunet.Git.GitRepository.Open(dir).GetStatus());
+
+                // (5) revert conflict → abort clean + ShellNotifications banner
+                File.AppendAllText(Path.Combine(dir, entry), "\n// A");
+                git.SaveVersion("muda A", "Ana", "ana@example.com");
+                File.AppendAllText(Path.Combine(dir, entry), "\n// B");
+                git.SaveVersion("muda B", "Ana", "ana@example.com");
+                var older = Lunet.Git.GitRepository.Open(dir).Log(5).First(c => c.Summary == "muda A");
+                var head = Lunet.Git.GitRepository.Open(dir).Head;
+                Assert.Null(git.RevertCommit(older.Id));
+                Assert.Equal(ShellNotifications.KindGit, shell.Notifications.Current?.Kind);
+                Assert.Contains("reverter", shell.Notifications.Current!.Title, StringComparison.OrdinalIgnoreCase);
+                var clean = Lunet.Git.GitRepository.Open(dir);
+                Assert.Equal(head, clean.Head);
+                Assert.Empty(clean.GetStatus());
+                Assert.Equal("", Git(dir, "status", "--porcelain").Trim());
+
+                window.Close();
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+                TempDirectory.Delete(root);
+            }
+        }
+    }
 }
 
 /// <summary>A5: the particles Studio in the shell.</summary>
