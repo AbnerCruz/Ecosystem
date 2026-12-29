@@ -41,25 +41,29 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo -- --filter-class Lunet.Tests.SecretVaultTests",
       "kind": "automated",
       "result": "passed",
-      "evidence": "36 passaram, 1 skip (cofre real ausente neste runner)."
+      "evidence": "36 passaram, 1 skip (cofre real ausente neste runner).",
+      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
     },
     {
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "failed",
-      "evidence": "1815 passaram, 1 skip, 2 falhas de latência (TypingLatencyTests, IdePersistenceTests) — flake pré-existente."
+      "evidence": "1815 passaram, 1 skip, 2 falhas de latência (TypingLatencyTests, IdePersistenceTests) — flake pré-existente.",
+      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "A preencher."
+      "result": "passed",
+      "evidence": "22/22 PASS",
+      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "pending",
-      "evidence": "A preencher."
+      "evidence": "A preencher.",
+      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
     }
   ],
   "known_issues": [
