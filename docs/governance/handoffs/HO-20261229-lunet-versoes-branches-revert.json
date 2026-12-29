@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261229-lunet-versoes-branches-revert",
   "category": "HANDOFF",
-  "timestamp": "2026-12-29T20:51:12Z",
+  "timestamp": "2026-12-29T21:12:17Z",
   "agent": {
     "id": "cursor-cloud",
     "kind": "ai-agent"
@@ -12,23 +12,26 @@
   "state": "review",
   "branch": "doug/lunet-versoes-branches-revert-20261229",
   "base_commit": "bfe1ac192ce0eb3a200a728220d5e93bea0bc6ac",
-  "commit": null,
+  "commit": "c6e7266b146a3a5465d4c9fc33537960f3145375",
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1308",
   "files_changed": [
-    "apps/lunet2d/src/Lunet.Client/Views/GitView.cs",
+    "apps/lunet2d/docs/guides/git.md",
     "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/GitView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Git/GitRepository.WorkingTree.cs",
     "apps/lunet2d/tests/Lunet.Tests/GitTests.cs",
     "apps/lunet2d/tests/Lunet.Tests/LunetClientSpriteTests.cs",
     "docs/governance/handoffs/HO-20261229-lunet-versoes-branches-revert.json"
   ],
   "work_completed": [
-    "FATO OBSERVADO: no painel Versões (`GitView` em Lunet.Client) o usuário vê a linha atual (`CurrentBranch`) e a lista de linhas locais (`BranchList`), pode criar linha a partir da atual (`CreateBranch`/`BranchName`) e trocar (`SwitchBranch:<nome>`).",
-    "FATO OBSERVADO: troca com alterações rastreadas pendentes é bloqueada com aviso claro; opções Commitar antes (Salvar versão e trocar) ou Cancelar (`CancelPending`); nunca descarta sem confirmação separada.",
-    "FATO OBSERVADO: Reverter cria commit novo via `Lunet.Git.GitRepository.Revert` (não reescreve histórico), com confirmação (`ConfirmPending`); conflito aborta limpo, avisa no banner (`ShellNotifications.KindGit`) e mantém HEAD/status limpos.",
-    "FATO OBSERVADO: Descartar alterações de um arquivo exige confirmação (`RequestDiscard`/`ConfirmPending`); após troca ou revert, `SaveAll` + `WorkspaceView.ReloadFromDisk`.",
-    "FATO OBSERVADO: UI só em Lunet.Client (ADD-0036). Sem tocar GitAccount/FileSecretVault, MainActivity/GitPanel Android, ROADMAP, AgentsChat, integration-policy, Check, integrator, keystores. Names da jornada CI preservados (StartHistory, SaveVersion, VersionMessage, Remote*, Account*).",
-    "FATO OBSERVADO: testes headless com repo Git temporário real — GitTests (branch/checkout/refuse/discard/revert/conflito limpo) + LunetClientGitTests.Versions_CreateAndSwitchBranch_BlockWhenDirty_RevertDiscardAndConflictAbort (320 dp). Suite Lunet.Tests 1750/1750.",
-    "INFERÊNCIA: merge/pull com conflito permanece fora de escopo (outra frente); a biblioteca Lunet.Git já cobria a lógica; a lacuna era a casca Avalonia.",
+    "FATO OBSERVADO: no painel Versões (GitView em Lunet.Client) aparecem a linha atual e a lista de linhas locais; é possível criar uma linha a partir da atual e trocar de linha.",
+    "FATO OBSERVADO: com qualquer mudança não commitada, a troca é bloqueada e oferece «Salvar versão antes» ou «Cancelar». Depois de salvar a versão, a troca é concluída. Nada é descartado nesse fluxo.",
+    "FATO OBSERVADO: reverter pede confirmação e cria um commit novo. Em conflito, o revert é abortado sem alterar HEAD nem arquivos e o motivo aparece no banner (ShellNotifications.KindGit). Falha de E/S durante o revert restaura os arquivos tocados.",
+    "FATO OBSERVADO: descartar as alterações de um arquivo pede confirmação e devolve o arquivo ao estado da última versão.",
+    "FATO OBSERVADO: antes de trocar, reverter ou descartar, TrySaveAll grava o que está aberto e interrompe a operação se falhar. Depois, os documentos abertos são relidos do disco e a página Recursos é invalidada; os Studios leem o disco ao abrir.",
+    "FATO OBSERVADO: confirmações ficam fixas no topo do painel. Reconciliado com a main (#1302), mantendo KindClone e KindGit. UI nova só em Lunet.Client; segredos Git e GitPanel Android intocados; Names existentes preservados.",
+    "INFERÊNCIA: a biblioteca Lunet.Git já cobria a lógica principal; a lacuna era a casca Avalonia.",
     "PROPOSTA: nenhuma mudança de direção; fatia P6 Versões, routine."
   ],
   "verification": [
@@ -36,26 +39,28 @@
       "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "79a450faab4ad5bb25d0c3bc22d617a521515adc",
-      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → 1750 passed, 0 failed (inclui GitTests + LunetClientGitTests). SDK 10.0.405."
+      "tested_commit": "c6e7266b146a3a5465d4c9fc33537960f3145375",
+      "evidence": "cd apps/lunet2d && dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo → 1754 passed, 0 failed. SDK 10.0.405. Fluxo do painel exercido por cliques a 320 e 1280 dp."
     },
     {
       "check": "dotnet run tests/consistency/Check.cs",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "79a450faab4ad5bb25d0c3bc22d617a521515adc",
+      "tested_commit": "c6e7266b146a3a5465d4c9fc33537960f3145375",
       "evidence": "22/22 PASS"
     },
     {
       "check": "integration-gates",
       "kind": "automated",
       "result": "passed",
-      "tested_commit": "79a450faab4ad5bb25d0c3bc22d617a521515adc",
+      "tested_commit": "c6e7266b146a3a5465d4c9fc33537960f3145375",
       "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root . --combined-root . --files <lista> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
     }
   ],
   "known_issues": [
     "FATO OBSERVADO: testes headless/CI ≠ validação no aparelho (ADD-0035 / NN-017). Toque, layout 320 dp real e fluxo Versões no Android não foram exercidos neste ambiente.",
+    "FATO OBSERVADO: só versões com um pai podem ser revertidas; a primeira versão e commits de merge ficam sem a ação.",
+    "FATO OBSERVADO: o manifesto lunet.json carregado em memória ao abrir o jogo não é relido após troca de linha; mudanças nele valem ao reabrir o jogo.",
     "INFERÊNCIA: flake conhecido do APK `geometria=plano` pode exigir um redisparo com commit vazio; repetição = investigar como regressão."
   ],
   "blockers": [],
@@ -97,7 +102,7 @@
     },
     {
       "id": "NN-018",
-      "evidence": "1750 testes e Check 22/22 registrados; sem alegar aparelho."
+      "evidence": "1754 testes e Check 22/22 registrados; sem alegar aparelho."
     }
   ],
   "reuse_assessment": [
