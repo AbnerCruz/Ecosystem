@@ -1,0 +1,425 @@
+using System.Net;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Ecosystem.Identity.Client;
+using static Mai.Client.Elements;
+
+namespace Mai.Client;
+
+public sealed partial class MainView : UserControl, IDisposable
+{
+    private readonly Identity? _identity;
+    private readonly CancellationTokenSource _end = new();
+    private readonly DispatcherTimer _timer = new();
+    private readonly TextBox _search = Input("Search","Buscar conversas e pessoas");
+    private readonly StackPanel _rows = new();
+    private readonly ScrollViewer _list;
+    private readonly Grid _home;
+    private readonly Button _refresh = Icon("Reload","Atualizar conversas",Renew);
+    private readonly TextBlock _notice = Label("",14,Error,wrap:true);
+    private IReadOnlyList<MessagesInbox.Entry> _entries => _inbox?.Entries ?? [];
+    private ThreadView? _thread;
+    private MessagesInbox? _inbox;
+    private bool _active = true, _started, _disposed, _busy;
+    private int _delay = 5;
+    private bool _reconnecting;
+    private int _reconnectDelay=2;
+    private long _generation;
+
+    public MainView(string? instance, IRefreshTokenStore store, Func<Uri,CancellationToken,Task<Uri>> browser)
+        : this(instance,store,browser,null) { }
+
+    internal MainView(string? instance, IRefreshTokenStore store, Func<Uri,CancellationToken,Task<Uri>> browser,
+        HttpMessageHandler? transport)
+    {
+        if (OperatingSystem.IsAndroid()) TopLevel.SetAutoSafeAreaPadding(this,false);
+        Background = Brushes.White;
+        Foreground = Ink;
+        if (instance != null)
+        {
+            try { _identity = new Identity(instance,store,browser,transport); }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            { Content = Welcome("Não foi possível abrir a sessão protegida.",null); }
+        }
+        var account = Icon("Account","Conta Abi",Person);
+        account.Background = Tint;
+        account.Click += (_,_) => Account();
+        _startRoom.IsVisible=false;
+        _startRoom.Background=Tint;
+        _startRoom.Click+=async (_,_)=>await NewRoomAsync();
+        var header = Row("*,Auto,Auto,Auto",Label("Conversas",24,bold:true),_startRoom,_refresh,account);
+        header.Margin = new(20,16,14,14);
+        _refresh.Click += async (_,_) => await RefreshAsync();
+        _search.Background = Surface;
+        _search.Margin = new(16,0,16,10);
+        _search.PropertyChanged += (_,e) => { if (e.Property == TextBox.TextProperty) Render(); };
+        _list = new ScrollViewer { Content=_rows };
+        _notice.Margin = new(20,6);
+        _notice.IsVisible = false;
+        _filters.Children.Add(_all);
+        _filters.Children.Add(_orders);
+        _filters.Children.Add(_unsent);
+        foreach(var button in new[]{_all,_orders,_unsent}) button.Padding=new(10,6);
+        _unsent.Click+=(_,_)=>SelectOrders(false,true);
+        _all.Click+=(_,_)=>SelectOrders(false);
+        _orders.Click+=(_,_)=>SelectOrders(true);
+        _home = Column("Auto,Auto,Auto,Auto,*",header,_search,_filters,_notice,_list);
+        _timer.Tick += async (_,_) =>
+        {
+            _timer.Stop();
+            if (_busy || !_active || _disposed) return;
+            if (_reconnecting) await ConnectAsync(false);
+            else if (_thread != null) await _thread.UpdateAsync();
+            else if (Content == _home) await RefreshAsync();
+        };
+        Loaded += async (_,_) =>
+        {
+            if (_started || _disposed) return;
+            _started=true;
+            if (_identity != null) await ConnectAsync(false);
+            else Content ??= Welcome("Esta edição ainda não tem uma conexão autorizada com a Conta Abi. Conversas, planos pessoais e gestão de missões estão indisponíveis.",null);
+        };
+        DetachedFromVisualTree += (_,_) => { StopViewport(); _timer.Stop(); };
+        AttachedToVisualTree += (_,_) => { StartViewport(); if (_started) Arm(true); };
+    }
+
+    private Control Welcome(string? status, string? action)
+    {
+        var stack = new StackPanel { Spacing=16, MaxWidth=360, Margin=new(28), VerticalAlignment=VerticalAlignment.Center };
+        stack.Children.Add(Label("Mai",40,Accent,true));
+        stack.Children.Add(Label("Suas conversas",24,bold:true));
+        if (status != null) stack.Children.Add(Label(status,16,Muted,wrap:true));
+        if (action != null)
+        {
+            var enter = ActionButton(_reconnecting ? "Reconnect" : "Connect",action,true);
+            enter.HorizontalAlignment=HorizontalAlignment.Stretch;
+            enter.Click += async (_,_) => await ConnectAsync(!_reconnecting);
+            stack.Children.Add(enter);
+        }
+        return new ScrollViewer { Content=stack };
+    }
+
+    private async Task ConnectAsync(bool interactive)
+    {
+        if (_busy || _identity == null || _disposed) return;
+        _timer.Stop();
+        _busy = true;
+        _reconnecting=false;
+        if (Content is not Control { Name:"WaitingForConnection" } waiting)
+            Content = Welcome("Conectando…",null);
+        else waiting.IsEnabled=false;
+        try
+        {
+            _inbox = await _identity.ConnectAsync(interactive,_end.Token);
+            if (_disposed) return;
+            _reconnectDelay=2;
+            Content = _home;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            if (_disposed) return;
+            // Retry only an existing session. Never reopen the browser, retry a
+            // submitted message or show private drafts before fresh authorization.
+            if (_identity.HasSession && e is (HttpRequestException { StatusCode: null or HttpStatusCode.RequestTimeout or
+                HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError } or
+                OperationCanceledException or SessionException { Code:"issuer_unavailable" }))
+            {
+                _reconnecting=true;
+                if (Content is Control { Name:"WaitingForConnection" } retry) retry.IsEnabled=true;
+                else
+                {
+                    var standby=Welcome("Aguardando conexão. A Mai tentará novamente.","Tentar agora");
+                    standby.Name="WaitingForConnection";
+                    Content=standby;
+                }
+                Arm(false);
+                return;
+            }
+            var status = e switch {
+                UnauthorizedAccessException when !interactive => null,
+                UnauthorizedAccessException => "A Conta Abi não confirmou acesso a Mensagens.",
+                SessionException { Code: "invalid_grant" } => "Sessão encerrada.",
+                _ => "Não foi possível conectar. Tente novamente."
+            };
+            Content=Welcome(status,"Entrar com a Conta Abi");
+            return;
+        }
+        finally { _busy = false; }
+        await RefreshAsync();
+    }
+
+    private void Account()
+    {
+        if (_inbox == null || _disposed) return;
+        _timer.Stop();
+        StopSummaries();
+        _generation++;
+        var back = Icon("Back","Voltar",BackPath);
+        back.Click += (_,_) => Back();
+        var logout = ActionButton("Logout","Sair neste aparelho");
+        logout.Foreground = Error;
+        var note = Label(_inbox.Drafts.HasPlans ? "Sair apaga os planos e rascunhos deste aparelho. Para salvar planos e textos, abra Cópias pessoais nos dados de cada conversa." : "Sair apaga os rascunhos. Para salvar o texto de uma mensagem, abra Cópias pessoais nos dados da conversa.",14,Muted,wrap:true);
+        note.IsVisible = _inbox.Drafts.HasPlans || _inbox.Drafts.HasStoredDrafts || _entries.Any(e => _inbox.Open(e).HasDraft) || _inbox.Drafts.PendingRoom!=null;
+        logout.Click += async (_,_) => await ExitAsync(true);
+        Content = new ScrollViewer { Content=new StackPanel { Margin=new(16),Spacing=16,Children={
+            Row("Auto,*",back,Label("Conta Abi",23,bold:true)),
+            Label("Mensagens",17,bold:true), note, logout } } };
+    }
+
+    internal async Task ExitAsync(bool requested)
+    {
+        if (_disposed || _identity == null || _inbox == null) return;
+        _generation++;
+        _timer.Stop();
+        StopSummaries();
+        _thread?.Dispose();
+        _thread=null;
+        _startRoom.IsVisible=false;
+        _requests=[];
+        _draftsOnly=_ordersOnly=false;
+        _search.PlaceholderText="Buscar conversas e pessoas";
+        AutomationProperties.SetName(_search,_search.PlaceholderText);
+        _rows.Children.Clear();
+        _inbox.Dispose();
+        _inbox=null;
+        _search.Text="";
+        _notice.IsVisible=false;
+        _busy=true;
+        Content=Welcome("Encerrando sessão…",null);
+        string? reason = requested ? null : "O acesso a Mensagens foi encerrado.";
+        try { await _identity.SignOutAsync(); }
+        catch (SessionException e) when (e.Code=="remote_revocation_unconfirmed")
+        { reason="Você saiu neste aparelho. O servidor não confirmou a revogação."; }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        { reason="Não foi possível confirmar a saída segura."; }
+        if (!_disposed) Content=Welcome(reason,"Entrar com a Conta Abi");
+        _busy=false;
+    }
+
+    internal async Task LeaveDeniedRoomAsync(ThreadView caller,string room)
+    {
+        if (_disposed || _thread!=caller || _inbox==null) return;
+        _generation++;
+        _thread.Dispose();
+        _thread=null;
+        _inbox.Hide(room);
+        _requests=[];
+        Content=_home;
+        Render();
+        await RefreshAsync();
+    }
+
+    public bool Back()
+    {
+        if (_disposed || _inbox == null) return false;
+        if (Content == _home)
+        {
+            if (string.IsNullOrEmpty(_search.Text))
+            {
+                if (!_ordersOnly && !_draftsOnly) return false;
+                SelectOrders(false);
+                return true;
+            }
+            _search.Text="";
+            return true;
+        }
+        CloseCreation();
+        if (_thread?.DismissOverlay()==true) return true;
+        _generation++;
+        if (_thread?.Checkpoint()==false) return true;
+        _thread?.Dispose();
+        _thread=null;
+        _requests=[];
+        Content=_home;
+        Render();
+        _ = RefreshAsync();
+        return true;
+    }
+
+    internal bool InForeground => _active && !_disposed;
+    internal long LastSequence(string room) => _inbox?.Preview(room).Sequence ?? 0;
+
+    public void SetActive(bool active)
+    {
+        _active=active;
+        if(active) _thread?.ResumePicker();
+        if (!active) { StopSummaries(); _timer.Stop(); _thread?.Suspend(); }
+        else if (_reconnecting) _ = ConnectAsync(false);
+        else if (_thread != null) _ = _thread.UpdateAsync();
+        else if (Content==_home) _ = RefreshAsync();
+    }
+
+    internal void Arm(bool changed,bool reading=false)
+    {
+        _timer.Stop();
+        _delay = reading ? 60 : changed ? 5 : Math.Min(60,_delay*2);
+        if (_disposed || !_active || !IsLoaded ||
+            (!_reconnecting && (_inbox == null || (_thread==null && Content!=_home)))) return;
+        _timer.Interval=TimeSpan.FromSeconds(_reconnecting ? _reconnectDelay : _delay);
+        if (_reconnecting) _reconnectDelay=Math.Min(60,_reconnectDelay*2);
+        _timer.Start();
+    }
+
+    internal static bool Denied(Exception e) => e is UnauthorizedAccessException or SessionException { Code: "invalid_grant" or "local_session_clear_failed" or "local_session_write_failed" } or
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
+
+    internal async Task RefreshAsync()
+    {
+        if (_busy || _inbox == null || _disposed || Content != _home) return;
+        _startRoom.IsEnabled=false;
+        _timer.Stop();
+        _refresh.IsEnabled=false;
+        var generation = _generation;
+        _busy=true;
+        var changed=false;
+        try
+        {
+            var prior=_entries;
+            var previous=prior.Select(e=>_inbox!.Preview(e.Id)).ToArray();
+            var entries=await _inbox.ListAsync(_end.Token,()=>generation==_generation && !_disposed && Content==_home);
+            if (generation != _generation || _disposed) return;
+            // Discard stale cards before the next await, even if the secondary
+            // task-status query is slow. Card clicks also check current membership.
+            bool rosterChanged=!prior.SequenceEqual(entries);
+            if (rosterChanged) { StopSummaries(); _requests=[]; }
+            _inbox.Drafts.Restore(_inbox,entries);
+            _inbox.ResolveManagement(Management);
+            var canStart=_inbox.OffersCreation || CreationFor(_inbox)!=null;
+            bool creationChanged=_startRoom.IsVisible!=canStart;
+            _startRoom.IsVisible=canStart;
+            AutomationProperties.SetName(_startRoom,_inbox.Drafts.PendingRoom!=null?"Retomar criação":_inbox.OffersCreation?"Nova conversa":"Criar organização");
+            if (rosterChanged && prior.Count>0) Render();
+            Request[] orders=[];
+            bool failed=false;
+            try { orders=await CurrentAsync(_inbox,entries,_end.Token); }
+            catch(Exception e) when(!Denied(e) && e is not OutOfMemoryException) { failed=true; }
+            if (generation != _generation || _disposed) return;
+            changed = creationChanged || !orders.SequenceEqual(_requests) || rosterChanged ||
+                !previous.SequenceEqual(entries.Select(e=>_inbox!.Preview(e.Id)));
+            if (!orders.SequenceEqual(_requests)) StopSummaries();
+            if (!failed) _inbox.Drafts.RetainVisible(orders.Select(r=>r.Update));
+            _requests=orders;
+            _notice.IsVisible=failed;
+            if (failed) _notice.Text="Não foi possível atualizar os pedidos.";
+            if (changed || _rows.Children.Count==0) Render();
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            if (_disposed || generation != _generation) return;
+            if (Denied(e)) await ExitAsync(false);
+            else
+            {
+                StopSummaries();
+                _requests=[];
+                Render();
+                _notice.Text="Não foi possível atualizar as conversas.";
+                _notice.IsVisible=true;
+            }
+        }
+        finally
+        {
+            if (_inbox != null && !_disposed)
+            {
+                _busy=false;
+                _startRoom.IsEnabled=true;
+                _refresh.IsEnabled=true;
+                if (Content==_home) Arm(changed || _requests.Any(r=>Request.Active(r.Run.State)));
+            }
+        }
+    }
+
+    private void Render()
+    {
+        if (_inbox == null || Content != _home) return;
+        _rows.Children.Clear();
+        ShowFilters();
+        if (_ordersOnly) { RenderOrders(); return; }
+        var unseen=_requests.Where(_inbox.Drafts.Unseen).ToLookup(r=>r.Entry.Id);
+        foreach (var entry in _entries.OrderByDescending(e=>_inbox.Drafts.Pinned(e.Id)))
+        {
+            var state = _inbox.Open(entry);
+            var preview = _inbox.Preview(entry.Id);
+
+            var draft = state.HasDraft;
+            if (_draftsOnly && !draft) continue;
+            bool pinned=_inbox.Drafts.Pinned(entry.Id);
+            var summary=state.Pdf?.Name ?? (string.IsNullOrWhiteSpace(state.Draft) ? state.Quote?.Body : state.Draft);
+            var body = draft ? (state.Pending != null ? "Sem confirmação · " : "Rascunho · ")+summary :
+                state.Last != null && state.Last.Sequence >= preview.Sequence ? state.Last.Body : preview.Body ?? entry.Participants;
+            if (!Matches(entry.Title+" "+entry.Participants+" "+body,_search.Text ?? "")) continue;
+            var count = state.Seen>0 ? Math.Max(0,preview.Sequence-state.Seen) : 0;
+            var newer=count>0;
+            var title=Label(entry.Title,17,bold:true);
+            var time=Label(When(preview.At),13,newer ? Accent : Muted,newer);
+            var snippet=Label(SharedConversation.Excerpt(body),15,draft || newer ? Accent : Muted);
+            var badge = new Border {Name="NewCount",Background=Accent,CornerRadius=new(11),
+                MinWidth=22,Padding=new(6,2),IsVisible=newer,
+                Child=Label(count>99 ? "99+" : count.ToString(),12,Brushes.White,true)};
+            var head=pinned ? Row("Auto,*,Auto",Glyph(PinPath,Accent,14),title,time) : Row("*,Auto",title,time);
+            var lines = new StackPanel { Spacing=4,Children={head,Row("*,Auto",snippet,badge)} };
+            var updates = newer ? count==1 ? "Uma nova mensagem. " : count+" novas mensagens. " : "";
+            if (unseen[entry.Id].FirstOrDefault() is {} fresh)
+            {
+                var total=unseen[entry.Id].Count();
+                var notice=total>1 ? "Pedidos atualizados" :
+                    "Pedido "+Request.Status(fresh.Run.State).ToLowerInvariant();
+                var update=Label(notice,13,total==1 && fresh.Run.State=="failed" ? Error : Accent,true);
+                update.Name="OrderNotice";
+                lines.Children.Add(update);
+                updates+=total>1 ? $"{total} pedidos atualizados. " : notice+". ";
+            }
+            var open = ActionButton("Conversation",entry.Title+". "+(pinned ? "Fixada. " : "")+updates+snippet.Text);
+            open.HorizontalAlignment=HorizontalAlignment.Stretch;
+            open.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            open.Padding=new(18,14);
+            open.Content=Row("Auto,*",Avatar(entry.Title), lines);
+            open.Click += (_,_) => OpenRoom(entry);
+            _rows.Children.Add(open);
+        }
+        if (_rows.Children.Count==0)
+        {
+            var text=_entries.Count==0 ? "As conversas em que você participar aparecerão aqui." :
+                _draftsOnly ? "Nenhum rascunho encontrado." : "Nenhuma conversa encontrada.";
+            var empty=Label(text,16,Muted,wrap:true);
+            empty.Margin=new(20,30);
+            _rows.Children.Add(empty);
+            if(_entries.Count==0 && !_startRoom.IsVisible && !_draftsOnly && string.IsNullOrWhiteSpace(_search.Text))
+                _rows.Children.Add(Label("Esta conta ainda não pode criar conversas ou organizações aqui.",15,Muted,wrap:true));
+            if(_entries.Count==0 && !_draftsOnly && string.IsNullOrWhiteSpace(_search.Text) && _startRoom.IsVisible)
+            {
+                var start=ActionButton("EmptyNewRoom",_inbox.OffersCreation?"Nova conversa":"Criar organização",true);
+                start.Margin=new(20,0);
+                start.MinHeight=48;
+                start.Click+=async (_,_)=>await NewRoomAsync();
+                _rows.Children.Add(start);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed=true;
+        StopViewport();
+        CloseCreation();
+        StopSummaries();
+        _timer.Stop();
+        _thread?.Checkpoint();
+        _thread?.Dispose();
+        _end.Cancel();
+        _identity?.Dispose();
+        _startRoom.IsVisible=false;
+        _requests=[];
+        _draftsOnly=_ordersOnly=false;
+        _search.PlaceholderText="Buscar conversas e pessoas";
+        AutomationProperties.SetName(_search,_search.PlaceholderText);
+        _rows.Children.Clear();
+        Content=null;
+        _end.Dispose();
+    }
+}

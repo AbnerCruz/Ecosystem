@@ -1,0 +1,175 @@
+using System.Text;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using static Mai.Client.Elements;
+
+namespace Mai.Client;
+
+internal sealed record TextAttachment(string Name, string Body,PdfPart? File=null)
+{
+    internal const int ByteLimit=64*1024;
+    private static readonly UTF8Encoding Utf8=new(false,true);
+
+    internal static async Task<TextAttachment> ReadAsync(string name,Stream stream,CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length>120 ||
+            name.Any(c=>char.IsControl(c) || c is '/' or '\\' or ':' or '\u2028' or '\u2029' ||
+                char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format) ||
+            !(name.EndsWith(".txt",StringComparison.OrdinalIgnoreCase) ||
+              name.EndsWith(".md",StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException();
+        // Android content providers need not provide Length, Seek or a path.
+        var buffer=new byte[ByteLimit+1];
+        int used=0;
+        while (used<buffer.Length)
+        {
+            int read=await stream.ReadAsync(buffer.AsMemory(used),token);
+            if (read==0) break;
+            used+=read;
+        }
+        token.ThrowIfCancellationRequested();
+        if (used>ByteLimit) throw new InvalidDataException();
+        var body=Utf8.GetString(buffer,0,used).TrimStart('\uFEFF');
+        if (string.IsNullOrWhiteSpace(body) || body.Any(c=>char.IsControl(c) && c is not ('\r' or '\n' or '\t')))
+            throw new InvalidDataException();
+        return new(name,body);
+    }
+
+    internal static async Task<TextAttachment?> PickAsync(IStorageProvider storage,CancellationToken token,bool pdf)
+    {
+        var types=new List<FilePickerFileType> {new("Texto ou Markdown") {
+            Patterns=["*.txt","*.md"],MimeTypes=["text/plain","text/markdown","text/x-markdown"] }};
+        if (pdf) types.Add(new("PDF"){ Patterns=["*.pdf"],MimeTypes=["application/pdf"] });
+        var selection=await storage.OpenFilePickerAsync(new FilePickerOpenOptions {
+            Title="Escolher documento",AllowMultiple=false,FileTypeFilter=types});
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            if (selection.Count!=1) return null;
+            var file=selection[0];
+            await using var input=await file.OpenReadAsync();
+            if (pdf && file.Name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase))
+            {
+                var part=await PdfPart.LoadAsync(file.Name,input,token);
+                return new(file.Name,$"PDF · {(part.Bytes.Length+1023)/1024} KB",part);
+            }
+            return await ReadAsync(file.Name,input,token);
+        }
+        finally { foreach(var file in selection) file.Dispose(); }
+    }
+}
+
+public sealed partial class MainView
+{
+    internal Func<CancellationToken,Task<TextAttachment?>>? SelectText { get; init; }
+}
+
+internal sealed partial class ThreadView
+{
+    private readonly Button _attach=Icon("Attach","Anexar texto ou Markdown",
+        "M16 7 L8 15 A2.1 2.1 0 0 0 11 18 L20 9 A4.2 4.2 0 0 0 14 3 L4 13 A6 6 0 0 0 13 22 L21 14");
+    private readonly Grid _preview=new() { Background=Brushes.White,IsVisible=false };
+    private bool _choosing;
+
+    private void UpdateAttach()
+    {
+        _attach.IsVisible=_host.SelectText!=null || TopLevel.GetTopLevel(this)?.StorageProvider.CanOpen==true;
+        var label=CanAttachPdf ? "Anexar texto, Markdown ou PDF" : "Anexar texto ou Markdown";
+        AutomationProperties.SetName(_attach,label);
+        ToolTip.SetTip(_attach,label);
+        _attach.IsEnabled=_state.Pdf==null && _ready && !_sending && !_choosing && !_confirmedUnsaved && _state.Pending==null;
+    }
+
+    private void ClosePreview()
+    {
+        _preview.IsVisible=false;
+        _preview.Children.Clear();
+        _chat.IsVisible=true;
+    }
+
+    private async Task PickTextAsync()
+    {
+        if (!_attach.IsEnabled || _disposed || !Flush()) return;
+        var token=_close.Token;
+        _choosing=true;
+        UpdateAttach();
+        try
+        {
+            var data=await (_host.SelectText!=null ? _host.SelectText(token) :
+                TextAttachment.PickAsync(TopLevel.GetTopLevel(this)!.StorageProvider,token,CanAttachPdf));
+            token.ThrowIfCancellationRequested();
+            if (data==null || !_chat.IsVisible || _find.IsVisible || _sending ||
+                _state.Pending!=null || _confirmedUnsaved) return;
+            var stale=false;
+            var recipients=_destination;
+            try { recipients=await ReadAudienceAsync(token); }
+            catch(Exception ex) when(!MainView.Denied(ex) && ex is HttpRequestException or OperationCanceledException)
+            { stale=true; }
+            token.ThrowIfCancellationRequested();
+            if (!_chat.IsVisible || _find.IsVisible || _sending || _state.Pending!=null || _confirmedUnsaved) return;
+            var draft=_state.Draft;
+            if (data.File!=null && (!CanAttachPdf || !data.File.Valid())) return;
+            var candidate=data.File!=null ? draft : (draft.Length==0 ? "" : draft+"\n\n")+data.Name+"\n"+data.Body;
+            if (!_state.FitsWith(candidate))
+            {
+                Notice("O texto e o rascunho juntos excedem o limite.");
+                return;
+            }
+            var back=Icon("DiscardText","Voltar sem anexar",BackPath);
+            back.Click+=(_,_)=>ClosePreview();
+            var top=Row("Auto,*",back,Label(data.File==null ? data.Name : "Anexar documento",17,bold:true));
+            top.Margin=new(6,10);
+            var body=new SelectableTextBlock {Name="PreviewText",Text=data.Body,FontSize=16,Foreground=Ink,
+                TextWrapping=TextWrapping.Wrap,Margin=new(18,10)};
+            var insert=ActionButton("InsertText",data.File==null ? "Adicionar como texto" : "Anexar PDF",true);
+            insert.HorizontalAlignment=HorizontalAlignment.Stretch;
+            insert.Click+=(_,_)=>{
+                if (_disposed || !_preview.IsVisible || _state.Pending!=null || _sending ||
+                    _state.Draft!=draft || !_state.FitsWith(candidate)) return;
+                if (data.File!=null && !CanAttachPdf) return;
+                ClosePreview();
+                _state.Pdf=data.File;
+                _state.Audience=AudienceOf(recipients);
+                _draft.Text=candidate;
+                _draft.CaretIndex=candidate.Length;
+                Flush();
+                ControlsState();
+                _draft.Focus();
+            };
+            if (data.File is {} pdf)
+            {
+                var card=new StackPanel { Spacing=10,Margin=new(16,4,16,22),
+                    Children={PdfCard(pdf.Name,pdf.Bytes.Length),Label("Conversa",14,Muted),
+                              Destination(recipients,stale),insert} };
+                card.MaxWidth=460;
+                card.VerticalAlignment=VerticalAlignment.Center;
+                _preview.Children.Add(Column("Auto,*",top,new ScrollViewer {Content=card}));
+            }
+            else
+            {
+                insert.Margin=new(16,6,16,12);
+                var audience=Destination(recipients,stale);
+                audience.Margin=new(16,4,16,12);
+                var page=new StackPanel {Children={audience,new Border {Height=1,Background=Hair},body}};
+                _preview.Children.Add(Column("Auto,*,Auto",top,new ScrollViewer {Content=page},insert));
+            }
+            _chat.IsVisible=false;
+            _preview.IsVisible=true;
+            back.Focus();
+        }
+        catch(OperationCanceledException) { }
+        catch(RoomUnavailable) { await _host.LeaveDeniedRoomAsync(this,_room); }
+        catch(Exception ex) when(MainView.Denied(ex))
+        {
+            if (!_disposed) await _host.ExitAsync(false);
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException)
+        {
+            if (!_disposed) Notice(CanAttachPdf ? "Escolha TXT ou MD de até 64 KB, ou PDF de até 512 KB." : "Escolha um TXT ou MD em UTF-8 de até 64 KB.");
+        }
+        finally { _choosing=false; if (!_disposed) UpdateAttach(); }
+    }
+}

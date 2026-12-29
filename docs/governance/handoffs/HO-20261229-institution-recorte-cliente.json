@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-institution-recorte-cliente",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T18:36:43Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-cliente-20261229",
+  "base_commit": "2ed3fcc585b5826c1ba718e88d78c29adebdbba5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Mai.Client/AttachmentAudience.cs",
+    "apps/institution/src/Mai.Client/AuthorChoices.cs",
+    "apps/institution/src/Mai.Client/ContextConsultation.cs",
+    "apps/institution/src/Mai.Client/ContextHttpSession.cs",
+    "apps/institution/src/Mai.Client/Conversation.cs",
+    "apps/institution/src/Mai.Client/ConversationReturn.cs",
+    "apps/institution/src/Mai.Client/ConversationSearch.cs",
+    "apps/institution/src/Mai.Client/Creation.cs",
+    "apps/institution/src/Mai.Client/Documents.cs",
+    "apps/institution/src/Mai.Client/Drafts.cs",
+    "apps/institution/src/Mai.Client/Elements.cs",
+    "apps/institution/src/Mai.Client/FileDelivery.cs",
+    "apps/institution/src/Mai.Client/FinalReplies.cs",
+    "apps/institution/src/Mai.Client/Identity.cs",
+    "apps/institution/src/Mai.Client/Inbox.cs",
+    "apps/institution/src/Mai.Client/InstructionHistory.cs",
+    "apps/institution/src/Mai.Client/Mai.Client.csproj",
+    "apps/institution/src/Mai.Client/MaiApp.cs",
+    "apps/institution/src/Mai.Client/MainView.cs",
+    "apps/institution/src/Mai.Client/MissionActivity.cs",
+    "apps/institution/src/Mai.Client/MissionBrowser.cs",
+    "apps/institution/src/Mai.Client/MissionDependencies.cs",
+    "apps/institution/src/Mai.Client/MissionResources.cs",
+    "apps/institution/src/Mai.Client/MobileViewport.cs",
+    "apps/institution/src/Mai.Client/NewRoom.cs",
+    "apps/institution/src/Mai.Client/OrderDetails.cs",
+    "apps/institution/src/Mai.Client/OrderResults.cs",
+    "apps/institution/src/Mai.Client/OrganizationActions.cs",
+    "apps/institution/src/Mai.Client/OrganizationCaptures.cs",
+    "apps/institution/src/Mai.Client/OrganizationEditor.cs",
+    "apps/institution/src/Mai.Client/OrganizationReview.cs",
+    "apps/institution/src/Mai.Client/OrganizationStart.cs",
+    "apps/institution/src/Mai.Client/OrganizationVariants.cs",
+    "apps/institution/src/Mai.Client/OrganizationView.cs",
+    "apps/institution/src/Mai.Client/PersonalCopy.cs",
+    "apps/institution/src/Mai.Client/PersonalFiles.cs",
+    "apps/institution/src/Mai.Client/Planner.cs",
+    "apps/institution/src/Mai.Client/QueueControl.cs",
+    "apps/institution/src/Mai.Client/ReadingPosition.cs",
+    "apps/institution/src/Mai.Client/RequestSummaries.cs",
+    "apps/institution/src/Mai.Client/Requests.cs",
+    "apps/institution/src/Mai.Client/RoomInfo.cs",
+    "apps/institution/src/Mai.Client/TextAttachment.cs",
+    "apps/institution/src/Mai.Client/ThreadView.cs",
+    "apps/institution/src/Mai.Client/WorkPlan.cs",
+    "apps/institution/src/Mai.Client/packages.lock.json",
+    "apps/institution/tools/MaiBuild.targets",
+    "apps/institution/tools/check-mai.sh",
+    "docs/governance/handoffs/HO-20261229-institution-recorte-cliente.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Cliente de conversas e missões com dados pessoais e restrições de autoridade. Sem ativação de sessão real, distribuição ou acesso novo."
+  },
+  "work_completed": [
+    "FATO OBSERVADO — 48 arquivos do candidato dd3cbfe5e7b08084a38fad864ca3308868bf903c, preservados byte a byte; cliente Mai e ferramentas de compilação, sem host Android ou serviço ativo."
+  ],
+  "verification": [
+    {
+      "check": "Integridade e base remota",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SHA-256 e Git blob dos 48 arquivos conferidos; caminhos novos sem conflito; cinco arquivos de consulta do #1299 já na main com blobs idênticos."
+    },
+    {
+      "check": "check-mai.sh client",
+      "result": "passed",
+      "kind": "automated",
+      "evidence": "FATO OBSERVADO — SDK 10.0.405, restore travado em cache novo, fontes locais, sem bancada ou servidor, zero erros e avisos. Mai.Client.dll"
+    },
+    {
+      "check": "CI combinado oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Executar no integrador oficial."
+    }
+  ],
+  "known_issues": [
+    "Cliente ainda sem host Android neste recorte, sem provedor e sessão autorizada real, sem acesso de produção ou prova em aparelho. O CI existente não compila o novo cliente; a ferramenta local foi validada no candidato.",
+    "O produto canônico continua institution; não publicar a identidade legada ou nova."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar exclusivamente pelo integrador oficial com github.token (sem gatilho downstream de push); não fazer merge direto. Depois integrar os sete arquivos do host Android, bancada e mapa."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Aplicabilidade local delimitada. Nenhum aceite ou teste em aparelho inferido."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-cliente",
+      "status": "product-specific",
+      "rationale": "Recorte da Mai no produto institution, sem criar serviço compartilhado."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Sem custo adicional. Cinco orçamentos de GitHub US$0, Usage blocked verificados às 18h35 UTC."
+}
