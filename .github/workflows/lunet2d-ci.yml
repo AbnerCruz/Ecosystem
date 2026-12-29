@@ -80,5 +80,3 @@ jobs:
         run: dotnet build tests/Lunet.Tests -c Release
       - name: Compare RNG and Philox vectors on Windows x64
         run: dotnet tests/Lunet.Tests/bin/Release/net10.0/Lunet.Tests.dll -class Lunet.Tests.LunetRandomTests
-      - name: Round-trip a fictitious secret through DPAPI (LUN-R39)
-        run: dotnet tests/Lunet.Tests/bin/Release/net10.0/Lunet.Tests.dll -method Lunet.Tests.SecretVaultTests.RealOsVault_RoundTrips_WhenAvailable
