@@ -27,7 +27,7 @@ public sealed class AiReviewInFileTests
                 : new ModelResponse([new AgentRuntime.TextBlock("Criei o jogador.")], StopReason.EndTurn, new Usage(1, 1, Money.Zero("USD"))));
     }
 
-    private sealed class NullVault : Lunet.Ai.ISecretVault
+    private sealed class NullVault : Lunet.Core.ISecretVault
     {
         public string? Get(string name) => null;
         public void Set(string name, string value) { }

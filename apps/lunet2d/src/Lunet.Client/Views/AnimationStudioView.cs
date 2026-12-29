@@ -405,6 +405,7 @@ public sealed class AnimationStudioView : UserControl, ISaveable
             select.Click += (_, _) => SelectTrack(index);
             var remove = LunetUi.IconButton(LunetIcons.Trash, $"Apagar trilha {track.Target} {track.Property}", () => Edit(() => _editor.RemoveTrack(index)), LunetTokens.Color.TextSecondary);
             var row = new DockPanel();
+            StudioToolStrip.Apart(this, remove, last: true);
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
             row.Children.Add(select);

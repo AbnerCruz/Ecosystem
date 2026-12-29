@@ -27,7 +27,8 @@ public static class SpikeMeasurement
         // A long list for the scrolling measurement.
         for (int i = 0; i < 400; i++) workspace.Write($"Data/item{i:000}.json", "{}");
 
-        var window = new MainWindow(root) { Width = 1280, Height = 800 };
+        // Isolate secrets from the user's AppData vault (Pity / LUN-R39).
+        var window = new MainWindow(root, Path.Combine(root, ".data")) { Width = 1280, Height = 800 };
         var shown = Stopwatch.StartNew();
         window.Show();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();

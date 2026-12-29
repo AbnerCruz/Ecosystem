@@ -224,6 +224,39 @@ public sealed class LunetShell : UserControl
     /// points it at the previous screens' FilesDir/git-account.json, so the account carries over).</summary>
     public string GitAccountPath { get; set; } = "";
 
+    /// <summary>
+    /// Optional platform secret vault (LUN-R39). Desktop wires DPAPI/Keychain/libsecret or a session vault;
+    /// Android leaves this null for Git (token still in the private account file) and uses Keystore only for AI.
+    /// </summary>
+    public Lunet.Core.ISecretVault? SecretVault { get; set; }
+
+    /// <summary>True when the head keeps secrets in the OS vault (DPAPI, Keychain, Secret Service or Android Keystore).</summary>
+    public bool SecretsPersistInOsVault { get; set; }
+
+    /// <summary>True when secrets live only in memory for this session.</summary>
+    public bool SecretsAreSessionOnly => SecretVault is not null && !SecretsPersistInOsVault;
+
+    /// <summary>True when the AI key is kept in a persistent vault (OS vault or Android Keystore).</summary>
+    public bool AiKeyPersistsSecurely => AiHost is { } host && !host.Store.SecretsAreSessionOnly;
+
+    private (string Path, Lunet.Core.ISecretVault? Vault, bool Persist, Lunet.Core.GitAccountStore Store)? _gitAccounts;
+
+    /// <summary>The Git account store wired to the shell's vault (LUN-R39).</summary>
+    public Lunet.Core.GitAccountStore GitAccounts()
+    {
+        if (_gitAccounts is { } c && c.Path == GitAccountPath && ReferenceEquals(c.Vault, SecretVault) && c.Persist == SecretsPersistInOsVault)
+            return c.Store;
+        var store = new Lunet.Core.GitAccountStore(GitAccountPath, SecretVault, SecretsPersistInOsVault);
+        _gitAccounts = (GitAccountPath, SecretVault, SecretsPersistInOsVault, store);
+        return store;
+    }
+
+    /// <summary>Loads the Git account; throws when the vault cannot be read.</summary>
+    public Lunet.Core.GitAccount LoadGitAccount() => GitAccounts().Load();
+
+    /// <summary>Saves the Git account; the token goes to <see cref="SecretVault"/> when wired.</summary>
+    public void SaveGitAccount(Lunet.Core.GitAccount account) => GitAccounts().Save(account);
+
     /// <summary>Packs and signs a game's APK on the device (P5): the Android head gives the runtime template and the
     /// device key (Android Keystore). Input: the project and its files (game/Game.dll, game/Content/…, game/Assets/…).
     /// Returns the APK plus the public signer fingerprint (LUN-R16). Null where an APK cannot be made (desktop).</summary>
@@ -542,7 +575,7 @@ public sealed class LunetShell : UserControl
         Shell.ProjectCloneService.Result result;
         try
         {
-            var credentials = account ?? new Lunet.Core.GitAccountStore(GitAccountPath).Load();
+            var credentials = account ?? LoadGitAccount();
             var store = Workspace.Store;
             var transport = GitTransport;
             // Off the UI thread: unpacking and the verified copy into a SAF folder can take long.

@@ -210,7 +210,10 @@ public sealed class PaletteView : UserControl, ISaveable
             Action("Complementar", () => AddColors(ProjectPalette.Harmony(color, PaletteHarmony.Complementary)), "Complementary");
             Action("Análogas", () => AddColors(ProjectPalette.Harmony(color, PaletteHarmony.Analogous)), "Analogous");
             Action("Tríade", () => AddColors(ProjectPalette.Harmony(color, PaletteHarmony.Triadic)), "Triadic");
-            Action("Remover", () => Remove(sel), "RemoveColor", ButtonKind.Ghost);
+            var remove = StudioToolStrip.Confirming(() => StudioToolStrip.IsCompact(this), "Remover", "Remover mesmo?", ButtonKind.Ghost, null, () => Remove(sel));
+            remove.MinHeight = 40; remove.Margin = new Thickness(0, 0, LunetTokens.Space.Xs, LunetTokens.Space.Xs); remove.Name = "RemoveColor";
+            actions.Children.Add(StudioToolStrip.Apart(this, remove));
+            StudioToolStrip.FitWrap(this, actions);
             _page.Children.Add(actions);
             // Contrast (WCAG ratio) against dark and light backgrounds: is this colour readable as text or UI?
             double dark = ProjectPalette.Contrast(color, 0xFF000000), light = ProjectPalette.Contrast(color, 0xFFFFFFFF);

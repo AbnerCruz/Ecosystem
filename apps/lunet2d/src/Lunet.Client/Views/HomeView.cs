@@ -850,7 +850,7 @@ public sealed class HomeView : UserControl
         };
         AutomationProperties.SetName(folderBox, "Pasta de destino");
 
-        var account = new GitAccountStore(_shell.GitAccountPath).Load();
+        var account = _shell.GitAccounts().LoadForDisplay();
         var userBox = new TextBox
         {
             Text = account.Username,
@@ -885,7 +885,8 @@ public sealed class HomeView : UserControl
             saf ? LunetTokens.Color.Info : LunetTokens.Color.TextTertiary);
         rootHint.Name = "CloneDestinationHint";
         var accountHint = LunetUi.Text(
-            account.Token.Length > 0
+            account.TokenUnavailable ? "Não foi possível ler o token salvo no cofre. Preencha abaixo só para este clone."
+            : account.Token.Length > 0
                 ? "Conta salva com token — usada neste clone (não altera o armazenamento de segredos)."
                 : "Sem token salvo: só repositórios públicos. Preencha abaixo só para este clone.",
             LunetTokens.Type.Caption,

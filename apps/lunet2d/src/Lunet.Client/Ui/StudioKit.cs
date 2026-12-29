@@ -50,6 +50,8 @@ public static class StudioKit
             HorizontalContentAlignment = HorizontalAlignment.Center, Name = name,
         };
         button.Classes.Add("lunet-ghost");
+        button.Classes.Add(StudioToolStrip.ToolClass);
+        if (icon == LunetIcons.Trash) StudioToolStrip.Destructive(button);
         AutomationProperties.SetName(button, label);
         ToolTip.SetTip(button, label);
         button.Click += (_, _) => run();
@@ -70,20 +72,20 @@ public static class StudioKit
         tool.Classes.Set("selected", selected);
     }
 
-    /// <summary>The frequent tools, scrolling sideways when the phone is narrow.</summary>
-    public static Border Strip(params Control[] tools)
+    /// <summary>
+    /// The frequent tools. Above <see cref="StudioToolStrip.CompactMaxWidth"/> the row scrolls sideways; at or below it
+    /// the tools that do not fit, and Apagar, move to a «⋮» menu.
+    /// </summary>
+    public static StudioToolStrip Strip(params Control[] tools)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(LunetTokens.Space.Xs, 0) };
         foreach (var tool in tools) row.Children.Add(tool);
-        return new Border
+        var scroll = new ScrollViewer
         {
-            Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-            Child = new ScrollViewer
-            {
-                Content = row, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
-                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            },
+            Content = row, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
         };
+        return new StudioToolStrip(scroll, row) { Background = LunetTokens.Brush(LunetTokens.Color.Surface) };
     }
 
     /// <summary>A thin vertical divider between groups of tools.</summary>
