@@ -105,7 +105,8 @@ public sealed class InterfaceStudioView : UserControl, ISaveable
             StudioKit.Gap(),
             StudioKit.Tool(LunetIcons.ArrowUp, "Subir", () => Shift(-1), "InterfaceUp"),
             StudioKit.Tool(LunetIcons.ArrowDown, "Descer", () => Shift(1), "InterfaceDown"),
-            StudioKit.Tool(LunetIcons.Trash, "Apagar", RemoveSelected, "InterfaceRemove"));
+            StudioKit.Gap(),
+            StudioKit.DestructiveTool("Apagar", RemoveSelected, "InterfaceRemove"));
 
         _sheet.Add("Propriedades", Inspector);
         _sheet.Add("Hierarquia", Hierarchy);

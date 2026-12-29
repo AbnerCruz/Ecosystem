@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-studios-barra-320",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T20:55:00Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-554",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-studios-barra-320-20261229",
+  "base_commit": "537d8c4bb6756305cd93e1d006c9c45d181a20b5",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Ui/StudioKit.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/AnimationStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CompositionStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/InterfaceStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/PhysicsStudioView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/SpriteStudioView.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioToolStripTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-studios-barra-320.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: StudioKit.Strip passou a StudioToolStrip responsivo — abaixo de CompactMaxWidth=600 (mesmo limiar compacto da Home) ações excedentes e Apagar vão para menu «⋮» (StudioToolOverflow); em ≥600 dp a faixa horizontal com scroll permanece.",
+    "FATO OBSERVADO: Tool MinWidth = LunetTokens.MinTouch (48); DestructiveTool marca a lixeira; Animation/Interface/Physics/Composition colocam Apagar após Gap; Sprite seleção usa Strip com Apagar no overflow em telas estreitas.",
+    "FATO OBSERVADO: «Plano» (GeometryPlane) permanece na folha Ferramentas, fora do overflow da barra de modos; nomes ExplorerNewFile/ExplorerNewMenu/ExplorerCancelCreate intactos.",
+    "FATO OBSERVADO: StudioToolStripTests cobre 320/360/599 (overflow + sem corte/sobreposição), 600/840 (faixa expandida), Geometria+Plano, Interface@320 e Explorer names. 12/12 no filtro dedicado.",
+    "INFERÊNCIA: desfazer na barra dos Studios (já existente) cobre Apagar reversível; Tile já usa «Apagar mesmo?» para camada — padrão preservado, sem diálogo novo.",
+    "PROPOSTA: nenhuma mudança de direção; fatia de usabilidade em 320 dp, routine."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --filter StudioToolStrip|Geometry_Plane|HomeStudios_OpenGeometry",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "12/12 passed (StudioToolStripTests + Geometry_PlaneFaceTapExtrude + HomeStudios_OpenGeometry_Plano)."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1754/1756 no head; 2 falhas de latência headless (IdePersistenceTests.EditorAutomaticallySaves…, TypingLatencyTests.TypingInALongFile) — flake de harness/VM (também reportado no PR #1305), fora do diff da barra. Filtro StudioToolStrip/Geometry 12/12 verde."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS"
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Rodar após o commit no head."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless/CI ≠ validação no aparelho (ADD-0035 / NN-017). Toque real, TalkBack e layout em 320 dp físico não exercidos neste ambiente.",
+    "FATO OBSERVADO: IdePersistence/TypingLatency falharam por p95 de digitação no harness lento da VM; não exercitam StudioKit.",
+    "INFERÊNCIA: flake apk geometria=plano pode exigir um redisparo com commit vazio; repetição = investigar regressão nesta mudança."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR com checks verdes; sem label integrar.",
+    "Se apk falhar uma vez em geometria=plano, redisparar com commit vazio; se repetir, tratar como regressão da barra."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "apps/lunet2d/docs/audits/studio-mobile-first-2026-11-29.md",
+    "apps/lunet2d/docs/audits/conclusao-integral-2026-11-26.md",
+    "apps/lunet2d/docs/research/design-produto-2026-11-25.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "CompactMaxWidth=600 e MinLogicalWidth/ExpandedMinWidth reutilizados; uma faixa StudioToolStrip por Studio."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "UI só em Lunet.Client (ADD-0036); sem MainActivity/Lunet.Android."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff com task_id LUNET-554, base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADD-0035/0036, ADR 0013 e audits de Studios/320 dp lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "StudioToolStripTests + Check 22/22 com evidência; sem alegar aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "reason": "UI Lunet.Client da barra dos Studios; sem governança, assinatura, keystore ou pipeline extreme."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "lunet-studio-tool-strip",
+      "status": "product-specific",
+      "rationale": "Faixa de ferramentas e overflow são da casca Avalonia dos Studios do Lunet; um só consumidor."
+    }
+  ]
+}

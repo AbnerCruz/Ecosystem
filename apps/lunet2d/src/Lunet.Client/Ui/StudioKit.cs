@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Lunet.Client;
 
 namespace Lunet.Client.Ui;
 
@@ -13,6 +14,13 @@ namespace Lunet.Client.Ui;
 /// </summary>
 public static class StudioKit
 {
+    /// <summary>
+    /// Below this width the tool strip uses an overflow «⋮» instead of horizontal scroll (research: design-produto
+    /// P5 ≤7 actions; studio-mobile-first / conclusao-integral UX11 at 320–360 dp). At and above, the strip keeps the
+    /// previous scrolling row. Same compact breakpoint as <see cref="Views.HomeView"/>'s phone layout.
+    /// </summary>
+    public const double CompactMaxWidth = 600;
+
     /// <summary>The thin top bar: back (saves), the Studio and file, the save state, and icon actions on the right.</summary>
     public static DockPanel TopBar(string title, string file, Action back, TextBlock state, params Control[] actions)
     {
@@ -45,16 +53,25 @@ public static class StudioKit
         var button = new Button
         {
             Content = new StackPanel { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center, Children = { glyph, text } },
-            MinWidth = 60, MinHeight = LunetTokens.MinTouch + 8, Padding = new Thickness(6, 4),
+            // MinTouch (48): fits five Geometry modes in 320 dp; never below UX12.
+            MinWidth = LunetTokens.MinTouch, MinHeight = LunetTokens.MinTouch + 8, Padding = new Thickness(4, 4),
             Background = LunetTokens.Brush("#00000000"), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(LunetTokens.Radius.M),
             HorizontalContentAlignment = HorizontalAlignment.Center, Name = name,
         };
         button.Classes.Add("lunet-ghost");
+        if (icon == LunetIcons.Trash) button.Classes.Add("lunet-destructive");
         AutomationProperties.SetName(button, label);
         ToolTip.SetTip(button, label);
         button.Click += (_, _) => run();
         return button;
     }
+
+    /// <summary>
+    /// Destructive tool (Apagar/lixeira): same look as <see cref="Tool"/>, tagged so the strip keeps it away from
+    /// frequent actions on narrow widths (overflow «⋮») and after a gap when expanded.
+    /// </summary>
+    public static Button DestructiveTool(string label, Action run, string? name = null) =>
+        Tool(LunetIcons.Trash, label, run, name);
 
     /// <summary>Marks a tool as active (tone and accent, never colour alone: the label turns bold too).</summary>
     public static void Select(Button tool, bool selected)
@@ -70,26 +87,17 @@ public static class StudioKit
         tool.Classes.Set("selected", selected);
     }
 
-    /// <summary>The frequent tools, scrolling sideways when the phone is narrow.</summary>
-    public static Border Strip(params Control[] tools)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(LunetTokens.Space.Xs, 0) };
-        foreach (var tool in tools) row.Children.Add(tool);
-        return new Border
-        {
-            Background = LunetTokens.Brush(LunetTokens.Color.Surface),
-            Child = new ScrollViewer
-            {
-                Content = row, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
-                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            },
-        };
-    }
+    /// <summary>
+    /// The frequent tools. Below <see cref="CompactMaxWidth"/> excess actions (and Apagar) go into a «⋮» menu so
+    /// nothing is clipped or stacked; at and above, the row scrolls horizontally as before.
+    /// </summary>
+    public static Border Strip(params Control[] tools) => new StudioToolStrip(tools);
 
     /// <summary>A thin vertical divider between groups of tools.</summary>
     public static Border Gap() => new()
     {
         Width = 1, Margin = new Thickness(6, 12), Background = LunetTokens.Brush(LunetTokens.Color.Hairline),
+        Classes = { "lunet-gap" },
     };
 
     /// <summary>An icon-only action on a floating group over the content (transport, framing).</summary>
@@ -117,6 +125,189 @@ public static class StudioKit
         value.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(value);
         return row;
+    }
+
+    /// <summary>True when the control is the strip's Apagar/lixeira (kept off frequent actions on narrow widths).</summary>
+    public static bool IsDestructive(Control control) =>
+        control is Button b && (b.Classes.Contains("lunet-destructive")
+            || string.Equals(AutomationProperties.GetName(b), "Apagar", StringComparison.Ordinal)
+            || (b.Name is { } n && (n.Contains("Remove", StringComparison.Ordinal) || n.Contains("Delete", StringComparison.Ordinal))));
+
+    /// <summary>True when the control is a group divider from <see cref="Gap"/>.</summary>
+    public static bool IsGap(Control control) => control.Classes.Contains("lunet-gap");
+}
+
+/// <summary>
+/// Tool strip that fits every button at ≥ <see cref="LunetTokens.MinTouch"/>: below
+/// <see cref="StudioKit.CompactMaxWidth"/> it parks excess (and Apagar) in «⋮»; wider it scrolls like before.
+/// </summary>
+public sealed class StudioToolStrip : Border
+{
+    private readonly Control[] _items;
+    private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(LunetTokens.Space.Xs, 0) };
+    private readonly StackPanel _overflow = new() { Orientation = Orientation.Vertical, Spacing = LunetTokens.Space.Xxs };
+    private readonly ScrollViewer _scroll;
+    private readonly Border _menu;
+    private readonly Button _more;
+    private readonly StackPanel _column;
+    private bool _open;
+    private bool _compact = true;
+    private double _lastWidth = -1;
+
+    public StudioToolStrip(IReadOnlyList<Control> tools)
+    {
+        _items = tools.ToArray();
+        Name = "StudioToolStrip";
+        Background = LunetTokens.Brush(LunetTokens.Color.Surface);
+        _more = LunetUi.IconButton(LunetIcons.More, "Mais ferramentas", ToggleMenu, LunetTokens.Color.TextSecondary);
+        _more.Name = "StudioToolOverflow";
+        _menu = new Border
+        {
+            IsVisible = false,
+            Background = LunetTokens.Brush(LunetTokens.Color.SurfaceRaised),
+            CornerRadius = new CornerRadius(LunetTokens.Radius.M),
+            Padding = new Thickness(LunetTokens.Space.Xs),
+            Margin = new Thickness(LunetTokens.Space.Xs, 0, LunetTokens.Space.Xs, LunetTokens.Space.Xs),
+            Child = _overflow,
+            Name = "StudioToolOverflowMenu",
+        };
+        AutomationProperties.SetName(_menu, "Ferramentas em excesso");
+        _scroll = new ScrollViewer
+        {
+            Content = _row,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        };
+        _column = new StackPanel { Children = { _scroll, _menu } };
+        Child = _column;
+        SizeChanged += (_, e) => Relayout(e.NewSize.Width);
+        AttachedToVisualTree += (_, _) => Relayout(Bounds.Width > 0 ? Bounds.Width : TextScaleHost.MinLogicalWidth);
+        Relayout(TextScaleHost.MinLogicalWidth);
+    }
+
+    /// <summary>Whether the «⋮» menu is open (tests).</summary>
+    public bool OverflowOpen => _open;
+
+    /// <summary>Opens or closes the overflow menu.</summary>
+    public void ToggleMenu()
+    {
+        _open = !_open;
+        _menu.IsVisible = _open && _overflow.Children.Count > 0;
+        AutomationProperties.SetName(_more, _open ? "Fechar mais ferramentas" : "Mais ferramentas");
+    }
+
+    private void Relayout(double width)
+    {
+        if (width <= 0) return;
+        bool compact = width < StudioKit.CompactMaxWidth;
+        if (Math.Abs(width - _lastWidth) < 0.5 && _row.Children.Count > 0 && compact == _compact) return;
+        _lastWidth = width;
+        _compact = compact;
+
+        ClearHosts();
+
+        if (!compact)
+        {
+            // Previous behaviour: full horizontal row, scroll when needed.
+            foreach (var item in _items)
+            {
+                ResetMenuStretch(item);
+                _row.Children.Add(item);
+            }
+            _more.IsVisible = false;
+            _open = false;
+            _menu.IsVisible = false;
+            _scroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden;
+            return;
+        }
+
+        // Compact: no clipped tools — fit what we can, rest (+ Apagar) in «⋮».
+        var primary = new List<Control>();
+        var destructive = new List<Control>();
+        foreach (var item in _items)
+        {
+            if (StudioKit.IsGap(item)) continue;
+            if (StudioKit.IsDestructive(item)) destructive.Add(item);
+            else primary.Add(item);
+        }
+
+        double budget = Math.Max(0, width - LunetTokens.Space.Xs * 2);
+        bool expectOverflow = destructive.Count > 0 || Estimate(primary) + Estimate(destructive) > budget;
+        if (expectOverflow) budget -= LunetTokens.MinTouch + 2;
+
+        double used = 0;
+        var visible = new List<Control>();
+        var overflow = new List<Control>();
+        foreach (var tool in primary)
+        {
+            double need = ToolWidth(tool);
+            if (used + need <= budget || visible.Count == 0)
+            {
+                visible.Add(tool);
+                used += need + 2;
+            }
+            else overflow.Add(tool);
+        }
+        // Apagar never sits next to frequent tools on a phone: always in overflow when compact.
+        overflow.AddRange(destructive);
+
+        foreach (var tool in visible)
+        {
+            ResetMenuStretch(tool);
+            _row.Children.Add(tool);
+        }
+        if (overflow.Count > 0)
+        {
+            _row.Children.Add(_more);
+            _more.IsVisible = true;
+            foreach (var tool in overflow)
+            {
+                StretchForMenu(tool);
+                _overflow.Children.Add(tool);
+            }
+        }
+        else
+        {
+            _more.IsVisible = false;
+            _open = false;
+        }
+        _menu.IsVisible = _open && _overflow.Children.Count > 0;
+        _scroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+    }
+
+    private void ClearHosts()
+    {
+        _row.Children.Clear();
+        _overflow.Children.Clear();
+        foreach (var item in _items)
+            if (item.Parent is Panel p) p.Children.Remove(item);
+        if (_more.Parent is Panel moreParent) moreParent.Children.Remove(_more);
+    }
+
+    private static double Estimate(IEnumerable<Control> tools) =>
+        tools.Sum(ToolWidth) + Math.Max(0, tools.Count() - 1) * 2;
+
+    private static double ToolWidth(Control tool)
+    {
+        var w = tool.MinWidth > 0 ? tool.MinWidth : LunetTokens.MinTouch;
+        if (tool.Width > 0) w = Math.Max(w, tool.Width);
+        return Math.Max(LunetTokens.MinTouch, w);
+    }
+
+    private static void StretchForMenu(Control tool)
+    {
+        tool.HorizontalAlignment = HorizontalAlignment.Stretch;
+        if (tool is Button b)
+        {
+            b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            b.MinHeight = LunetTokens.MinTouch;
+        }
+    }
+
+    private static void ResetMenuStretch(Control tool)
+    {
+        tool.HorizontalAlignment = HorizontalAlignment.Left;
+        if (tool is Button b) b.HorizontalContentAlignment = HorizontalAlignment.Center;
     }
 }
 

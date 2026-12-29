@@ -89,7 +89,7 @@ public sealed class PhysicsStudioView : UserControl, ISaveable
             StudioKit.Tool(LunetIcons.ShapeCircle, "Círculo", () => AddShape(AuthoredShape.Circle), "PhysicsAddCircle"),
             StudioKit.Tool(LunetIcons.ShapeCapsule, "Cápsula", () => AddShape(AuthoredShape.Capsule), "PhysicsAddCapsule"),
             StudioKit.Gap(),
-            StudioKit.Tool(LunetIcons.Trash, "Apagar", RemoveSelected, "PhysicsRemove"));
+            StudioKit.DestructiveTool("Apagar", RemoveSelected, "PhysicsRemove"));
 
         _sheet.Add("Propriedades", Inspector);
         _sheet.Add("Elementos", Elements);
