@@ -12,7 +12,7 @@
   "state": "review",
   "branch": "doug/lunet-lun-r39-cofre-segredos-20261229",
   "base_commit": "c0fac41c6bcb7ccb3280eb9691906374c16331d5",
-  "commit": "959cb9cead37a7ffe5fd62228a6ce2b3ff210515",
+  "commit": "15ab538aedecc40842b463b736a27ee6bd1a7352",
   "pr": null,
   "files_changed": [
     "apps/lunet2d/src/Lunet.Ai/MemorySecretVault.cs",
