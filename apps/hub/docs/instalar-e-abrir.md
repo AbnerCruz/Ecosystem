@@ -121,3 +121,21 @@ O registro `automatic-releases.json`, workflow e tags do canal anterior não mud
 A emissão/assinatura/publicação do canal novo ainda depende de integração
 e validação próprias. Não promover beta ou chave de desenvolvimento; confirmar
 instalação lado a lado e migração conforme `tests/P11Numa/README.md`.
+
+## Edições exclusivas de Conta no piloto App Link
+
+O arquivo [de escopo Android](../../../docs/architecture/hub-android-query-scope.json)
+é dado de compilação. A lista padrão corresponde aos manifestos normais.
+Somente o manifesto App Link inclui também os pacotes reservados a Conta.
+Uma mudança do escopo exige nova compilação e conferência do manifesto final.
+O arquivo não registra uma oferta, não fixa certificado nem dispensa a decisão.
+
+A Biblioteca exige Product ativo, canal primário público de APK no próprio
+repositório, namespace direto de Conta com publicação manual, pin privado
+exclusivo e aprovação atual da configuração exata. A fonte de identidade
+é uma referência documental, nunca carregada como código. Sem um único APK
+elegível na versão estável, o aplicativo não é oferecido. O histórico antigo
+não promove uma instalação. Não se aplica a essas edições o canal de migração.
+Antes do envio ao instalador continua obrigatória a reconferência de bytes,
+pacote, versão, signatário e consentimento. O nome de versão lido do APK
+também deve coincidir com a tag. As demais edições mantêm suas regras.

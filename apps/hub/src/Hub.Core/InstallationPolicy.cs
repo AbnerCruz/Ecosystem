@@ -55,11 +55,19 @@ public static class InstallationPolicy
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var values = doc.RootElement.Deserialize<AndroidProductTrust?[]>();
-            return values is not null && values.All(v => v is not null)
-                ? values.OfType<AndroidProductTrust>().ToArray() : [];
+            if (values is null || values.Any(v => v is null)) return [];
+            // An omitted bool defaults to false. Never infer private custody from a missing field.
+            return values.OfType<AndroidProductTrust>().Select((t, i) =>
+                AccountEdition.For(t.ProductId) is not null &&
+                !doc.RootElement[i].TryGetProperty(nameof(t.PublicDevelopmentKey), out _)
+                    ? t with { ApprovalOption = "" } : t).ToArray();
         }
         catch (JsonException) { return []; }
     }
+
+    public static IReadOnlySet<string> VisibleProductIds(Datum<string> catalog, IReadOnlySet<string> visiblePackages) =>
+        CatalogCandidates(catalog).Where(t => visiblePackages.Contains(t.PackageId))
+            .Select(t => t.ProductId).ToHashSet(StringComparer.Ordinal);
 
     public static AndroidProductTrust? Approved(AndroidProductTrust candidate, Datum<string> decisions)
     {
@@ -87,7 +95,7 @@ public static class InstallationPolicy
         System.Text.RegularExpressions.Regex.IsMatch(t.PackageId, @"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$") &&
         NormalizeFingerprint(t.CertificateSha256) is { Length: 64 } f && f.All(Uri.IsHexDigit) &&
         !string.IsNullOrWhiteSpace(t.Repository) && !string.IsNullOrWhiteSpace(t.TagPrefix) &&
-        t.ApprovalOption == ApprovalOptionFor(t);
+        AccountEdition.MatchesIdentity(t) && t.ApprovalOption == ApprovalOptionFor(t);
 
     public static bool TrustedPackage(AndroidProductTrust trust, AndroidPackageEvidence package) =>
         package.PackageId == trust.PackageId && package.VersionCode > 0 &&
@@ -114,6 +122,9 @@ public static class InstallationPolicy
             return Denied("APK não pertence ao Product/canal aprovado.");
         if (candidate is null || !TrustedPackage(trust, candidate))
             return Denied("Identidade, versão ou assinatura do APK não corresponde à aprovação.");
+        if (AccountEdition.For(trust.ProductId) is { } edition &&
+            (string.IsNullOrEmpty(candidate.VersionName) || choice.Tag != edition.Prefix + candidate.VersionName))
+            return Denied("Versão do APK diferente da versão publicada.");
         if (installed is not null && !TrustedPackage(trust, installed))
             return Denied("App instalado tem assinatura incompatível; não será removido.");
         if (installed is not null && candidate.VersionCode <= installed.VersionCode)

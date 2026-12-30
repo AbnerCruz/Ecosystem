@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261230-hub-mai-conta",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T23:34:31Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "mai/hub-conta-descoberta",
+  "base_commit": "182a503e885009b88fdb26b0e5a6bd6b38a5fdeb",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/instalar-e-abrir.md",
+    "apps/hub/src/Hub.Android/IdentityPilot/AndroidManifest.AppLink.xml",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Core/AccountEdition.cs",
+    "apps/hub/src/Hub.Core/DistributionReader.cs",
+    "apps/hub/src/Hub.Core/Hub.Core.csproj",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/tests/Hub.Tests/AccountOnlyTests.cs",
+    "docs/architecture/hub-android-query-scope.json",
+    "docs/governance/handoffs/HO-20261230-hub-mai-conta.json"
+  ],
+  "work_completed": [
+    "Registrar a identidade de consulta com.abicruz.mai para institution exclusivamente no App Link. Condicionar a oferta à distribuição oficial de Conta, aprovação, certificado exclusivo e APK verificável. Revalidar ao instalar. Sem alteração de canal ativo."
+  ],
+  "verification": [
+    {
+      "check": "Identidade e consultas Android na base atual",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Os 11 blobs correspondem ao recorte de descoberta. Comparação XML com MaiAccount.props e escopo JSON confirma três pacotes no App Link e dois nos demais manifestos. Nenhum pin ou canal ativo da Mai. git diff --cached --check sem erros."
+    }
+  ],
+  "known_issues": [
+    "O piloto instalado não recebe a alteração sem atualização. Sem prova em aparelho ou emissão. A versão dev padrão conserva seu escopo."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar o estado combinado. Manter a Mai sem instalação até publicação aprovada, certificado real, perfil de distribuição e Hub App Link atualizado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0006-product-shell-context-distribuicao-independente.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "apps/hub/docs/instalar-e-abrir.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "A conferência dos manifestos não afirma instalação em dispositivo."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0018. Visibilidade de pacote não confere autoridade de instalação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "hub-mai-conta",
+      "status": "product-specific",
+      "rationale": "Reutiliza o catálogo, conferência de artefatos e instalador existentes no Hub."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution",
+      "security"
+    ],
+    "reason": "Consulta de pacote e revalidação de identidade no launcher."
+  }
+}

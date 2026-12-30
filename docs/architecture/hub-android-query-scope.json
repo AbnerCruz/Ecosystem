@@ -1,0 +1,12 @@
+{
+  "standard": ["io.lunet.studio", "com.abicruz.numa"],
+  "appLinkAccountOnly": [
+    {
+      "product": "institution",
+      "name": "Mai",
+      "package": "com.abicruz.mai",
+      "prefix": "institution-account-v",
+      "source": "apps/institution/src/Mai.Android/MaiAccount.props"
+    }
+  ]
+}

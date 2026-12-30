@@ -16,5 +16,6 @@
   <queries>
     <package android:name="io.lunet.studio" />
     <package android:name="com.abicruz.numa" />
+    <package android:name="com.abicruz.mai" />
   </queries>
 </manifest>

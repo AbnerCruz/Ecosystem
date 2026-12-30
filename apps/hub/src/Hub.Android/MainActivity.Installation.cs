@@ -2,7 +2,6 @@ using Android.App;
 using Android.Content;
 using Android.Widget;
 using Hub.Core;
-using System.Text.Json;
 
 namespace HubApp;
 
@@ -25,7 +24,11 @@ public sealed partial class MainActivity
     }
 
     // Scope of Android queries, not trust: the metadata/approval remains external and must match.
-    static readonly HashSet<string> VisiblePackages = ["io.lunet.studio", "com.abicruz.numa"];
+#if HUB_PILOT_APP_LINK
+    static readonly IReadOnlySet<string> VisiblePackages = AndroidQueries.AppLink;
+#else
+    static readonly IReadOnlySet<string> VisiblePackages = AndroidQueries.Standard;
+#endif
 
     void AddInstallationControls(LinearLayout panel)
     {
@@ -53,12 +56,9 @@ public sealed partial class MainActivity
         // parciais nem sobrescrever o resultado de uma requisição posterior.
         var source = new RepositoryFileSource(Http, Options.Repository, Options.Branch, Options.Token);
         var catalog = await source.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
-        AndroidProductTrust[] candidates = [];
-        try { if (catalog.Availability == Availability.Derived && catalog.Value is not null) candidates = JsonSerializer.Deserialize<AndroidProductTrust[]>(catalog.Value) ?? []; }
-        catch (JsonException) { }
         var approvals = new Dictionary<string, AndroidProductTrust>();
         // Metadata alone never expands Android visibility. Fetch decisions/current channel only for eligible products.
-        var ids = candidates.Where(x => VisiblePackages.Contains(x.PackageId)).Select(x => x.ProductId).ToHashSet();
+        var ids = InstallationPolicy.VisibleProductIds(catalog, VisiblePackages);
         foreach (var choice in choices.Where(x => ids.Contains(x.ProductId)).DistinctBy(x => x.ProductId).Take(8))
         {
             ct.ThrowIfCancellationRequested();

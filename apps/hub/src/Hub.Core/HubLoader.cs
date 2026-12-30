@@ -37,11 +37,13 @@ public sealed class HubLoader
     }
 
     /// <summary>Biblioteca do usuário: lê identidade, distribuição e versões publicadas, sem consultar desenvolvimento.</summary>
-    public async Task<HubSnapshot> LoadLibraryAsync(CancellationToken ct = default)
+    public async Task<HubSnapshot> LoadLibraryAsync(CancellationToken ct = default, IReadOnlySet<string>? visiblePackages = null)
     {
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
-        var (products, channels, unavailable, migration) = await ReadLibraryChannels(files, ct).ConfigureAwait(false);
+        var (products, channels, unavailable, migration) = await ReadLibraryChannels(files, ct, visiblePackages).ConfigureAwait(false);
         var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
+        products = products.Where(p => AccountEdition.For(p.Id) is null ||
+            releases[p.Id] is { Availability: Availability.Derived, Value.Count: > 0 }).ToArray();
         return new HubSnapshot(products, new PastNowNext([], [], []), releases, Stale: false, channels,
             DistributionProfileUnavailable: unavailable, MigrationReleaseChannels: migration);
     }
@@ -54,7 +56,7 @@ public sealed class HubLoader
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
         var catalog = files.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
         var decisions = files.ReadTextAsync("docs/governance/decisions.json", ct);
-        var library = ReadLibraryChannels(files, ct, catalog, decisions);
+        var library = ReadLibraryChannels(files, ct, visiblePackages, catalog, decisions);
         await Task.WhenAll(catalog, decisions, library).ConfigureAwait(false);
         if (library.Result.Channels.GetValueOrDefault(choice.ProductId) is not
                 { Availability: Availability.Derived, Value: { } channel }
@@ -84,7 +86,8 @@ public sealed class HubLoader
 
     async Task<(IReadOnlyList<ProductSummary> Products, Dictionary<string, Datum<ReleaseChannel>> Channels,
         bool Unavailable, Dictionary<string, Datum<ReleaseChannel>> Migration)> ReadLibraryChannels(
-        RepositoryFileSource files, CancellationToken ct, Task<Datum<string>>? catalog = null,
+        RepositoryFileSource files, CancellationToken ct, IReadOnlySet<string>? visiblePackages,
+        Task<Datum<string>>? catalog = null,
         Task<Datum<string>>? decisions = null)
     {
         var eco = files.ReadTextAsync("ecosystem.json", ct);
@@ -107,9 +110,28 @@ public sealed class HubLoader
                 channels[product.Id] = Datum<ReleaseChannel>.From(direct with { TagPrefix = prefix }, entry.Source);
             else
             {
-                missedDirectPublication = true;
+                missedDirectPublication |= AccountEdition.For(product.Id) is null;
                 channels[product.Id] = Datum<ReleaseChannel>.Missing(entry.Source, "prefixo atual de publicação indisponível");
             }
+        }
+
+        // Reserve the display name and download path for a current, explicit account decision.
+        foreach (var edition in AndroidQueries.Direct)
+        {
+            if (!channels.TryGetValue(edition.Product, out var entry)) continue;
+            bool admitted = false;
+            if (entry.Value?.TagPrefix == edition.Prefix && visiblePackages?.Contains(edition.Package) == true &&
+                products.Count(p => p.Id == edition.Product && p.Status.Value == "active") == 1)
+            {
+                catalog ??= files.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
+                decisions ??= files.ReadTextAsync("docs/governance/decisions.json", ct);
+                admitted = edition.Approved(entry.Value, InstallationPolicy.CatalogCandidates(await catalog.ConfigureAwait(false)),
+                    await decisions.ConfigureAwait(false));
+            }
+            if (!admitted) channels.Remove(edition.Product);
+            products = products.Where(p => p.Id != edition.Product || admitted)
+                .Select(p => p.Id == edition.Product ? p with { Name = Datum<string>.From(edition.Name, entry.Source) } : p)
+                .ToArray();
         }
 
         var migration = new Dictionary<string, Datum<ReleaseChannel>>();
@@ -243,7 +265,11 @@ public sealed class HubLoader
                 try
                 {
                     var data = await Read(c).ConfigureAwait(false);
-                    return (p.Id, Data: GitHubReader.ForChannel(data, c));
+                    var filtered = GitHubReader.ForChannel(data, c);
+                    if (AccountEdition.For(p.Id) is { } edition && filtered.Value is { } items)
+                        filtered = filtered with { Value = items.GroupBy(r => r.Tag).Where(g => g.Count() == 1)
+                            .Select(g => g.Single()).Where(r => edition.Eligible(r, c)).ToArray() };
+                    return (p.Id, Data: filtered);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception)
@@ -314,7 +340,8 @@ public static class SnapshotCache
             if (s is null || !HasRequiredData(s)) return null;
             return s with
             {
-                Products = s.Products.Select(p => p.AsStale()).ToList(), Stale = true,
+                // Old caches may contain the legacy Product under the same id. Never promote it offline.
+                Products = s.Products.Where(p => AccountEdition.For(p.Id) is null).Select(p => p.AsStale()).ToList(), Stale = true,
                 ProductReleases = s.ProductReleases.ToDictionary(p => p.Key, p => p.Value.AsStale()),
                 ReleaseChannels = s.ReleaseChannels?.ToDictionary(p => p.Key, p => p.Value.AsStale()),
                 MigrationReleaseChannels = s.MigrationReleaseChannels?.ToDictionary(p => p.Key, p => p.Value.AsStale()),
