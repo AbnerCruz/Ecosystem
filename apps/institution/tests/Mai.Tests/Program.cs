@@ -39,6 +39,7 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        if(args.FirstOrDefault()=="--review-return") { using var lab=new Fixture(solo:true); lab.ReviewJourney().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--loopback-reply") { using var lab=new Fixture(solo:true,cancellation:true); lab.CheckLoopbackReply().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--receipt-http") { using var lab=new Fixture(cancellation:true); lab.ReceiptHttp().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--evidence-scope") { using var lab=new Fixture(); lab.CheckEvidenceScope().GetAwaiter().GetResult(); return; }
