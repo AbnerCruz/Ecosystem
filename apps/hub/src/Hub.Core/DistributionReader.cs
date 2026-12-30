@@ -25,6 +25,9 @@ public static class DistributionReader
             var prefixes = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var product in products.EnumerateObject())
             {
+                if (AccountEdition.For(product.Name) is { } direct &&
+                    (product.Value.ValueKind != JsonValueKind.Object || Str(product.Value, "publication") != "manual"
+                     || Str(product.Value, "tagPrefix") != direct.Prefix)) continue;
                 if (product.Value.ValueKind != JsonValueKind.Object ||
                     Str(product.Value, "tagPrefix") is not { } prefix ||
                     !prefix.StartsWith(product.Name + "-", StringComparison.Ordinal) ||
@@ -78,6 +81,12 @@ public static class DistributionReader
                 && Str(c, "kind") == "github-release" && Str(c, "role") == "primary").ToList();
             if (releases.Count != 1) return Datum<ReleaseChannel>.Missing(source,
                 releases.Count == 0 ? "canal GitHub Releases primário não declarado" : "canal GitHub Releases primário ambíguo");
+            if (AccountEdition.For(product.Id) is not null &&
+                (Str(entry, "availability") != "bundled" || Str(entry, "visibility") != "public" ||
+                 Str(releases[0], "locationFrom") != "ecosystem.repository" ||
+                 !releases[0].TryGetProperty("artifacts", out var artifacts) || artifacts.ValueKind != JsonValueKind.Array ||
+                 !artifacts.EnumerateArray().Any(a => a.ValueKind == JsonValueKind.String && a.GetString() == "android-apk")))
+                return Datum<ReleaseChannel>.Missing(source, "canal Android de Conta indisponível");
             var location = Str(releases[0], "locationFrom") switch
             {
                 "source.repository" => product.Repository.Value,

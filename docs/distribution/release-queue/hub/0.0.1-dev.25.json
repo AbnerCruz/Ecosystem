@@ -1,0 +1,7 @@
+{
+  "product": "hub",
+  "version": "0.0.1-dev.25",
+  "head": "c5f59d85686606a61e7308f42fc6f2362ca1e3be",
+  "workflow": "hub-release.yml",
+  "tag": "hub-v0.0.1-dev.25"
+}

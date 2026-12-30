@@ -230,7 +230,7 @@ public sealed partial class MainActivity : Activity
                 ? System.IO.Path.Combine(dir, "hub-snapshot.json") : null;
             var (fresh, choice) = await SnapshotPolicy.LoadLibraryAsync(
                 () => cachePath is null ? null : File.ReadAllText(cachePath),
-                cacheOnly ? null : token => new HubLoader(Http, Options).LoadLibraryAsync(token),
+                cacheOnly ? null : token => new HubLoader(Http, Options).LoadLibraryAsync(token, VisiblePackages),
                 initial ? Preview : null, ct);
             if (!Current()) return;
             if (cachePath is not null && choice.ToCache is { } json)
