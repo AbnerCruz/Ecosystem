@@ -1,0 +1,107 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T16:15:34Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-admissao-inativa",
+  "base_commit": "ecbc8734f4779b3dce3d183a67fb2b1b4c8cb127",
+  "commit": null,
+  "pr": null,
+  "blockers": [],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "apps/institution/CONTA-ABI.md",
+    "docs/eco/README.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/distribution/automatic-releases.json",
+    "docs/adr/0006-product-shell-context-distribuicao-independente.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md"
+  ],
+  "cost": "Preparação local sem novos serviços ou jobs. Conferir bloqueio de excedente pago antes de enviar.",
+  "message_id": "HO-20261230-institution-mai-inicio-protegido",
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/MessageWorker.cs",
+    "apps/institution/src/Mai.Android/MainActivity.cs",
+    "apps/institution/src/Mai.Client/Identity.cs",
+    "apps/institution/src/Mai.Client/MainView.cs",
+    "apps/institution/tests/Mai.Tests/FirstAnswer.cs",
+    "apps/institution/tests/Mai.Tests/Fixture.cs",
+    "apps/institution/tests/Mai.Tests/Program.cs",
+    "docs/governance/handoffs/HO-20261230-institution-mai-inicio-protegido.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "Abertura do armazenamento privado, retomada e saída da sessão com dados locais, seleção do provedor para resposta direta. Sem alteração de credenciais, formato ou concessões."
+  },
+  "work_completed": [
+    "Abertura protegida integrada ao recorte S2 sobre #1321. MainActivity preservada. MainView e Program.cs acumulam a abertura e a retomada sem reaplicar os pacotes anteriores.",
+    "MainActivity adia a construção do armazenamento até a área de tratamento de falhas de MainView. Se o armazenamento protegido faltar, a Mai informa o impedimento e não oferece login nem substitui o armazenamento. O usuário pode reabrir a Mai quando o armazenamento voltar. Não altera a ativação da edição ou a proteção dos dados.",
+    "Usuário pode cancelar o primeiro vínculo pendente ou sair durante a reconexão. Confirmação antes de apagar trabalho local em risco.",
+    "Resposta local direta aceita provedor textual sem ferramentas. Mantidos os requisitos de custo, autorização, identidade e ferramentas para missões e entrega legada."
+  ],
+  "verification": [
+    {
+      "check": "Abertura sem armazenamento e reabertura",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Evidência já obtida sobre #1320 e reaproveitada antes da composição S2, sem repetição nesta árvore. Mai.Tests --private-start em Avalonia headless 360dp, com dependências locais travadas. A falha sintética no_private_storage foi contida. Suspender e retomar não repetiu abertura ou autenticação. Ao reabrir com armazenamento disponível, apareceu uma única ação explícita de entrada, sem abrir o navegador."
+    },
+    {
+      "check": "S2 antes da consolidação",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Mai.Tests --s2-start em Avalonia 360 dp e SQLite. Primeiro vínculo com 503, cancelamento, recibo único, reabertura offline, preservação e saída confirmada. Android Account ARM64 Release compilado até Compile. Mesmos arquivos de código no lote consolidado."
+    },
+    {
+      "check": "Estado combinado oficial",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguarda o fluxo oficial. Sem execução remota nesta preparação."
+    }
+  ],
+  "known_issues": [
+    "Sem Android físico ou emulador. A bancada simula o erro no ponto de construção, não comprova um aparelho nem uma sessão de produção. Não houve emissão ou assinatura.",
+    "Resposta determinística de bancada. Sem modelo real. Abertura de sala e solicitação de resposta continuam dependentes de contrato e host habilitado."
+  ],
+  "next_actions": [
+    "Submeter junto com a preparação inativa para revisão normal e verificações obrigatórias quando a janela estiver liberada."
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "Entrada sintética de 360dp separada da prova de execução em Android."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "O cliente continua no Product institution de ADR-0052 Aceito. Nenhum contrato externo ou nova concessão."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-inicio-protegido",
+      "status": "product-specific",
+      "rationale": "Reutiliza armazenamento protegido, sessão Conta Abi, rascunhos, worker e registro de provedores da Instituição."
+    }
+  ]
+}

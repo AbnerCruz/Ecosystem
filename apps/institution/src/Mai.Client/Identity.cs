@@ -26,6 +26,12 @@ internal sealed class Identity : IDisposable
     private CancellationTokenSource _lifetime = new();
     private MessagesInbox? _inbox;
     internal bool CurrentSession => !_disposed && _refresh.Current;
+    internal bool BoundSession => _refresh.Binding!=null;
+    internal bool HasLocalWork()
+    {
+        if (_refresh.Binding is not {} binding) return false;
+        return new DraftBook(_refresh,binding,_refresh.Session).ExitWarning(false)!=null;
+    }
     internal bool HasSession => !_disposed && _session.State==SessionState.SignedIn;
     private bool _disposed;
     internal string? Participant { get; private set; }

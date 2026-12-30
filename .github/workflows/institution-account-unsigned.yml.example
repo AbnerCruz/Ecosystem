@@ -1,0 +1,84 @@
+name: Mai Account unsigned
+run-name: Mai unsigned ${{ inputs.decision }}
+on:
+  workflow_dispatch:
+    inputs:
+      decision:
+        type: string
+        required: true
+        description: Reviewed public statement SHA-256
+permissions: {}
+concurrency:
+  group: institution-account-unsigned
+  cancel-in-progress: false
+jobs:
+  package:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository_id == '1398477796' && github.run_attempt == '1' &&
+      github.actor == github.triggering_actor && vars.MAI_UNSIGNED_DEFINITION != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      MAI_DECISION: ${{ inputs.decision }}
+      MAI_DEFINITION: ${{ vars.MAI_UNSIGNED_DEFINITION }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 'true'
+    steps:
+      - name: Pin public source and validate reservation
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ $MAI_DECISION =~ ^[0-9a-f]{64}$ && $MAI_DEFINITION =~ ^[0-9a-f]{64}$ ]]
+          git init -q
+          git remote add origin https://github.com/AbnerCruz/Ecosystem.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git sparse-checkout set --no-cone '/.github/workflows/institution-account-unsigned.yml' \
+            '/apps/institution/Directory.Build.props' '/apps/institution/VERSION' \
+            '/apps/institution/src/Mai.Android/' '/apps/institution/src/Mai.Client/' '/apps/institution/src/Mai.Context/' \
+            '/apps/institution/tools/Mai*' '/apps/institution/tools/mai_*.py' \
+            '/apps/institution/tools/check_mai_identity.py' '/apps/institution/tools/check-mai.sh' \
+            '/platform/eco-sync/tools/pack-identity.py' '/platform/eco-sync/tools/IdentityPackage.props' \
+            '/platform/eco-sync/tools/provision-numa-client.py' '/platform/eco-sync/src/Ecosystem.Identity.Client/' \
+            '!*.keystore' '!*.p12' '!*.pem' '!**/bin/' '!**/obj/'
+          git fetch -q --no-tags --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf '%s  %s\n' "$MAI_DEFINITION" .github/workflows/institution-account-unsigned.yml | sha256sum -c -
+          python3 -ISB apps/institution/tools/mai_runner.py prepare
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: 10.0.405
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Locked restore and unsigned ARM64 package
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/mai-account"
+          test -s "$w/ready"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          printf '%s\n' '{"sdk":{"version":"10.0.405","rollForward":"disable"}}' > "$w/global.json"
+          (cd "$w" && test "$(dotnet --version)" = 10.0.405 && dotnet workload install android --skip-manifest-update)
+          python3 -B platform/eco-sync/tools/pack-identity.py "$w/feed"
+          bash apps/institution/tools/check-mai.sh account "$w/feed" "$w/account" --ci
+          test -z "$(find "$w" -type f \( -iname '*.apk' -o -iname '*.aab' \) -print -quit)"
+          python3 -ISB apps/institution/tools/mai_runner.py package
+      - name: Transfer only encrypted bytes and the bound digest receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: institution-account-transfer-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/mai-account/transfer/transfer.cms
+            ${{ runner.temp }}/mai-account/transfer/receipt.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: false

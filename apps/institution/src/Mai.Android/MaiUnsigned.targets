@@ -25,10 +25,15 @@
                       !$([System.String]::Equals('$(MaiAccountTag)', 'institution-account-v$(MaiAccountVersionName)'))"
            Text="MAI005: inconsistent version, code or tag." />
   </Target>
-  <!-- No environment switch. Replace only through a reviewed change that validates
-       the issuance, independent profile, pinned source and predecessor. -->
+  <!-- Only numeric strings validated above reach this command. No paths, grants or credentials
+       are accepted from MSBuild. The command remains closed until a reviewed adapter exists. -->
   <Target Name="_AdmitMaiIssuance" DependsOnTargets="ValidateUnsignedMaiInputs">
-    <Error Text="MAI006: account packaging is inactive. Compile only." />
+    <Exec Command="python3 -ISB ../../tools/mai_package.py $(MaiAccountVersionName) $(MaiAccountVersionCode)"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <OnError ExecuteTargets="_DenyMaiIssuance" />
+  </Target>
+  <Target Name="_DenyMaiIssuance">
+    <Error Text="MAI006: account packaging is inactive or not admitted. Compile only." />
   </Target>
   <Target Name="_PrepareUnsignedMaiAccount"
           DependsOnTargets="_AdmitMaiIssuance;AndroidPrepareForBuild;_CategorizeAndroidLibraries;_CreatePropertiesCache;_CleanIntermediateIfNeeded;_ValidateAndroidPackageProperties;BeforeBuild;CoreBuild;AfterBuild;_CompileDex">

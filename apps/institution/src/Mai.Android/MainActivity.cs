@@ -23,7 +23,7 @@ public sealed class MaiApplication : AvaloniaAndroidApplication<MaiApp>
                 return new MainView(null, new MemoryRefreshTokenStore(), (_, _) =>
                     Task.FromException<Uri>(new SessionException("mai_unavailable")));
 
-            return new MainView(profile.Instance, new AndroidRefreshStore(context, profile),
+            return new MainView(profile.Instance, () => new AndroidRefreshStore(context, profile),
                 DeviceAccount.OpenBrowserAsync)
             {
                 Management = ManagementHost.Select(profile.Instance, profile.Management),
