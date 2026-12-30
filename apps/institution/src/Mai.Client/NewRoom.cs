@@ -8,6 +8,7 @@ namespace Mai.Client;
 
 public sealed partial class MainView
 {
+    internal bool RoomOpeningV1 {get;init;} // No production installation opts in.
     private readonly Button _startRoom=Icon("NewRoom","Nova conversa",
         "M11 4 H5 Q3 4 3 6 V19 Q3 21 5 21 H18 Q20 21 20 19 V13 M8 16 L9 12 L19 2 L22 5 L12 15 Z");
     private CancellationTokenSource? _creating;
@@ -51,6 +52,12 @@ public sealed partial class MainView
         reveal.IsVisible=false;
         var form=new StackPanel { Margin=new(16,2),Spacing=8,Children={title,query,Row("*,Auto",picks,reveal)} };
         var footer=new StackPanel {Margin=new(16,8,16,16),Spacing=8,Children={info,submit}};
+        var discard=ActionButton("ForgetRoom","Remover atalho de retomada");
+        var reload=ActionButton("ReloadContacts","Tentar novamente");
+        reload.IsVisible=false;
+        discard.IsVisible=pending!=null;
+        footer.Children.Add(reload);
+        footer.Children.Add(discard);
         var people=new ScrollViewer { Name="PeopleList",Content=new StackPanel { Children={form,contacts} } };
         Contact[] choices=[];
         bool running=true;
@@ -87,8 +94,9 @@ public sealed partial class MainView
 
         void Enable()
         {
+            discard.IsVisible=pending!=null && !running;
             var frozen=running || pending!=null;
-            title.IsVisible=selected.Count>1;
+            title.IsVisible=selected.Count>1 && pending?.Room==null;
             title.IsReadOnly=frozen;
             if (selected.Count==0) reviewing=false;
             bool search=!frozen && choices.Length>4 && !reviewing;
@@ -97,15 +105,16 @@ public sealed partial class MainView
             picks.IsVisible=pending==null && choices.Length>4 && selected.Count>0;
             picks.Content=reviewing ? "Todos os participantes" : $"Ver selecionados ({selected.Count})";
             AutomationProperties.SetName(picks,picks.Content.ToString());
-            submit.Content=pending!=null ? "Confirmar criação" : selected.Count>1 ? "Criar grupo" : "Iniciar conversa";
+            submit.Content=inbox.Drafts.UnsavedRoom ? "Salvar recibo" : pending?.Room!=null ? "Abrir conversa" : pending!=null ? "Confirmar criação" : selected.Count>1 ? "Criar grupo" : "Iniciar conversa";
             AutomationProperties.SetName(submit,submit.Content.ToString());
-            submit.IsEnabled=!running && selected.Count is >=1 and <=16 && selected.All(choices.Contains) &&
+            submit.IsEnabled=!running && (pending?.Room!=null || selected.Count is >=1 and <=16 && selected.All(choices.Contains) &&
                 (selected.Count==1 ||
-                    Creation.Printable(title.Text?.Trim() ?? "",200));
+                    Creation.Printable(title.Text?.Trim() ?? "",200)));
         }
         void RenderPeople()
         {
             contacts.Children.Clear();
+            if(pending?.Room!=null) return;
             foreach (var person in choices)
             {
                 if (pending!=null || reviewing ? !selected.Contains(person) : !Matches(person.Name,query.Text??"")) continue;
@@ -138,35 +147,84 @@ public sealed partial class MainView
         reveal.Click+=(_,_)=>{ collapsed=false; Enable(); query.Focus(); };
         picks.Click+=(_,_)=>{ reviewing=!reviewing; Enable(); RenderPeople(); people.ScrollToHome(); };
         AutomationProperties.SetLiveSetting(info,AutomationLiveSetting.Polite);
-        Enable();
-        try { choices=await inbox.ContactsAsync(ct); }
-        catch(Exception ex) when(ex is not OutOfMemoryException)
+        var confirming=false;
+        discard.Click+=(_,_)=>{
+            if(ct.IsCancellationRequested || pending==null || running) return;
+            if(!confirming)
+            {
+                confirming=true;
+                info.IsVisible=true;
+                info.Text=pending.Room!=null ? "A conversa será mantida. Remover apenas o atalho deste aparelho?" :
+                    "A conversa pode já existir. Só a retomada neste aparelho será removida.";
+                discard.Content="Remover retomada";
+                AutomationProperties.SetName(discard,"Remover retomada");
+                return;
+            }
+            try { inbox.Drafts.StoreCreation(null); Back(); }
+            catch(Exception e) when(e is not OutOfMemoryException) { info.Text="Não foi possível remover a retomada."; }
+        };
+        const string unsaved="Conversa criada. Salve o recibo neste aparelho antes de sair.";
+        async Task Load()
         {
-            if (ct.IsCancellationRequested) return;
-            if (MainView.Denied(ex)) { CloseCreation(); await ExitAsync(false); return; }
-            info.Text="Não foi possível consultar os participantes.";
-            return;
+            if(ct.IsCancellationRequested) return;
+            running=true;
+            confirming=false;
+            discard.Content="Remover atalho de retomada";
+            AutomationProperties.SetName(discard,"Remover atalho de retomada");
+            reload.IsVisible=false;
+            submit.IsVisible=true;
+            Enable();
+            try
+            {
+                if(pending?.Room==null) choices=await inbox.ContactsAsync(ct);
+                if(ct.IsCancellationRequested) return;
+                info.Text=inbox.Drafts.UnsavedRoom ? unsaved : pending?.Room!=null ? "Conversa criada. Confira o acesso para abrir." :
+                    pending!=null && !selected.All(choices.Contains) ? "A lista de participantes mudou. Criação suspensa." :
+                    pending!=null ? "Criação sem confirmação." : null;
+                info.IsVisible=info.Text!=null;
+            }
+            catch(Exception ex) when(ex is not OutOfMemoryException)
+            {
+                if(ct.IsCancellationRequested) return;
+                if(Denied(ex) && ex is not HttpRequestException {StatusCode:System.Net.HttpStatusCode.Forbidden})
+                { CloseCreation(); await ExitAsync(false); return; }
+                choices=[];
+                info.Text="Não foi possível consultar os participantes.";
+                info.IsVisible=reload.IsVisible=true;
+                submit.IsVisible=false;
+            }
+            running=false;
+            Enable();
+            if(submit.IsVisible) RenderPeople();
         }
-        if (ct.IsCancellationRequested) return;
-        running=false;
-        Enable();
-        RenderPeople();
-        info.Text=pending!=null && !selected.All(choices.Contains)
-            ? "A lista de participantes mudou. Criação suspensa." : pending!=null ? "Criação sem confirmação." : null;
-        info.IsVisible=info.Text!=null;
+        reload.Click+=async (_,_)=>await Load();
+        await Load();
+        if(ct.IsCancellationRequested) return;
         title.PropertyChanged+=(_,e)=>{ if(e.Property==TextBox.TextProperty) Enable(); };
         query.PropertyChanged+=(_,e)=>{ if(e.Property==TextBox.TextProperty) RenderPeople(); };
         submit.Click+=async (_,_)=>{
             if (running || !submit.IsEnabled || ct.IsCancellationRequested) return;
             running=true;
+            confirming=false;
+            discard.Content="Remover atalho de retomada";
+            AutomationProperties.SetName(discard,"Remover atalho de retomada");
             Enable();
             RenderPeople();
             info.IsVisible=true;
-            info.Text="Conferindo participantes…";
+            info.Text=pending?.Room!=null?"Verificando acesso…":"Conferindo participantes…";
             var plan=pending ?? new Creation(selected.Count==1 ? selected.Single().Name :
                 title.Text!.Trim(),selected.OrderBy(p=>p.Id,StringComparer.Ordinal).ToArray(),Guid.NewGuid().ToString("N"));
             try
             {
+                if(inbox.Drafts.UnsavedRoom)
+                {
+                    inbox.Drafts.StoreCreation(plan);
+                    running=false;
+                    info.Foreground=Muted;
+                    info.Text="Recibo salvo. Confira o acesso para abrir.";
+                    Enable();
+                    return;
+                }
                 var entry=await inbox.CreateAsync(plan,ct);
                 ct.ThrowIfCancellationRequested();
                 CloseCreation();
@@ -178,17 +236,14 @@ public sealed partial class MainView
             catch(Exception ex) when(ex is not OutOfMemoryException)
             {
                 if (ct.IsCancellationRequested) return;
-                if (Denied(ex)) { CloseCreation(); await ExitAsync(false); return; }
+                if (Denied(ex) && ex is not HttpRequestException {StatusCode:System.Net.HttpStatusCode.Forbidden}) { CloseCreation(); await ExitAsync(false); return; }
                 pending=inbox.Drafts.PendingRoom;
                 running=false;
                 info.Foreground=Error;
-                if (pending!=null)
-                {
-                    title.Text=pending.Title;
-                    submit.Content="Confirmar criação";
-                    AutomationProperties.SetName(submit,"Confirmar criação");
-                }
-                info.Text=ex is InvalidOperationException ? "Participantes alterados. Volte e confira." :
+                if (pending!=null) title.Text=pending.Title;
+                info.Text=inbox.Drafts.UnsavedRoom ? unsaved : pending?.Room!=null ? "Conversa criada. Não foi possível confirmar o acesso." :
+                    ex is HttpRequestException {StatusCode:System.Net.HttpStatusCode.Forbidden} ? "Criação indisponível. Confira seu acesso." :
+                    ex is InvalidOperationException ? "Participantes alterados. Volte e confira." :
                     pending==null ? "Conversa não criada." : "Criação sem confirmação.";
                 Enable();
                 RenderPeople();

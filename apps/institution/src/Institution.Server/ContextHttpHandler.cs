@@ -74,7 +74,14 @@ internal static class ContextHttpHandler
                 else
                 {
                     var request = JsonSerializer.Deserialize(bytes, ContextJson.Strict.ContextRequest) ?? throw new JsonException();
+                    if(transport.DirectoryV2!=(request.DirectoryCursorV2!=null)) throw new JsonException();
                     if(request.GuidanceMission!=null && request.ResultMission!=null) throw new JsonException();
+                    if(request.DirectoryCursorV2 is {} cursor)
+                    {
+                        response=query.Page(request,cursor,req.Headers,pending.Token);
+                    }
+                    else
+                    {
                     var data = await query.ReadAsync(request.ConversationId, ct,
                         req.Headers[ContextJson.CandidateHeader].ToString() == "1",
                         req.Headers[ContextJson.VersionHeader].ToString() == "1",
@@ -83,7 +90,8 @@ internal static class ContextHttpHandler
                         req.Headers[ContextJson.GuidanceHeader].ToString() == "1",request.GuidanceMission,
                         req.Headers[ContextJson.ResultHeader].ToString() == "1",request.ResultMission,
                         req.Headers[ContextJson.ProfileHeader].ToString());
-                    response = JsonSerializer.SerializeToUtf8Bytes(new ContextResult(data), ContextJson.Strict.ContextResult);
+                    response=JsonSerializer.SerializeToUtf8Bytes(new ContextResult(data),ContextJson.Strict.ContextResult);
+                    }
                 }
                 if (response.Length > ContextJson.MaxResponse) { res.StatusCode = 503; return; }
                 pending.Token.ThrowIfCancellationRequested();
@@ -124,7 +132,7 @@ internal static class ContextHttpHandler
             if (input.CheckRename)
             {
                 if (keys.Count != 0 || input.Rename != null) throw new JsonException();
-                if (!await edits.CanRenameAsync(await query.ReadAsync(room,ct),ct)) throw new UnauthorizedAccessException();
+                if (!await session.Probe(false,ct,rename:true)) throw new UnauthorizedAccessException();
             }
             else
             {
@@ -143,7 +151,7 @@ internal static class ContextHttpHandler
             if (input.CheckAssignment)
             {
                 if (keys.Count != 0 || input.Assignment != null) throw new JsonException();
-                if (!await assignments.CanAssignAsync(await query.ReadAsync(room, ct), ct))
+                if (!await session.Probe(true,ct))
                     throw new UnauthorizedAccessException();
             }
             else
@@ -158,8 +166,7 @@ internal static class ContextHttpHandler
         else if (input.Title == null)
         {
             if (keys.Count != 0) throw new JsonException();
-            var work = await query.ReadAsync(room, ct);
-            if (!await session.CanCreateAsync(work, ct)) throw new UnauthorizedAccessException();
+            if (!await session.Probe(false,ct)) throw new UnauthorizedAccessException();
         }
         else
         {

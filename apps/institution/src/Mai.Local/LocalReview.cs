@@ -14,6 +14,78 @@ internal sealed partial class LocalOrganization
     private static string Proof(OrgMission m,string result,string evidence)=>
         Ids.Sha256(JsonSerializer.Serialize(new {m.Id,m.Person,m.Title,m.Acceptance,m.Dependencies,result,evidence}));
 
+    // Bind every write to its server call, immutable artifact event and settled
+    // result. No client-supplied ids, tool inputs or file contents enter the view.
+    private string? ArtifactProof(Ctx x,string mission)
+    {
+        if(Platform.UncertainMissionEffect(x,mission)) return null;
+        var calls=Db.Rows(x.C,x.Tx,"""
+            SELECT e.id AS run,l.id AS log,i.key,b.id,b.sha256,b.version,t.seq
+            FROM executions e JOIN exec_log l ON l.execution_id=e.id AND l.kind='tool_call'
+            LEFT JOIN idempotency i ON i.key=json_extract(l.data,'$.key') AND i.principal_id=e.agent_id
+              AND i.command='artifacts.create' AND json_extract(l.data,'$.tool')=i.command
+              AND substr(i.key,1,length(e.id)+1)=e.id||':'
+            LEFT JOIN artifacts b ON b.id=json_extract(i.result,'$.id') AND b.mission_id=e.mission_id
+              AND b.owner_id=e.agent_id AND b.organization_id=$org AND b.classification='org'
+              AND b.source='principal:'||e.agent_id||'/exec:'||e.id
+              AND b.version=json_extract(i.result,'$.version') AND b.sha256=json_extract(i.result,'$.sha256')
+            LEFT JOIN events t ON t.type='artifact.created' AND t.subject_id=b.id AND t.organization_id=$org
+              AND t.actor_id=b.owner_id AND json_extract(t.payload,'$.mission_id')=$m
+              AND json_extract(t.payload,'$.sha256')=b.sha256 AND json_extract(t.payload,'$.version')=b.version
+              AND EXISTS(SELECT 1 FROM exec_log r WHERE r.execution_id=e.id AND r.id>l.id AND r.kind='tool_result'
+                AND json_extract(r.data,'$.tool')='artifacts.create' AND json_extract(r.data,'$.status')='ok'
+                AND json_extract(r.data,'$.output.id')=b.id AND json_extract(r.data,'$.output.sha256')=b.sha256)
+            WHERE e.mission_id=$m ORDER BY l.id
+            """,("$org",organization),("$m",mission));
+        if(calls.Count==0 || calls.Any(r=>r["seq"]==null) || calls.Select(r=>r["id"]).Distinct().Count()!=calls.Count)
+            return null;
+        var total=Db.Scalar(x.C,x.Tx,"""
+            SELECT COUNT(*) FROM executions e JOIN artifacts b ON b.source='principal:'||e.agent_id||'/exec:'||e.id
+            WHERE e.mission_id=$m
+            """,("$m",mission));
+        return (long)total! == calls.Count ? Ids.Sha256(JsonSerializer.Serialize(calls)) : null;
+    }
+
+    // Partial files remain with the original mission. They never become a
+    // human submission merely because responsibility changed.
+    private bool RejectedDispatch(Ctx x,OrgMission m,bool recovered,string? proof=null)
+    {
+        if(recovered) proof=ArtifactProof(x,m.Id);
+        if(Platform.UncertainMissionEffect(x,m.Id)) return false;
+        var rejected=Db.Scalar(x.C,x.Tx,"""
+            SELECT f.seq FROM missions m JOIN events f ON f.subject_id=m.id AND f.type='mission.failed'
+              AND f.organization_id=m.organization_id
+            JOIN executions e ON e.id=json_extract(f.payload,'$.execution_id') AND e.mission_id=m.id
+            WHERE m.id=$id AND m.organization_id=$org AND m.requires_human_acceptance=1 AND m.requires_evidence=1
+              AND ($recovered OR (m.assignee_id=e.agent_id AND m.result=e.error AND m.evidence='[]' AND
+                EXISTS(SELECT 1 FROM agents a JOIN participants p ON p.principal_id=a.id
+                    WHERE a.id=e.agent_id AND a.home_org_id=m.organization_id AND p.conversation_id=$room) AND
+                NOT EXISTS(SELECT 1 FROM events t WHERE t.subject_id=m.id AND t.type='mission.assigned' AND t.seq>f.seq)))
+              AND NOT EXISTS(SELECT 1 FROM executions r WHERE r.mission_id=m.id AND
+                (r.state!='failed' OR ($plain AND r.step!=0) OR r.error IS NULL OR r.error NOT GLOB 'provider_rejected_request:*'
+                 OR r.result IS NOT NULL OR json_extract(r.checkpoint,'$.pending') IS NOT NULL
+                 OR EXISTS(SELECT 1 FROM approvals v WHERE v.execution_id=r.id)
+                 OR $plain AND EXISTS(SELECT 1 FROM artifacts b WHERE b.source='principal:'||r.agent_id||'/exec:'||r.id)
+                 OR EXISTS(SELECT 1 FROM tool_invocations i WHERE i.execution_id=r.id)
+                 OR EXISTS(SELECT 1 FROM reservations h WHERE h.execution_id=r.id AND h.state='held')
+                 OR $plain AND EXISTS(SELECT 1 FROM exec_log l WHERE l.execution_id=r.id AND l.kind='model_reply')))
+              AND NOT EXISTS(SELECT 1 FROM events t WHERE t.subject_id=m.id AND t.type='mission.review' AND t.seq<f.seq)
+            ORDER BY f.seq DESC LIMIT 1
+            """,("$id",m.Id),("$org",organization),("$recovered",recovered),("$plain",proof==null),("$room",room));
+        if(rejected==null || !recovered) return rejected!=null;
+        return Db.Scalar(x.C,x.Tx,"""
+            SELECT 1 FROM events h JOIN events a ON a.seq=json_extract(h.payload,'$.transition')
+            WHERE h.type='mai.mission.recovered' AND h.subject_id=$id AND h.organization_id=$org
+              AND h.actor_id=$person AND json_extract(h.payload,'$.room')=$room
+              AND json_extract(h.payload,'$.artifacts') IS $proof
+              AND a.type='mission.assigned' AND a.subject_id=h.subject_id AND a.organization_id=h.organization_id
+              AND a.actor_id=h.actor_id AND json_extract(a.payload,'$.assignee_id')=h.actor_id AND a.seq>$failed
+              AND NOT EXISTS(SELECT 1 FROM events t WHERE t.subject_id=$id AND t.type='mission.assigned' AND t.seq>a.seq)
+              AND NOT EXISTS(SELECT 1 FROM events q JOIN executions r ON r.id=q.subject_id
+                  WHERE q.type='execution.queued' AND r.mission_id=$id AND q.seq>a.seq)
+            """,("$id",m.Id),("$org",organization),("$person",m.Person),("$room",room),("$failed",rejected),("$proof",proof))!=null;
+    }
+
     private OrgDelivery[] Deliveries(Ctx x,OrgView data,string[] people,OrgOp[] actions)
     {
         if(!actions.Contains(OrgOp.Submit) && !actions.Contains(OrgOp.Accept)) return [];
@@ -26,11 +98,10 @@ internal sealed partial class LocalOrganization
                 !actions.Contains(author?OrgOp.Submit:OrgOp.Accept) ||
                 m.Dependencies.Any(dep=>!data.Missions.Any(d=>d.Id==dep && d.State=="done"))) continue;
             var row=Db.Row(x.C,x.Tx,"""
-                SELECT result,evidence FROM missions WHERE id=$id AND organization_id=$o
+                SELECT result,evidence,EXISTS(SELECT 1 FROM executions WHERE mission_id=$id) AS executed FROM missions WHERE id=$id AND organization_id=$o
                  AND requires_human_acceptance=1 AND requires_evidence=1
-                 AND NOT EXISTS(SELECT 1 FROM executions WHERE mission_id=$id)
                 """,("$id",m.Id),("$o",organization));
-            if(row==null) continue;
+            if(row==null || row["executed"] is 1L && !RejectedDispatch(x,m,true)) continue;
             if(m.State=="ready")
             {
                 if(author) list.Add(new(m.Id,"","","",false,0,[]));

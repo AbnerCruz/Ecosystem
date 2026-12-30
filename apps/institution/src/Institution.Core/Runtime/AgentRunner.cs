@@ -67,6 +67,17 @@ public sealed class AgentRunner(Platform p)
             if (!current || offline == null || cp["final_reply"] != null || cp["reconcile_key"] != null) { Wait(lease, "progress_required"); return; }
         }
 
+        if (p.LoopbackReply && cp["local_inflight"] != null)
+        {
+            Wait(lease,"unknown_outcome");
+            return;
+        }
+        if(p.LocalReply!=null && cp["reply_unavailable"]!=null)
+        {
+            Wait(lease,cp["reply_unavailable"]?.ToString()=="delivery_provider" ? "delivery_provider" : "progress_required");
+            return;
+        }
+
         // The final provider result was settled and safely checkpointed before delivery.
         // Resume delivery with the original idempotency key, even if the provider is now offline.
         if (cp["final_reply"]?.GetValue<string>() is { } finalReply)
@@ -104,7 +115,7 @@ public sealed class AgentRunner(Platform p)
             messages = new JsonArray(new JsonObject { ["role"] = "user",
                 ["content"] = "Use missions.create once with these exact arguments: " + J.S(Platform.NextMission(agenda)) });
         else if (messages.Count == 0) messages = BuildInitialContext(exec, agent, actor);
-        var tools = agenda == null ? ToolSchemas(agent) : new JsonArray(ToolSchemas(agent)
+        var tools = p.LocalReply!=null ? new JsonArray() : agenda == null ? ToolSchemas(agent) : new JsonArray(ToolSchemas(agent)
             .Where(t => t?["function"]?["name"]?.ToString() == FnName("missions.create")).Select(t => t!.DeepClone()).ToArray());
         var maxOut = p.LocalMissions?.MaxOutputTokens ?? p.MessageWorker?.MaxOutputTokens ??
             (int.TryParse(p.Setting("runs.default_max_tokens"), out var mt) ? mt : 2048);
@@ -157,12 +168,17 @@ public sealed class AgentRunner(Platform p)
                         !Platform.WorkerHoldsCurrent(c, tx, lease.ExecutionId, agentId, holds, provider["cost_policy"] as string == "priced" ? provider["currency"] as string : null))
                         why = "budget_unavailable";
                     if (!running || why != null) p.ReleaseHolds(c, tx, holds);
+                    // The success transaction replaces this marker with the durable answer.
+                    // Loss of the process before then is not proof of a refused request.
+                    else if (p.LoopbackReply) Db.Exec(c,tx,
+                        "UPDATE executions SET checkpoint=json_set(checkpoint,'$.local_inflight',1) WHERE id=$i",
+                        ("$i",lease.ExecutionId));
                 });
                 if (!active) return;
                 if (why == "assignment_changed") { Complete(lease, "failed", null, why); return; }
                 if (why != null) { Wait(lease, why); return; }
             }
-            var adapter = agenda == null ? ChatCompletionsAdapter.Resolve(p, provider) : offline!(provider);
+            var adapter = p.LocalReply ?? (agenda == null ? ChatCompletionsAdapter.Resolve(p, provider) : offline!(provider));
             cts.Token.ThrowIfCancellationRequested();
             dispatched = true;
             reply = await adapter.CompleteAsync(model, messages, tools, maxOut, cts.Token);
@@ -193,6 +209,12 @@ public sealed class AgentRunner(Platform p)
 
         var msg = reply.Message;
         var calls = msg["tool_calls"] as JsonArray;
+        // This obligation accepts exactly the final text. Tool requests,
+        // incomplete output and silence are not progress or permission to retry.
+        var mismatch=p.LoopbackReply && (reply.ServedModel!=model || reply.ReportedCost is not (null or 0));
+        var unavailable=p.LocalReply!=null && (mismatch || calls is {Count:>0} || reply.FinishReason!="stop" ||
+            msg["role"]?.ToString()!="assistant" || msg["content"] is not JsonValue value ||
+            !value.TryGetValue<string>(out var answer) || string.IsNullOrWhiteSpace(answer) || answer.Length>100000);
         var activeReply = FencedModelSettlement(lease, (c, tx, active) =>
         {
             p.Settle(c, tx, lease.ExecutionId, holds, provider, reply.InputTokens, reply.OutputTokens, reply.ReportedCost);
@@ -206,6 +228,13 @@ public sealed class AgentRunner(Platform p)
                 // advancing the checkpoint, invoking tools, or trying to deliver a message.
                 Db.Exec(c, tx, "UPDATE executions SET usage=$u, updated_at=$n, version=version+1 WHERE id=$i",
                     ("$u", J.S(usage)), ("$n", now()), ("$i", lease.ExecutionId));
+                return;
+            }
+            if(unavailable)
+            {
+                cp["reply_unavailable"]=mismatch ? "delivery_provider" : "progress_required";
+                Db.Exec(c,tx,"UPDATE executions SET checkpoint=$cp, usage=$u, updated_at=$n,version=version+1 WHERE id=$i",
+                    ("$cp",J.S(cp)),("$u",J.S(usage)),("$n",now()),("$i",lease.ExecutionId));
                 return;
             }
             messages.Add(msg.DeepClone());
@@ -227,6 +256,7 @@ public sealed class AgentRunner(Platform p)
         });
         p.NotifyEvents();
         if (!activeReply || PauseDelivery(lease)) return;
+        if(unavailable) { Wait(lease,mismatch ? "delivery_provider" : "progress_required"); return; }
 
         if (calls is { Count: > 0 }) { await ExecuteToolCalls(lease, actor, cp, (JsonArray)cp["pending"]!, agent, exec["mission_id"] as string, stop); return; }
 
@@ -273,7 +303,7 @@ public sealed class AgentRunner(Platform p)
                 ("$id", input["message_id"]?.ToString()), ("$chat", w.Conversation), ("$me", w.Participant))) as string;
             if (string.IsNullOrWhiteSpace(body)) throw new InvalidDataException("Missing request");
             return new JsonArray(new JsonObject { ["role"] = "system",
-                ["content"] = $"Use artifacts.create with text/plain, content and organization_id {w.Organization}, then messages.send in conversation_id {w.Conversation} with that artifact as the only ref." },
+                ["content"] = p.LocalReply!=null ? "Answer the current message directly in plain text. No tools or external actions." : $"Use artifacts.create with text/plain, content and organization_id {w.Organization}, then messages.send in conversation_id {w.Conversation} with that artifact as the only ref." },
                 new JsonObject { ["role"] = "user", ["content"] = body });
         }
         var sb = new StringBuilder(Preamble);
@@ -418,18 +448,26 @@ public sealed class AgentRunner(Platform p)
                 Fenced(lease, (c, tx) => Journal.Event(c, tx, p.Clock, "execution.reconcile_required", actor, lease.ExecutionId, null, new JsonObject { ["tool"] = command, ["key"] = key }));
                 goto record;
             }
+            var lostAssignment=false;
             call["state"] = "started";
             Fenced(lease, (c, tx) =>
             {
+                if (uncertainExternal && missionId!=null && !Platform.CurrentAssignment(c,tx,lease.ExecutionId))
+                {
+                    lostAssignment=true;
+                    Complete(c,tx,lease,"failed",null,"assignment_changed");
+                    return;
+                }
                 Db.Exec(c, tx, "UPDATE executions SET checkpoint=$cp, updated_at=$n WHERE id=$i", ("$cp", J.S(cp)), ("$n", Ids.Ts(p.Clock.Now)), ("$i", lease.ExecutionId));
                 Platform.LogExec(c, tx, lease.ExecutionId, "tool_call", new JsonObject { ["tool"] = command, ["args"] = J.P(Journal.Redact(args)), ["key"] = key }, Ids.Ts(p.Clock.Now));
             });
+            if(lostAssignment) { p.NotifyEvents(); return; }
             using (var cts = CancellationTokenSource.CreateLinkedTokenSource(stop))
             {
                 p.Running[lease.ExecutionId] = cts;
                 try
                 {
-                    output = await Task.Run(() => command.StartsWith("missions.", StringComparison.Ordinal)
+                    output = await Task.Run(() => command=="artifacts.create" || command.StartsWith("missions.", StringComparison.Ordinal)
                         ? p.MissionFromWorker(actor, lease, command, args, key)
                         : p.Execute(actor, command, args, key), CancellationToken.None);
                     status = "ok";
@@ -454,7 +492,7 @@ public sealed class AgentRunner(Platform p)
                     p.NotifyEvents();
                     return;
                 }
-                catch (Exception ex) when (uncertainExternal && ex is TimeoutException or OperationCanceledException or DomainException { Code: "tool_timeout" })
+                catch (Exception ex) when (uncertainExternal && ex is HttpRequestException or IOException or TimeoutException or OperationCanceledException or DomainException { Code: "tool_timeout" })
                 {
                     status = "indeterminate";
                     output = new JsonObject { ["error"] = "reconciliation_required" };
@@ -578,10 +616,31 @@ public sealed class AgentRunner(Platform p)
             if (dispatched && ex.Kind == ProviderFailure.UnknownOutcome) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
             else p.ReleaseHolds(c, tx, holds);
             if (!running) return;
+            if (p.LoopbackReply && ex.Kind != ProviderFailure.UnknownOutcome)
+                Db.Exec(c,tx,"UPDATE executions SET checkpoint=json_remove(checkpoint,'$.local_inflight') WHERE id=$i",
+                    ("$i",lease.ExecutionId));
             Db.Exec(c, tx, "UPDATE providers SET last_error=$e, updated_at=$n WHERE id=$i", ("$e", ex.Kind + ": " + Platform.Truncate(ex.Message, 300)), ("$n", Ids.Ts(now)), ("$i", provider["id"]));
             Platform.LogExec(c, tx, lease.ExecutionId, "provider_error", new JsonObject { ["kind"] = ex.Kind.ToString(), ["message"] = Platform.Truncate(p.Secrets.Scrub(ex.Message), 600) }, Ids.Ts(now));
         });
         if (!active) return;
+        // An explicit refusal did no work. Keep the same job and respect server backpressure.
+        // An ambiguous outcome must never become an automatic second inference.
+        if (p.LoopbackReply)
+        {
+            if (ex.Kind == ProviderFailure.UnknownOutcome) { Wait(lease,"unknown_outcome"); return; }
+            if (ex.Kind is ProviderFailure.Transient or ProviderFailure.RateLimited)
+            {
+                var delay = TimeSpan.FromSeconds(Math.Min(600, 10 * Math.Pow(2, lease.Attempts)));
+                if (ex.RetryAfter is { } retry && retry > delay) delay = retry;
+                if (delay >= p.MessageWorker!.Expires - now) { Wait(lease,"provider_unavailable"); return; }
+                var until = now + delay;
+                Fenced(lease, (c,tx) => Db.Exec(c,tx,
+                    "UPDATE providers SET cooldown_until=$u WHERE id=$i AND version=$v AND (cooldown_until IS NULL OR cooldown_until<$u)",
+                    ("$u",Ids.Ts(until)),("$i",provider["id"]),("$v",provider["version"])));
+                Requeue(lease,until,ex.Kind==ProviderFailure.RateLimited ? "rate_limited" : "provider_transient");
+                return;
+            }
+        }
         switch (ex.Kind)
         {
             case ProviderFailure.Auth: Wait(lease, "provider_auth: credentials rejected (401/403); update the secret or provider"); break;

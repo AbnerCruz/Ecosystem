@@ -36,6 +36,15 @@ internal sealed partial class ThreadView : UserControl, IDisposable
     private readonly Dictionary<string,List<MessagesInbox.Work>> _tasks = new();
     private bool _busy, _ready, _more, _disposed, _sending, _pendingRead;
     private readonly DispatcherTimer _save = new() { Interval=TimeSpan.FromMilliseconds(400) };
+    private readonly Button _ask=ActionButton("AskReply","Pedir resposta");
+    private ReplyPort? ReplyAccess()
+    {
+        if(!_inbox.CanReadWork || _inbox.Ended.IsCancellationRequested || _disposed) return null;
+        var port=_host.ReplyRequests?.Invoke(_inbox.BoundAccount,_room,_inbox.Ended);
+        return port is {Revoked.CanBeCanceled:true,Revoked.IsCancellationRequested:false} &&
+            port.Room==_room && port.Account==_inbox.BoundAccount && port.Target.Revision>0 &&
+            MessagesInbox.KeyPart(port.Target.Agent) && Creation.Printable(port.Target.Name,200) ? port : null;
+    }
     private readonly Button _resend = ActionButton("Resend","Reenviar",true);
     private string? _selected;
     private bool _follow;
@@ -122,7 +131,12 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         _attachmentBar=new Grid { Children={_pdfChip,_textChip} };
         var context=Column("Auto,Auto",_quote,_attachmentBar);
         context.ColumnDefinitions=new("*,0");
-        _editor=Column("Auto,Auto",context,Row("Auto,*,Auto",_attach,_draft,new Grid {Children={_send,_resend}}));
+        _ask.IsVisible=false;
+        _ask.Click+=async (_,_)=>{
+            if (_ask.Tag is ReplyTarget target && _ask.IsEnabled && _ask.IsVisible && _state.Pending==null)
+                await UpdateAsync(send:true,request:target);
+        };
+        _editor=Column("Auto,Auto,Auto",context,_ask,Row("Auto,*,Auto",_attach,_draft,new Grid {Children={_send,_resend}}));
         ConfigureSearch();
         var compose=Column("Auto,Auto",Row("*,Auto",new Grid { Children={_notice,_saving} },
             new Grid { Children={_retry,_saveLocally} }),_editor);
@@ -196,6 +210,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
 
     internal void Suspend()
     {
+        if(_photo!=null) ClosePreview();
         ResetPastWork();
         // A review resumes at the delivery, never inside a confirmation or command.
         var retry=false;
@@ -221,6 +236,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             }
         }
         else CloseBoard();
+        CloseStars();
         ClearJumpContext();
         Checkpoint();
         ++_inspection;
@@ -239,6 +255,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             else CloseDetails();
             return true;
         }
+        if (_starPage!=null) { CloseStars(); return true; }
         if (_copies!=null) { CloseCopies(); return true; }
         if (_board!=null) { BoardBack(); return true; }
         if (_planner!=null) { _planner.Back(); return true; }
@@ -272,6 +289,22 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         if (_state.Quote is {} q) _quoted.Text=(pending ? "Envio anterior" : "Só no rascunho")+" · "+q.Author+" · "+SharedConversation.Excerpt(q.Body);
         if (!_state.Fits) { _send.IsEnabled=false; Notice("Reduza o texto ou retire a citação."); }
         else if (_notice.Text=="Reduza o texto ou retire a citação.") Notice();
+        var target=ReplyAccess()?.Target;
+        _ask.Tag=target;
+        _ask.IsVisible=target!=null && !pending && _state.Pdf==null && _state.Quote==null && _ready;
+        _ask.IsEnabled=_send.IsEnabled && !_confirmedUnsaved;
+        if(_ask.IsVisible)
+        {
+            var label="Enviar e pedir resposta a "+target!.Name;
+            _ask.Content=Label(label,15,Accent,true,wrap:true);
+            AutomationProperties.SetName(_ask,label);
+        }
+        if(_ask.IsVisible != (_send.Content is TextBlock))
+        {
+            _send.Width=_ask.IsVisible ? 88 : 48;
+            _send.Content=_ask.IsVisible ? Label("Só enviar",14,Brushes.White,true) : Glyph(Send,Brushes.White);
+        }
+        AutomationProperties.SetName(_send,target==null?"Enviar":"Enviar só a mensagem");
         UpdateReplies();
     }
 
@@ -295,7 +328,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         else await UpdateAsync(send:true,retryAttempt:_state.Pending);
     }
 
-    internal async Task UpdateAsync(bool send=false,bool older=false,Outgoing? retryAttempt=null)
+    internal async Task UpdateAsync(bool send=false,bool older=false,Outgoing? retryAttempt=null,ReplyTarget? request=null)
     {
         if (_disposed || _sending) return;
         if (_reader.IsVisible)
@@ -318,19 +351,20 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             {
                 await _reading;
                 if (_disposed || !_ready) return;
-                await LoadAsync(true,false);
+                await LoadAsync(true,false,request:retryAttempt?.Request ?? request);
             }
             finally { _sending=false; _saving.IsVisible=false; if (!_disposed) ControlsState(); }
         }
         else if (!_busy) await (_reading=LoadAsync(false,older));
     }
 
-    private async Task LoadAsync(bool send,bool older,bool latest=false,bool next=false)
+    private async Task LoadAsync(bool send,bool older,bool latest=false,bool next=false,Star? star=null,Grid? origin=null,ReplyTarget? request=null)
     {
         var ct=_close.Token;
         _busy=true;
         var changed=false;
         var confirmed=false;
+        var plain=false;
         try
         {
             if (send)
@@ -339,7 +373,14 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 if (_state.Pending!=null) _state.Audience??=string.Empty;
                 if (!await CheckAudienceAsync(ct)) return;
                 _state.Audience??=AudienceOf(_destination);
-                await _state.SendAsync(ct,_host.Files);
+                var port=ReplyAccess();
+                plain=port!=null && request==null;
+                if(request!=null && port?.Target!=request)
+                {
+                    Notice("Pedido indisponível. O texto foi mantido.");
+                    return;
+                }
+                await _state.SendAsync(ct,_host.Files,port,request);
                 ct.ThrowIfCancellationRequested();
                 confirmed=true;
                 _draft.Text="";
@@ -368,9 +409,24 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             }
             // Reading far back must not drain thousands of intervening messages
             // on a timer. Paging forward and jumping to the end are explicit.
-            var passive=_pendingRead && !next && !older && !latest;
+            if(star!=null) { direction=Direction.Newer; edge=Math.Max(0,star.Sequence-4); }
+            var passive=star==null && _pendingRead && !next && !older && !latest;
             var page=passive ? await _state.RevalidateAsync(_lines[^1],ct) : await _state.ReadAsync(direction,edge,ct);
             ct.ThrowIfCancellationRequested();
+            if(star!=null)
+            {
+                if(origin==null || !LiveStars(origin) || !_inbox.Drafts.Marked(star) ||
+                    !page.Lines.Any(l=>l.Sequence==star.Sequence && l.Id==star.Message)) return;
+                CloseInfo();
+                _find.IsVisible=false;
+                SearchIcon(false);
+                _editor.IsVisible=true;
+                ResetNavigation();
+                _lines.Clear();
+                _boundary=0;
+                _selected=_highlight=star.Message;
+                _follow=false;
+            }
             if (target!=null && !page.Lines.Any(l=>l.Mine && l.Id==target.Anchor.Message && l.Sequence==target.Anchor.Sequence))
             {
                 _target=null;
@@ -386,7 +442,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 _highlight=null;
                 _boundary=0;
             }
-            if (!_ready || older || latest) _more=direction==Direction.Newer ? edge>0 : page.More;
+            if (!_ready || older || latest || star!=null) _more=direction==Direction.Newer ? edge>0 : page.More;
             if (!older) _pendingRead=direction==Direction.Newer && page.More;
             _newer.IsVisible=_pendingRead;
             var wasAtEnd=AtBottom();
@@ -405,7 +461,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             }
 
             var redraw = !_ready || changed || older;
-            if (redraw || _links.Count!=0 && !CanAttachPdf) redraw|=await RefreshLinksAsync(ct);
+            if (redraw || _links.Count!=0 || _filesUnavailable) redraw|=await RefreshLinksAsync(ct);
             if (!_ready)
             {
                 _draft.Text=_state.Draft;
@@ -423,7 +479,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 ct.ThrowIfCancellationRequested();
                 if (result!=null)
                 {
-                    try { _inbox.Drafts.Track(_room,_lines,result); }
+                    try { if (_inbox.Drafts.Track(_room,_lines,result) && HistoryForRoom()!=null) redraw=true; }
                     catch (Exception e) when (e is not OutOfMemoryException) { /* Optional index failure must not fail a sent message. */ }
                 }
                 if (_focus is {} shown && result?.TryGetValue(shown.Line.Id,out var current)==true &&
@@ -454,6 +510,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             if (older) _follow=false;
             if (older)
                 Dispatcher.UIThread.Post(()=>{if(!_disposed) _history.Offset=new(0,Math.Max(0,priorOffset.Y+_history.Extent.Height-priorHeight));},DispatcherPriority.Loaded);
+            else if (star!=null) Place(star.Message,true);
             else if (target!=null) Place(target.Anchor.Message,true);
             else if (position!=null) Place(position.Message,false,position.Tail ? 10 : position.Top);
             else if (latest) ToEnd();
@@ -471,7 +528,8 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 _inbox.Drafts.Bookmarks.Any(b=>b.Room==_room && b.At=="");
             _retry.Content=missing?"Atualizar":"Tentar novamente";
             AutomationProperties.SetName(_retry,missing?"Atualizar andamento sem reenviar":"Tentar novamente");
-            Notice(missing ? "Mensagem enviada. Andamento indisponível." :
+            if(_filesUnavailable && !missing) Notice("Anexos indisponíveis.",retry:true);
+            else Notice(missing ? "Mensagem enviada. Andamento indisponível." :
                 staleTarget ? "Andamento não confirmado na consulta recente." : null,retry:missing);
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested) { }
@@ -490,12 +548,17 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             CloseBoard();
             if (_info.IsVisible) InfoError("Não foi possível atualizar as mensagens.");
             _empty.IsVisible=false;
+            if(e is AudienceChanged)
+            {
+                Notice("O grupo mudou. Retire o arquivo e confira os participantes antes de anexar de novo.");
+                return;
+            }
             if (send && !confirmed && _state.Pending==null)
             {
                 if (Flush()) Notice("Mensagem não enviada. Rascunho salvo.");
                 return;
             }
-            Notice(confirmed ? "Mensagem enviada. Não foi possível ler a resposta." :
+            Notice(confirmed ? plain ? "Mensagem enviada. Não foi possível atualizar." : "Mensagem enviada. Não foi possível ler a resposta." :
                 send ? "Envio não confirmado." : "Não foi possível atualizar.",retry:true);
         }
         finally
@@ -509,12 +572,15 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         }
     }
 
-    private readonly List<(Button Button,Line Line)> _replies=[];
+    private readonly List<(Button Button,Button Mark,Line Line)> _replies=[];
     private void UpdateReplies()
     {
         var target = _selected ?? _replies.LastOrDefault(r=>!r.Line.Mine).Line?.Id;
-        foreach (var (button,line) in _replies)
+        foreach (var (button,mark,line) in _replies)
+        {
+            mark.IsVisible=_ready && !_sending && line.Id==_selected;
             button.IsVisible = _ready && !_confirmedUnsaved && _state.Pending==null && !_sending && line.Id==target;
+        }
     }
 
     private void Draw()
@@ -549,16 +615,18 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             var caption=line.Mine ? "Você" : line.Author+(line.Agent ? " · Agente" : "");
             var body=new SelectableTextBlock {Text=line.Body,TextWrapping=TextWrapping.Wrap,
                 FontSize=16,Foreground=Ink,Name="Body"};
+            var time=Label(stamp,12,Muted);
             var details=new StackPanel { Spacing=6,
-                Children={Row("*,Auto",Label(caption,13,Accent,true),Label(stamp,12,Muted)),body} };
+                Children={Row("*,Auto",Label(caption,13,Accent,true),time),body} };
             if (_links.TryGetValue(line.Id,out var pdf))
             {
-                var heading="PDF · "+pdf.Name;
+                var image=PdfPart.Kind(pdf.Name)=="PNG";
+                var heading=image?"Imagem":"PDF";
                 if (line.Body==heading) body.IsVisible=false;
                 else if (line.Body.StartsWith(heading+"\n\n",StringComparison.Ordinal))
                     body.Text=line.Body[(heading.Length+2)..];
                 details.Children.Insert(1,PdfCard(pdf.Name,pdf.Length));
-                details.Children.Add(ExportButton(pdf));
+                details.Children.Add(image?ViewPicture(pdf,line.Author):ExportButton(pdf));
             }
             if (line.Document is {} file && _inbox.MentionsArtifacts && _inbox.CanReadWork)
             {
@@ -570,7 +638,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             if (line.Mine && _tasks.TryGetValue(line.Id,out var tasks))
                 foreach(var task in tasks) Work(details,line,task);
             else if(line.Mine && history!=null && known?.GetValueOrDefault(line.Id) is {} anchor &&
-                anchor.Sequence==line.Sequence) PastWork(details,history,anchor);
+                anchor.Sequence==line.Sequence) PastWork(details,history,anchor,line);
             var bubble = new Border { Child=details, Padding=new(14,11), CornerRadius=line.Mine ?
                 new(18,18,4,18) : new(18,18,18,4), Background=line.Mine ? Tint : Brushes.White,
                 MaxWidth=540, HorizontalAlignment=line.Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left };
@@ -603,7 +671,9 @@ internal sealed partial class ThreadView : UserControl, IDisposable
                 _draft.Focus();
             }
             reply.Click+=(_,_)=>Cite();
-            _replies.Add((reply,line));
+            var item=new MenuItem();
+            var star=StarButton(line,item,time);
+            _replies.Add((reply,star,line));
             bubble.Tapped+=(_,e)=>{
                 if (e.Source is Visual v && v.GetSelfAndVisualAncestors().OfType<Button>().Any()) return;
                 _selected=_selected==line.Id ? null : line.Id;
@@ -611,8 +681,8 @@ internal sealed partial class ThreadView : UserControl, IDisposable
             };
             var cite=new MenuItem { Header="Citar mensagem" };
             cite.Click+=(_,_)=>Cite();
-            bubble.ContextMenu=new ContextMenu { Items={cite} };
-            var slot=new Grid { Width=48,Children={reply} };
+            bubble.ContextMenu=new ContextMenu { Items={item,cite} };
+            var slot=new StackPanel { Width=48,VerticalAlignment=VerticalAlignment.Bottom,Children={star,reply} };
             _messages.Children.Add(line.Mine ? Row("Auto,*",slot,bubble) : Row("*,Auto",bubble,slot));
         }
         UpdateReplies();

@@ -268,7 +268,8 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         var conversation = type == "conversation.created"
             ? Db.Scalar(c, tx, "SELECT id FROM conversations WHERE id=$s", ("$s", subject)) as string
             : Db.Scalar(c, tx, "SELECT conversation_id FROM messages WHERE id=$s", ("$s", subject)) as string;
-        if (conversation is null) return false;
+        // A participant-room event cannot activate another rule or bypass its pinned worker.
+        if (conversation is null || Platform.ParticipantRoom(c,tx,conversation)) return false;
 
         bool Member(string principal) => Db.Scalar(c, tx,
             "SELECT 1 FROM participants WHERE conversation_id=$c AND principal_id=$p",

@@ -58,6 +58,8 @@ internal sealed record VisibleMission(string Id,string Title,string State,string
 internal sealed record ConversationWork(ContextPerson Viewer,string Room,string OrganizationId,
     string Name,bool Complete,VisibleMember[] Members,VisibleMission[] Missions)
 {
+    // Never trusted from a response. Set only after assembling a complete roster.
+    internal bool AssembledRoster {get;init;}
     internal void Validate()
     {
         static void Require(bool condition)
@@ -66,7 +68,7 @@ internal sealed record ConversationWork(ContextPerson Viewer,string Room,string 
         }
         static bool Id(string value)=>!string.IsNullOrWhiteSpace(value) && value==value.Trim();
         Require(Complete && Id(OrganizationId) && Id(Room) && !string.IsNullOrWhiteSpace(Name) &&
-            Members.Length is >0 and <=100);
+            Members.Length>0 && (AssembledRoster || Members.Length<=100));
         var names=new Dictionary<string,string>(StringComparer.Ordinal);
         foreach(var member in Members)
             Require((member.Agent==null || !member.HumanCandidate && member.Agent.MaxSteps>0) && Id(member.Id) && !string.IsNullOrWhiteSpace(member.Name) &&

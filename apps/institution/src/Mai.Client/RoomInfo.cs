@@ -88,6 +88,8 @@ internal sealed partial class ThreadView
         work.Content=Row("*,Auto",Label("Plano pessoal",16,bold:true),Glyph("M9 5 L16 12 L9 19",Muted,16));
         work.Click+=(_,_)=>OpenPlan();
         stack.Children.Add(_managementEntry);
+        _showStars.Click+=async (_,_)=>await ShowStars();
+        stack.Children.Add(_showStars);
         stack.Children.Add(work);
         var copies=ActionButton("PersonalFiles","Cópias pessoais");
         copies.Click+=(_,_)=>PersonalFiles();
@@ -102,6 +104,7 @@ internal sealed partial class ThreadView
 
     private void UpdatePin()
     {
+        StarEntry();
         var text=_inbox.Drafts.Pinned(_room) ? "Desafixar conversa" : "Fixar conversa";
         _pin.Content=Row("Auto,Auto",Glyph(PinPath,Accent,16),Label(text,15,Accent,true));
         AutomationProperties.SetName(_pin,text);
@@ -115,6 +118,7 @@ internal sealed partial class ThreadView
 
     private void CloseInfo()
     {
+        CloseStars();
         CloseCopies();
         CloseBoard();
         ClosePlan();

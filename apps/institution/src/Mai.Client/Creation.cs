@@ -3,13 +3,13 @@ using System.Text.Json.Nodes;
 namespace Mai.Client;
 
 internal sealed record Contact(string Id,string Name,string Kind);
-internal sealed record Creation(string Title,Contact[] People,string Key)
+internal sealed record Creation(string Title,Contact[] People,string Key,string? Room=null)
 {
     internal string Kind=>People.Length==1 ? "direct" : "group";
     internal static bool Printable(string s,int max)=>s.Length<=max && !string.IsNullOrWhiteSpace(s) &&
         s==s.Trim() && !s.Any(c=>char.IsControl(c) || c is '\u2028' or '\u2029' ||
             char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format);
-    internal bool Valid=>Title!=null && Printable(Title,200) && Guid.TryParseExact(Key,"N",out _) &&
+    internal bool Valid=>(Room==null || MessagesInbox.KeyPart(Room)) && Title!=null && Printable(Title,200) && Guid.TryParseExact(Key,"N",out var key) && key!=Guid.Empty &&
         People is {Length:>0 and <=16} && People.All(p=>p!=null && p.Id!=null && p.Name!=null) &&
         People.DistinctBy(p=>p.Id).Count()==People.Length;
 }
@@ -46,6 +46,12 @@ internal sealed partial class MessagesInbox
     internal async Task<Entry> CreateAsync(Creation plan,CancellationToken ct)
     {
         if (!plan.Valid) throw new InvalidDataException();
+        if(plan.Room!=null)
+        {
+            if(Drafts.PendingRoom!=plan) throw new InvalidOperationException();
+            if(Drafts.UnsavedRoom) throw new InvalidOperationException();
+            return await OpenReceiptAsync(plan,ct);
+        }
         var current=await ContactsAsync(ct);
         if (!plan.People.All(current.Contains)) throw new InvalidOperationException();
         var access=await AuthorizeAsync(ct);
@@ -55,12 +61,23 @@ internal sealed partial class MessagesInbox
             ()=>Drafts.StoreCreation(plan));
         if (result["data"] is not JsonObject row || StringField(row,"id") is not {} id || !KeyPart(id))
             throw new InvalidDataException();
+        ct.ThrowIfCancellationRequested();
+        Ended.ThrowIfCancellationRequested();
+        var issued=plan with {Room=id};
+        Drafts.StoreCreation(issued);
+        return await OpenReceiptAsync(issued,ct);
+    }
+
+    private async Task<Entry> OpenReceiptAsync(Creation plan,CancellationToken ct)
+    {
         // A receipt alone is insufficient. Require current membership in the
         // returned room and verify its title before discarding the pending key.
         var rooms=await ListAsync(ct);
         ct.ThrowIfCancellationRequested();
+        Ended.ThrowIfCancellationRequested();
+        if(Drafts.PendingRoom!=plan) throw new InvalidOperationException();
         Drafts.Restore(this,rooms);
-        var match=rooms.SingleOrDefault(e=>e.Id==id && e.Title==plan.Title) ?? throw new InvalidDataException();
+        var match=rooms.SingleOrDefault(e=>e.Id==plan.Room && e.Title==plan.Title) ?? throw new InvalidDataException();
         Drafts.StoreCreation(null);
         return match;
     }

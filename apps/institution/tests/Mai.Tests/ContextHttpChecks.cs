@@ -18,9 +18,10 @@ internal sealed partial class Fixture
         internal int Requests, ProfileRequests;
         internal string? LastRoom;
         internal int LastStatus;
-        internal long BodyLength;
+        internal long BodyLength, MaxHandlerAllocated;
         internal bool DropReceipt;
         internal Guid DroppedKey;
+        internal Action<ContextResult>? ObservePage;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -60,9 +61,14 @@ internal sealed partial class Fixture
             using var result = new MemoryStream();
             ctx.Request.Body = source;
             ctx.Response.Body = result;
+            var thread=Environment.CurrentManagedThreadId;
+            var bytesBefore=GC.GetAllocatedBytesForCurrentThread();
             await handle(ctx);
+            if(ObservePage!=null && thread==Environment.CurrentManagedThreadId)
+                MaxHandlerAllocated=Math.Max(MaxHandlerAllocated,GC.GetAllocatedBytesForCurrentThread()-bytesBefore);
             LastStatus = ctx.Response.StatusCode;
             BodyLength = result.Length;
+            if(ObservePage!=null && LastStatus==200) ObservePage(JsonSerializer.Deserialize(result.ToArray(),ContextJson.Strict.ContextResult)!);
             if(request.Headers.Contains(ContextJson.ProfileHeader))
             {
                 var payload=System.Text.Encoding.UTF8.GetString(result.ToArray());

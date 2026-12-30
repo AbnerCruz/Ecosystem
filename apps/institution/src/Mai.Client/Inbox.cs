@@ -31,6 +31,7 @@ internal sealed partial class MessagesInbox : IDisposable
     internal string Participant=>BoundAccount.PrincipalId;
     internal bool CanReadWork=>_caps.Work;
     internal bool MentionsArtifacts=>_caps.Files;
+    internal bool RoomOpeningV1 {get;set;}
     internal bool OffersCreation=>_caps.Creation;
     internal (string? Body,string? At,long Sequence) Preview(string room)=>_summaries.GetValueOrDefault(room);
 
@@ -51,7 +52,7 @@ internal sealed partial class MessagesInbox : IDisposable
 
     private static string? StringField(JsonObject row,string key)=>
         row[key] is JsonValue value && value.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s : null;
-    private static bool KeyPart(string id)=>id.Length is >0 and <=64 &&
+    internal static bool KeyPart(string id)=>id.Length is >0 and <=64 &&
         id.All(c=>char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     private async Task<AuthenticationHeaderValue> AuthorizeAsync(CancellationToken ct)
@@ -106,6 +107,7 @@ internal sealed partial class MessagesInbox : IDisposable
             throw new InvalidDataException();
         bool work=Offers("executions.list");
         return new(work,work && Offers("executions.cancel","mutate","grant"),work && Offers("artifacts.read"),
+            RoomOpeningV1 && StringField(catalog,"room_opening")=="room-opening-v1" &&
             Offers("conversations.contacts") && Offers("conversations.create","mutate"));
     }
 

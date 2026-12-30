@@ -25,9 +25,11 @@ public static class Program
         public void Save(string? value) { token=value; if(value==null) { drafts=null; if(Journal!=null) File.Delete(Journal); } }
         public string? ReadDrafts()=>Journal==null ? drafts : File.Exists(Journal) ? File.ReadAllText(Journal) : null;
         internal bool EmptyDrafts=>drafts==null || System.Text.Json.Nodes.JsonNode.Parse(drafts)!["Items"]!.AsObject().Count==0;
-        internal bool FailWrite, FailClear;
+        internal bool FailWrite, FailClear, FailReceipt;
         public void WriteDrafts(string? json)
         {
+            if(FailReceipt && json!=null && System.Text.Json.Nodes.JsonNode.Parse(json)!["PendingRoom"]?["Room"]!=null)
+                throw new IOException();
             if (FailWrite || (FailClear && (json==null || System.Text.Json.Nodes.JsonNode.Parse(json)!["Items"]!.AsObject().Count==0))) throw new IOException();
             if(Journal==null) drafts=json;
             else if(json==null) File.Delete(Journal);
@@ -37,6 +39,7 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        if(args.FirstOrDefault()=="--loopback-reply") { using var lab=new Fixture(solo:true,cancellation:true); lab.CheckLoopbackReply().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--receipt-http") { using var lab=new Fixture(cancellation:true); lab.ReceiptHttp().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--evidence-scope") { using var lab=new Fixture(); lab.CheckEvidenceScope().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--http-create") { using var lab=new Fixture(); lab.CheckHttpCreation().GetAwaiter().GetResult(); return; }
@@ -51,7 +54,7 @@ public static class Program
     private static async Task<bool> Journey(string? scenario)
     {
         bool personal=scenario is "--mine" or "--refine";
-        using var lab=new Fixture(solo:scenario is "--solo-plan" or "--solo-export",empty:personal || scenario is "--start-draft" or "--start" or "--versions",cancellation:scenario is "--work-history" or "--first-status" or "--reply-session" or "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
+        using var lab=new Fixture(solo:scenario is "--explicit-reply" or "--first-answer" or "--first-room" or "--solo-plan" or "--solo-export",empty:personal || scenario is "--start-draft" or "--start" or "--versions",cancellation:scenario is "--explicit-reply" or "--first-answer" or "--late-answer" or "--work-history" or "--first-status" or "--reply-session" or "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
         if(personal) lab.AllowOwnDraft();
         string myImage="";
         var store=new Device();
@@ -71,12 +74,23 @@ public static class Program
         CancellationToken sessionEnd=default;
         FinalReplyFactory? replies=null;
         if(scenario=="--work-history") lab.Invite();
+        if(scenario=="--late-answer") { lab.Invite(answers:true); store.Journal=copyPath; }
+        if(scenario is "--explicit-reply" or "--first-answer")
+        {
+            store.Journal=copyPath;
+            lab.PrepareContact();
+            replies=(binding,end)=>lab.Receipts is {} receipts ? new(binding,receipts,end) : null;
+        }
+        if(scenario=="--private-image") { store.Journal=copyPath; await lab.SeedImage(Samples("343-incerta")); lab.LinkOffline=true; }
+        if(scenario=="--first-room") { store.Journal=copyPath; lab.PrepareOpening(); }
         MainView Open()=>new(lab.Instance,store,lab.Browser,lab) {
-            PastWork=scenario=="--work-history"?lab.HistoryPort():null,
-            Management=scenario is "--agent-evidence" or "--handover" or "--context-tools" or "--management-host" or "--candidates" or "--team-choice" or "--assign-human" or "--progress-status" or "--approval-status" or "--agent-directory" or "--agent-state" or "--cycle-status" or "--agent-options" or "--agent-workload" or "--rename-open" or "--guidance" or "--result-review" ? (b,end)=>selected?.Invoke(b,end) : scenario is "--open-mission" or "--resume-open"?lab.CreationBoard:scenario is "--work-status" or "--mission-file"?lab.ReadOnlyBoard:(_,ended)=>{ sessionEnd=ended; return adapterReady?lab.Board:null; },
+            RoomOpeningV1=true,
+            ReplyRequests=scenario is "--explicit-reply" or "--first-answer"?lab.RequestPort:null,
+            PastWork=scenario is "--work-history" or "--late-answer"?lab.HistoryPort():null,
+            Management=scenario is "--paged-work" or "--agent-evidence" or "--handover" or "--context-tools" or "--management-host" or "--candidates" or "--team-choice" or "--assign-human" or "--progress-status" or "--approval-status" or "--agent-directory" or "--agent-state" or "--cycle-status" or "--agent-options" or "--agent-workload" or "--rename-open" or "--guidance" or "--result-review" ? (b,end)=>selected?.Invoke(b,end) : scenario is "--open-mission" or "--resume-open"?lab.CreationBoard:scenario is "--work-status" or "--mission-file"?lab.ReadOnlyBoard:(_,ended)=>{ sessionEnd=ended; return adapterReady?lab.Board:null; },
             FinalReplies=replies ?? (lab.Receipts is {} receipts ? (binding,ended)=>new(binding,receipts,ended) : null),
             QueueControl=scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again" ? lab : null,
-            Files=scenario is "--pdf" or "--pdf-recovery" or "--mobile" ? lab : null,
+            Files=scenario is "--private-image" or "--pdf" or "--pdf-recovery" or "--mobile" ? lab : null,
             SelectPersonalFile=()=>{ onPicker?.Invoke(); return Task.FromResult<Stream?>(File.OpenRead(copyPath)); },
             SaveTarget=scenario=="--solo-plan"?()=>Task.FromResult<Stream?>(Planner.NewDocument(copyPath+".md")):scenario=="--solo-export"?()=>{
                 saveRequests++;
@@ -85,7 +99,10 @@ public static class Program
             }:scenario=="--mission-file"?()=>{ saveRequests++; return Task.FromResult<Stream?>(chooseDestination?File.Create(copyPath):null); }:()=>Task.FromResult<Stream?>(scenario is "--copies" or "--my-files"?File.Create(copyPath):scenario=="--visual"?saved=new MemoryStream():saved),
             SelectReviewFile=personal?zip=>{ Check(!zip,"capture only"); onPicker?.Invoke(); return Task.FromResult<Stream?>(File.OpenRead(Samples(myImage))); }:scenario=="--visual"?zip=>Task.FromResult<Stream?>(zip?
                 new MemoryStream(composition!):File.OpenRead(Samples("61-gestao"))):null,
-            SelectText=scenario=="--undo-text"?async ct=>{
+            SelectText=scenario=="--private-image"?async ct=>{
+                await using var file=File.OpenRead(Samples("343-incerta"));
+                return new TextAttachment("Retorno.png","",await PdfPart.LoadAsync("Retorno.png",file,ct));
+            }:scenario=="--undo-text"?async ct=>{
                 await using var file=File.OpenRead(copyPath+".md");
                 return await TextAttachment.ReadAsync("Passeio.md",file,ct);
             }:scenario is "--mission-file" or "--result-review"?async ct=>{
@@ -94,7 +111,7 @@ public static class Program
             }:scenario is "--pdf" or "--pdf-recovery" or "--mobile" ? async ct=>new TextAttachment("Mapa.pdf","PDF · 1 KB",
                 await PdfPart.LoadAsync("Mapa.pdf",new MemoryStream(sample),ct)) : scenario is "--file" or "--recipient" or "--quote-destination" ? async ct=>await TextAttachment.ReadAsync("Lista.md",
                 new MemoryStream("# Trilha\nÁgua e lanche"u8.ToArray()),ct) : null };
-        var view=Open();
+        var view=scenario=="--first-room"?new MainView(null,store,lab.Browser,lab):Open();
         window.Content=view;
         window.Show();
         IEnumerable<T> Named<T>(string name) where T:Control =>
@@ -126,7 +143,127 @@ public static class Program
             using var frame=window.CaptureRenderedFrame();
             frame!.Save(Path.Combine(dir,name+".png"),PngBitmapEncoderOptions.Default);
         }
+        if(scenario=="--first-room")
+        {
+            window.Width=360; window.Height=704;
+            await Shot("329-sem-perfil");
+            Check(!Has("Connect") && !Has("NewRoom") && lab.Rooms==0,"no profile, no action");
+            view.Dispose(); view=Open(); window.Content=view;
+            await Wait(()=>Has("Connect"),"eligible device");
+            Tap("Connect"); await Wait(()=>Has("EmptyNewRoom") && Get<Button>("Reload").IsEnabled,"empty");
+            await Shot("330-primeira");
+            lab.ContactOffline=true; Tap("EmptyNewRoom");
+            await Wait(()=>Has("ReloadContacts"),"offline retry");
+            Check(!Has("CreateRoom") && lab.RoomKeys.Count==0,"offline no dispatch");
+            lab.ContactOffline=false; Tap("ReloadContacts");
+            await Wait(()=>Has("PickPerson"),"contacts");
+            Tap("PickPerson"); lab.DropCreation=true; Tap("CreateRoom");
+            bool Info(string value)=>Has("CreationState") && Get<TextBlock>("CreationState").Text==value;
+            await Wait(()=>Info("Criação sem confirmação."),"lost receipt");
+            Check(lab.Rooms==1 && lab.RoomKeys.Count==1,"created once");
+            lab.DenyOpening(); Tap("CreateRoom");
+            await Wait(()=>Info("Criação indisponível. Confira seu acesso."),"replay after grant revoked");
+            Check(lab.Rooms==1 && !Has("Draft") && store.Load()!=null,"no receipt from revoked grant");
+            lab.AllowRoom(); lab.DropListAfterCreate=true; store.FailReceipt=true; Tap("CreateRoom");
+            await Wait(()=>Get<Button>("CreateRoom").Content?.ToString()=="Salvar recibo","storage warning");
+            await Shot("333-salvar");
+            store.FailReceipt=false; Tap("CreateRoom");
+            Check(Info("Recibo salvo. Confira o acesso para abrir.") && lab.RoomKeys.Count==3,"local only retry");
+            Tap("CreateRoom");
+            await Wait(()=>Info("Conversa criada. Não foi possível confirmar o acesso."),"receipt before list failure");
+            Check(lab.RoomKeys.Count==3 && lab.RoomKeys.Distinct().Count()==1 && lab.Rooms==1,"one intent");
+            await Shot("331-recibo");
+            view.SetActive(false); view.Dispose();
+            var token=store.Load(); store=new Device{Journal=copyPath}; store.Save(token);
+            lab.CreationEnabled=false; lab.RosterUnavailable=false;
+            view=Open(); window.Content=view;
+            await Wait(()=>Has("NewRoom") && Get<Button>("NewRoom").IsEnabled,"read-only resume");
+            Tap("NewRoom"); await Wait(()=>Has("CreateRoom") && Get<Button>("CreateRoom").IsEnabled,"receipt");
+            Check(Get<Button>("CreateRoom").Content?.ToString()=="Abrir conversa" && !Has("PickPerson"),"no new creation");
+            Tap("CreateRoom"); await Wait(()=>Has("Draft") && Get<TextBox>("Draft").IsEnabled,"authorized room");
+            Get<TextBox>("Draft").Text="Vamos organizar o roteiro?"; Tap("Send");
+            await Wait(()=>Body("Vamos organizar o roteiro?"),"first send");
+            Check(lab.RoomKeys.Count==3 && lab.Rooms==1 && lab.Keys.Count==1 && lab.Queued==0,"no new write or agent");
+            await Shot("332-aberta");
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS 360dp first-room: missing profile, empty account, offline contacts, lost ACK, revoked grant refused, same key, list offline, restart without creation, one room, one message, zero jobs");
+            return true;
+        }
         await Wait(()=>Has("Connect"),"first access");
+        if(scenario is "--explicit-reply" or "--first-answer")
+        {
+            window.Width=360; window.Height=704;
+            Tap("Connect"); await Wait(()=>Has("EmptyNewRoom") && Get<Button>("Reload").IsEnabled,"empty");
+            Tap("EmptyNewRoom"); await Wait(()=>Has("PickPerson"),"agent contact");
+            Tap("PickPerson"); Tap("CreateRoom");
+            await Wait(()=>Has("Draft") && Get<TextBox>("Draft").IsEnabled,"direct");
+            async Task Send(string body)
+            {
+                Get<TextBox>("Draft").Text=body; Tap(Has("AskReply")?"AskReply":"Send");
+                await Wait(()=>Body(body) && Get<TextBox>("Draft").IsEnabled,"submitted");
+            }
+            if(scenario=="--explicit-reply")
+            {
+                const string same="Qual o primeiro compromisso?";
+                lab.ApproveLocal();
+                Get<TextBox>("Draft").Text=same;
+                await Wait(()=>Has("AskReply") && Get<Button>("AskReply").IsEnabled,"separate actions");
+                await Shot("349-escolha"); Tap("Send");
+                await Wait(()=>Body(same) && Get<TextBox>("Draft").IsEnabled,"plain delivered");
+                lab.CheckPlain(same);
+                Get<TextBox>("Draft").Text=same;
+                lab.LoseRequest=true; Tap("AskReply");
+                await Wait(()=>Has("Resend") && Get<Button>("Resend").IsEnabled,"uncertain request");
+                Check(lab.InitialMatch && lab.Queued==1,"single admission and matching receipts");
+                view.SetActive(false); view.Dispose();
+                var priorReplySession=store.Load(); store=new Device{Journal=copyPath}; store.Save(priorReplySession);
+                lab.RequestPortHidden=true;
+                view=Open(); window.Content=view;
+                await Wait(()=>Has("Conversation"),"restart"); Tap("Conversation");
+                await Wait(()=>Has("Resend") && Get<Button>("Resend").IsEnabled,"pending");
+                Tap("Resend");
+                Check(!Has("RetryText") && Get<Button>("EndTextAttempt").IsEnabled,"no downgrade without capability");
+                view.Back(); lab.RequestPortHidden=false; Tap("Resend");
+                await Shot("350-retomar"); Tap("RetryText");
+                await Wait(()=>!Has("Resend") && Has("OrderDetails"),"same job");
+                await Task.Run(()=>lab.FinishExplicit(same));
+                view.SetActive(false); view.SetActive(true);
+                await Wait(()=>Has("DirectReply") && Body("Café na praça às 8h."),"one answer");
+                Tap("DirectReply"); await Wait(()=>Has("AnswerText"),"verified");
+                await Shot("351-resposta");
+                lab.RevokeRequest(same);
+                Console.WriteLine("PASS explicit reply 360dp + SQLite: identical plain and request, no automatic wake, intent conflicts, lost ACK, restart without capability, concurrent retry, single execution and final receipt, rollback and revocation");
+                view.Dispose(); window.Close(); return true;
+            }
+            await Send("Olá");
+            Check(!Has("OrderDetails"),"membership alone is not execution");
+            lab.ApproveLocal();
+            const string prompt="Qual o primeiro compromisso?";
+            await Send(prompt);
+            await Wait(()=>Has("OrderDetails"),"queued");
+            Get<TextBox>("Draft").Text="Conferir o endereço";
+            await Shot("334-fila");
+            view.SetActive(false); view.Dispose();
+            await Task.Run(()=>lab.InterruptAnswer(prompt));
+            var token=store.Load(); store=new Device{Journal=copyPath}; store.Save(token);
+            view=Open(); window.Content=view;
+            await Wait(()=>Has("Conversation"),"restart"); Tap("Conversation");
+            await Wait(()=>Has("DirectReply") && Body("Café na praça às 8h."),"completed");
+            Tap("DirectReply"); await Wait(()=>Has("AnswerText"),"exact receipt");
+            Check(Get<SelectableTextBlock>("AnswerText").Text=="Café na praça às 8h." &&
+                Get<TextBlock>("DocumentRequest").Text==prompt,"same answer");
+            Tap("LocateAnswer"); await Wait(()=>Has("ReplyContext"),"linked");
+            Check(Get<TextBlock>("ReplyContext").Text!.Contains(prompt) &&
+                Get<TextBox>("Draft").Text=="Conferir o endereço","draft and origin");
+            await Shot("335-vinculo");
+            await Send("Desconsiderar"); Tap("OrderDetails",1); Tap("Cancel"); Tap("ConfirmCancel");
+            await Wait(()=>lab.Cancelled==1 && Has("RunState") && Get<TextBlock>("RunState").Text=="Cancelado","cancelled");
+            Check(!lab.Claim() && lab.CancelEffects==1,"cancel before dispatch");
+            view.Dispose(); window.Close();
+            await Task.Run(lab.CheckStops);
+            Console.WriteLine("PASS first-answer 360dp SQLite scripted adapter: no wake before binding, one execution, interruption after delivery, new Platform and worker, wrong pin refused, one answer and receipt, restored draft, cancellation, empty output and revoked scope parked");
+            return true;
+        }
         if(scenario=="--exit-scope")
         {
             window.Width=360; window.Height=704;
@@ -419,6 +556,69 @@ public static class Program
                 !store.ReadDrafts()!.Contains(oldKey) && lab.Keys.Count==2,"legacy closed locally without replay");
             view.Dispose(); window.Close(); store.Save(null);
             Console.WriteLine("PASS 360dp legacy attempt retired without replay, separate attachment review, local quote, restart, offline, back, added text, namesake joins during POST, reply only, lost receipt, one delivery");
+            return true;
+        }
+        if(scenario=="--stars")
+        {
+            window.Width=360; window.Height=704;
+            store.Journal=copyPath;
+            const string message="Abre às nove. A gente pode tomar café na praça antes.";
+            const string noteStars="Vou conferir o horário.";
+            async Task Enter()
+            {
+                await Wait(()=>Has("Conversation"),"inbox");
+                Get<TextBox>("Search").Text="roteiro";
+                Tap("Conversation");
+                await Wait(()=>Has("Body") && Get<TextBox>("Draft").IsEnabled,"chat");
+            }
+            async Task RestartStars()
+            {
+                view.SetActive(false); view.Dispose();
+                var token=store.Load();
+                store=new Device {Journal=copyPath}; store.Save(token);
+                view=Open(); window.Content=view;
+                await Enter();
+            }
+            Tap("Connect"); await Enter();
+            var edit=Get<TextBox>("Draft");
+            edit.Text=noteStars;
+            edit.SelectionStart=4; edit.SelectionEnd=12;
+            Tap("FindToggle"); Get<TextBox>("Find").Text="abre às nove"; Tap("Locate");
+            await Wait(()=>Has("MarkMessage"),"mark");
+            store.FailWrite=true; Tap("MarkMessage"); store.FailWrite=false;
+            Check(!File.ReadAllText(copyPath).Contains("\"Stars\":[{"),"failed write rolls back");
+            Tap("MarkMessage");
+            Check(!view.GetLogicalDescendants().OfType<TextBlock>().Any(n=>n.IsEffectivelyVisible && n.Text=="Não foi possível salvar a marca."),"cleared write failure");
+            await Shot("336-marca");
+            var savedStars=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(copyPath))!["Stars"]!.AsArray();
+            Check(savedStars.Count==1 && savedStars[0]!.AsObject().Count==3 && !savedStars.ToString().Contains("praça"),"pointer only");
+            for(int i=0;i<47;i++) lab.Reply("A caminho "+i);
+            await RestartStars();
+            if(Has("Jump")) Tap("Jump");
+            await Wait(()=>Body("A caminho 46"),"tail");
+            if(Body(message)) await RestartStars();
+            Check(!Body(message),"outside loaded window");
+            Tap("RoomInfo"); lab.Offline=true; Tap("ShowStars");
+            await Wait(()=>Has("MoreStars"),"offline retry");
+            Check(!Has("OpenStar"),"no stale preview");
+            lab.Offline=false; Tap("MoreStars"); await Wait(()=>Has("OpenStar"),"live excerpt");
+            await Shot("337-marcadas");
+            Tap("OpenStar");
+            await Wait(()=>Body(message) && Has("MarkMessage"),"jump outside loaded page");
+            await Shot("338-retomada");
+            var restored=Get<TextBox>("Draft");
+            Check(restored.Text==noteStars && restored.SelectionStart==4 && restored.SelectionEnd==12,"draft and selection");
+            Tap("RoomInfo"); Tap("ShowStars"); await Wait(()=>Has("RemoveStar"),"remove");
+            Tap("RemoveStar"); Check(!Has("ShowStars"),"no stars");
+            await RestartStars();
+            Tap("RoomInfo"); Check(!Has("ShowStars"),"removal persisted");
+            Tap("InfoBack"); Tap("FindToggle"); Get<TextBox>("Find").Text="abre às nove"; Tap("Locate"); Tap("MarkMessage");
+            Tap("RoomInfo"); Tap("ShowStars"); await Wait(()=>Has("OpenStar"),"before denial");
+            lab.DroppedRoom=lab.DenyRoom=true; Tap("OpenStar");
+            await Wait(()=>Has("Search") && !Has("OpenStar") && !Has("Body"),"access removed");
+            Check((!File.Exists(copyPath) || !File.ReadAllText(copyPath).Contains("\"Stars\":[{")) && lab.Keys.Count==0 && lab.Revocations==0,"removed, no send or logout");
+            view.Dispose();window.Close();File.Delete(copyPath);
+            Console.WriteLine("PASS 360dp stars: failed write, file restart, old peer message, offline retry, verified jump, draft selection, removal, revocation, no send");
             return true;
         }
         if(scenario=="--search-return")
@@ -1557,6 +1757,47 @@ public static class Program
                 return true;
             }
         }
+        if(scenario=="--paged-work")
+        {
+            window.Width=360; window.Height=704;
+            bool Shown(string text)=>view.GetLogicalDescendants().OfType<TextBlock>().Any(t=>t.IsEffectivelyVisible && t.Text?.Contains(text)==true);
+            await lab.RosterPages(async (factory,change,revoke)=>{
+                selected=factory;
+                Tap("Connect"); await Wait(()=>Has("Search") && Get<Button>("Reload").IsEnabled,"inbox");
+                Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                await Wait(()=>Has("ConversationWork"),"room"); Get<TextBox>("Draft").Text="Conferir edição";
+                Tap("ConversationWork"); await Wait(()=>Has("OrgPeople"),"team"); Tap("OrgPeople");
+                await Wait(()=>Has("RosterNext"),"paginated directory");
+                Tap("RosterNext"); Check(Shown("21–40"),"stable visual page");
+                Tap("OrgMember"); await Wait(()=>Has("OrgScroll") && !Has("OrgFindPerson") && Shown("Apoio 0021"),"page two profile");
+                view.Back(); await Wait(()=>Has("RosterNext") && Shown("21–40"),"page two restored");
+                await Shot("323-pagina");
+                Get<TextBox>("OrgFindPerson").Text="zelia";
+                await Wait(()=>Named<Button>("OrgMember").Count()==1 && Shown("Conferir catálogo"),"last owner searchable");
+                Tap("OrgMember"); await Wait(()=>Has("OrgWork"),"last owner's work");
+                await Shot("324-responsavel"); view.Back();
+                await Wait(()=>Has("OrgFindPerson") && Get<TextBox>("OrgFindPerson").Text=="zelia" && Has("OrgMember"),"origin");
+                await Shot("325-retorno"); view.Back(); await Wait(()=>Has("OrgMission"),"board");
+                Tap("OrgMission",Named<Button>("OrgMission").ToList().FindIndex(b=>
+                    Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith("Diagramação.")==true));
+                await Wait(()=>Has("OrgCandidates"),"write probe above 100"); Tap("OrgCandidates");
+                Check(Shown("mesmo nome") && Named<Button>("ChooseHuman").Count()==2,"homonyms blocked");
+                Tap("ChooseHuman",1); Check(Shown("Zélia"),"selected last principal");
+                change(); Tap("ConfirmHuman");
+                await Wait(()=>Shown("Confira a nova função em Pessoas"),"role change prevents write");
+                await Shot("326-funcao"); Tap("OrgCandidates"); Tap("ChooseHuman",1);
+                revoke(); Tap("ConfirmHuman");
+                await Wait(()=>Has("OrgUnavailable") && !Has("ConfirmHuman"),"revocation during page read");
+                Check(!Get<ScrollViewer>("OrgScroll").GetLogicalDescendants().OfType<TextBlock>().Any(t=>t.Text?.Contains("Zélia")==true) &&
+                    !Shown("Edição") && !Shown("Curadoria") && !Has("ChooseHuman"),"no roster or assignment controls");
+                await Shot("327-revogacao"); view.Back();
+                await Wait(()=>Has("Draft"),"conversation");
+                Check(Get<TextBox>("Draft").Text=="Conferir edição","draft intact");
+                view.Dispose(); window.Close();
+            });
+            Console.WriteLine("PASS 360dp SQLite HTTP: 1104 members, 1238/1239 missions, invalidation and clean restart, stable order, last assignee, homonyms, return, role change, revocation between pages, no work");
+            return true;
+        }
         if(scenario=="--agent-evidence")
         {
             window.Width=360; window.Height=704;
@@ -1582,6 +1823,91 @@ public static class Program
                 view.Dispose(); window.Close();
             });
             Console.WriteLine("PASS worker + SQLite + HTTP 360dp: partial hidden, scope isolated, v1/v2 verified, stale acceptance refused, receipt replay, revocation, two executions only");
+            return true;
+        }
+        if(scenario=="--partial-agent")
+        {
+            window.Width=360;window.Height=704;
+            await lab.PartialAgent(async ()=>{
+                Tap("Connect"); await Wait(()=>Has("Conversation"),"inbox");
+                Get<TextBox>("Search").Text="fotografia";Tap("Conversation");
+                await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"chat");
+                Tap("RoomInfo");Tap("OrgOpen");await Wait(()=>Has("OrgArchive"),"archive");
+                Tap("OrgArchive");
+                bool TextOnPage(string value)=>view.GetLogicalDescendants().OfType<TextBlock>()
+                    .Any(t=>t.IsEffectivelyVisible && t.Text?.Contains(value)==true);
+                void Pick(string title)=>Tap("OrgMission",Named<Button>("OrgMission").ToList().FindIndex(b=>
+                    Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith(title+".")==true));
+                Pick("Conferir impressão");
+                await Wait(()=>TextOnPage("Ação sem confirmação"),"uncertain effect");
+                Check(!Has("OrgRecover") && !TextOnPage("Ficha.txt"),"no blind retry");
+                await Shot("343-incerta");
+                view.Back();await Wait(()=>Has("OrgMission"),"archive again");
+                Pick("Editar catálogo");await Wait(()=>Has("OrgRecover"),"confirmed partial output");
+                Check(TextOnPage("Arquivo registrado") && !TextOnPage("Ficha.txt"),"metadata only");
+                await Shot("344-parcial");
+                Tap("OrgRecover"); await Wait(()=>Has("OrgSave"),"review transfer");
+                Check(!TextOnPage("antes de usar ferramentas"),"no false claim");
+                await Shot("345-troca");
+                Tap("OrgSave");await Wait(()=>Has("OrgSubmit"),"take over");
+                Tap("OrgSubmit");await Wait(()=>Has("OrgName"),"new work");
+                Get<TextBox>("OrgName").Text="Conferi o índice.";
+                Get<TextBox>("OrgDetail").Text="Folha de conferência.";
+                Tap("OrgSave");await Wait(()=>Has("OrgNotice") && !Has("OrgSave"),"human submission");
+            });
+            Console.WriteLine("PASS 360dp SQLite: uncertain effect isolated, confirmed artifact retained, late response fenced, revoked grant rejected, one human submission, no replay");
+            view.Dispose();window.Close();
+            return true;
+        }
+        if(scenario=="--recover-agent")
+        {
+            window.Width=360; window.Height=704;
+            store.Journal=copyPath;
+            async Task OpenGroup()
+            {
+                await Wait(()=>Has("Conversation"),"inbox");
+                Get<TextBox>("Search").Text="fotografia"; Tap("Conversation");
+                await Wait(()=>Has("RoomInfo") && Get<Button>("RoomInfo").IsEnabled,"room");
+                Tap("RoomInfo"); Tap("OrgOpen");
+                await Wait(()=>Has("OrgMission"),"board");
+            }
+            void PickMission(string title)
+            {
+                var index=Named<Button>("OrgMission").ToList().FindIndex(b=>
+                    Avalonia.Automation.AutomationProperties.GetName(b)?.StartsWith(title+".")==true);
+                Check(index>=0,"mission "+title);
+                Tap("OrgMission",index);
+            }
+            await lab.RecoverAgent(async ()=>{
+                Tap("Connect"); await OpenGroup();
+                PickMission("Publicar índice");
+                await Wait(()=>Has("OrgDependency"),"upstream"); Tap("OrgDependency");
+                await Wait(()=>Has("OrgRecover"),"take over");
+                Check(!Has("OrgAssign") && !Has("OrgEditMission"),"no general edit");
+                await Shot("339-falha");
+                Tap("OrgRecover"); await Wait(()=>Has("OrgSave"),"confirm");
+                await Shot("340-assumir");
+                Tap("OrgSave"); await Wait(()=>Has("OrgSubmit"),"human responsibility");
+            },async ()=>{
+                view.SetActive(false);view.Dispose();
+                var token=store.Load();store=new Device{Journal=copyPath};store.Save(token);
+                view=Open();window.Content=view;
+                await OpenGroup();
+                PickMission("Preparar ficha");
+                await Wait(()=>Has("OrgSubmit"),"reopened assignment");
+                Tap("OrgTimeline"); await Wait(()=>view.GetLogicalDescendants().OfType<TextBlock>().Any(t=>
+                    t.IsEffectivelyVisible && t.Text?.Contains("Missão assumida após falha")==true),"recovery history");
+                await Shot("342-atividade");
+                view.Back(); await Wait(()=>Has("OrgSubmit"),"return from history");
+                Tap("OrgSubmit");await Wait(()=>Has("OrgName"),"evidence");
+                Get<TextBox>("OrgName").Text="Ficha conferida.";
+                Get<TextBox>("OrgDetail").Text="Registro do acervo.";
+                Tap("OrgSave");await Wait(()=>Has("OrgNotice") && !Has("OrgSave"),"review");
+                Check(!Has("OrgAccept"),"no own review");
+                await Shot("341-revisao");
+            });
+            view.Dispose();window.Close();File.Delete(copyPath);
+            Console.WriteLine("PASS 360dp SQLite failed agent, partial effect excluded, stale and revoked grants, human recovery, restart after member removal, history, evidence, separate authorized review, one successor and message");
             return true;
         }
         if(scenario=="--handover")
@@ -4266,6 +4592,47 @@ public static class Program
             Console.WriteLine("PASS 360dp HTTP SQLite text: restart, back, failed write, membership change, original key, explicit exit and editable draft without replay");
             return true;
         }
+        if (scenario=="--private-image")
+        {
+            window.Width=360; window.Height=720;
+            store.Journal=copyPath;
+            async Task Room()
+            {
+                await Wait(()=>Has("Conversation"),"roster");
+                Get<TextBox>("Search").Text="roteiro"; Tap("Conversation");
+                await Wait(()=>Has("Draft") && Get<TextBox>("Draft").IsEnabled,"file room");
+            }
+            async Task Restart()
+            {
+                view.SetActive(false); view.Dispose();
+                var session=store.Load();
+                store=new Device{Journal=copyPath}; store.Save(session);
+                view=Open(); window.Content=view; await Room();
+            }
+            Tap("Connect"); await Room();
+            await Wait(()=>Has("Retry"),"offline attachment");
+            Check(!Has("ViewPicture"),"no unverified preview");
+            lab.LinkOffline=false; Tap("Retry");
+            await Wait(()=>Has("ViewPicture"),"retry without a new message");
+            Tap("ViewPicture"); await Wait(()=>Has("BackPicture"),"received PNG");
+            await Shot("346-recebida");
+            Tap("SavePdf");
+            await Wait(()=>saved.ToArray().SequenceEqual(File.ReadAllBytes(Samples("343-incerta"))),"explicit verified copy");
+            Tap("BackPicture");
+            Tap("Attach"); await Wait(()=>Has("ImagePreview"),"select real file");
+            await Shot("347-destino");
+            Tap("DiscardText"); Check(lab.FileCount==1 && !Has("RemovePdf"),"cancel selection");
+            Tap("Attach"); await Wait(()=>Has("ImagePreview"),"select again"); Tap("InsertText");
+            lab.LoseFileReceipt=true; Tap("Send");
+            await Wait(()=>Has("Resend") && Get<Button>("Resend").IsEnabled,"lost image receipt");
+            await Restart(); Tap("Resend"); await Shot("348-retomar"); Tap("RetryPdf");
+            await Wait(()=>!Has("Resend") && Named<Button>("ViewPicture").Count()==2,"same pair recovered");
+            Check(lab.FileCount==2 && lab.PdfKeys.Count==2 && lab.PdfKeys.Distinct().Count()==1,"same key and no extra file");
+            await lab.CheckPrivateImage(File.ReadAllBytes(Samples("343-incerta")));
+            await lab.CheckLegacyFileReceipt();
+            Console.WriteLine("PASS 360dp SQLite: received PNG, offline metadata retry, preview, explicit copy, cancel, lost ACK, restart, same key, sender and bytes, size and integrity checks, audience revision, namesake blocked, cancelled read, revoked membership, legacy receipt only");
+            view.Dispose(); window.Close(); return true;
+        }
         if (scenario=="--pdf-recovery")
         {
             window.Width=360; window.Height=704;
@@ -4308,7 +4675,7 @@ public static class Program
             undo(); await Restart(); Tap("Resend"); await Shot("293-retomar"); Tap("RetryPdf");
             await Wait(()=>!Has("Resend") && Has("SavePdf"),"receipt recovered");
             Check(lab.FileCount==1 && lab.PdfKeys.Count==3 && lab.PdfKeys.Distinct().Count()==1 &&
-                lab.Count("PDF · Mapa.pdf\n\n"+first)==1,"single pair");
+                lab.Count("PDF\n\n"+first)==1,"single pair");
             await Shot("294-confirmado");
             await Lose("Outro mapa"); lab.FileOffline=true; await Restart();
             Tap("Resend"); store.FailWrite=true; Tap("EndPdfAttempt");
@@ -4358,7 +4725,7 @@ public static class Program
             Check(lab.FileCount==1,"committed once");
             Tap("Resend"); Tap("RetryPdf");
             await Wait(()=>Has("SavePdf") && !Has("RemovePdf"),"downloadable");
-            Check(lab.FileCount==1 && lab.Count("PDF · Mapa.pdf\n\nO mapa do parque")==1,"single pair");
+            Check(lab.FileCount==1 && lab.Count("PDF\n\nO mapa do parque")==1,"single pair");
             Check(Has("PdfCard") && Body("O mapa do parque"),"caption separate from file");
             await Shot("32-anexo");
             Tap("SavePdf");
@@ -4880,6 +5247,52 @@ public static class Program
             view.Dispose();
             window.Close();
             Console.WriteLine("PASS 52 arrivals across reopen, drafts and selection, unread boundary, forward paging, anchored return and local markers");
+            return true;
+        }
+        if (scenario=="--late-answer")
+        {
+            window.Width=360; window.Height=704;
+            const string prompt="Qual o último trem?";
+            async Task Enter()
+            {
+                await Wait(()=>Named<Button>("Conversation").Count()==4,"rooms");
+                Get<TextBox>("Search").Text="planejamento"; Tap("Conversation");
+                await Wait(()=>Has("Draft") && Get<TextBox>("Draft").IsEnabled,"ready");
+            }
+            Tap("Connect"); await Enter();
+            lab.LoseWorkRead=true;
+            Get<TextBox>("Draft").Text=prompt; Tap("Send");
+            await Wait(()=>lab.LostReads>0 && Body(prompt) && Has("Retry"),"confirmed, lookup lost");
+            var original=lab.SentWork(prompt);
+            Get<TextBox>("Draft").Text="Anotar o horário";
+            view.SetActive(false); view.Dispose();
+            await Task.Run(async ()=>{
+                await lab.DeliverAnswersAsync(1);
+                lab.MoveWorkWindow();
+            });
+            lab.LoseWorkRead=false;
+            var savedToken=store.Load();
+            store=new Device{Journal=copyPath}; store.Save(savedToken);
+            view=Open(); window.Content=view; await Enter();
+            var journal=System.Text.Json.Nodes.JsonNode.Parse(store.ReadDrafts()!)!;
+            Check(journal["Bookmarks"]!.AsArray().Any(b=>b!["Message"]!.ToString()==original.Message &&
+                b["At"]!.ToString().Length>0),"receipt survived successful read outside recent window");
+            Check(Body(prompt) && Has("PastWork") && !Has("Resend") && lab.Lookups==0,"explicit recovery only");
+            lab.ForgeAnswer=true; Tap("PastWork");
+            await Wait(()=>Get<Button>("PastWork").Content?.ToString()=="Andamento indisponível","wrong answer rejected");
+            Check(!Has("PastAnswer"),"no unverified attribution");
+            lab.ForgeAnswer=false; Tap("PastWork");
+            await Wait(()=>Has("PastAnswer"),"verified reply");
+            Check(Get<TextBlock>("PastAnswer").Text!.Contains(prompt) &&
+                Named<SelectableTextBlock>("Body").Count(b=>b.Text=="O último trem sai às 17h.")==1 &&
+                Get<TextBox>("Draft").Text=="Anotar o horário","same answer and draft");
+            await Shot("328-resposta");
+            lab.EndHistory();
+            await Wait(()=>!Has("PastWork") && !Has("PastAnswer"),"revoked");
+            Check(lab.Keys.Count==1 && lab.SentWork(prompt)==original && lab.Queued==101 && lab.ReceiptCount==1 &&
+                !store.ReadDrafts()!.Contains("17h"),"no replay or transcript");
+            view.Dispose(); window.Close();
+            Console.WriteLine("PASS late-answer: lost first read, worker completed offline, 101 intervening jobs, restart, exact verified answer, draft, revocation, one send, one receipt");
             return true;
         }
         if (scenario=="--work-history")

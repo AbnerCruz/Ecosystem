@@ -32,8 +32,10 @@ internal sealed partial class ThreadView
         var label=Label(text,14,Accent,true,true);
         label.Name="Progress";
         open.Content=Row("*,Auto",label,Glyph("M9 5 L16 12 L9 19",Accent,14));
-        open.Click+=async (_,_)=>{
-            if (_disposed || _sending || _reader.IsVisible || _details.IsVisible) return;
+        async Task Open(bool lookup)
+        {
+            if (_disposed || _sending || _reader.IsVisible || _details.IsVisible ||
+                !_host.InForeground || !_tasks.TryGetValue(line.Id,out var current) || !current.Contains(work)) return;
             _offer=null;
             _checkQueue=false;
             _focus=(line,work.ExecutionId,work.AgentId);
@@ -42,9 +44,19 @@ internal sealed partial class ThreadView
             _chat.IsVisible=false;
             _details.IsVisible=true;
             RenderDetails();
-            await InspectQueueAsync();
-        };
+            if(lookup) await LookUpAsync(new(line,work,true));
+            else await InspectQueueAsync();
+        }
+        open.Click+=async (_,_)=>await Open(false);
         panel.Children.Add(open);
+        if(work.State=="completed")
+        {
+            try { if(ReplySession(Address(line,work))==null) return; }
+            catch(Exception ex) when(ex is not OutOfMemoryException) { return; }
+            var reply=ActionButton("DirectReply","Consultar resposta");
+            reply.Click+=async (_,_)=>await Open(true);
+            panel.Children.Add(reply);
+        }
     }
 
     private void CloseDetails()

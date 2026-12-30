@@ -150,17 +150,21 @@ internal sealed partial class ThreadView
     private QueueTarget Address(Line prompt,MessagesInbox.Work run) =>
         new(_inbox.BoundAccount,_room,prompt.Id,run.ExecutionId,run.AgentId);
 
-    private async Task<Answer?> ReadFinalAsync(Lookup query,CancellationToken token)
+    private Task<Answer?> ReadFinalAsync(Lookup query,CancellationToken token) =>
+        ReadFinalAsync(query.Prompt,Address(query.Prompt,query.Work),()=>RequireCurrentAsync(query,token),token);
+
+    private async Task<Answer?> ReadFinalAsync(Line prompt,QueueTarget target,Func<Task> revalidate,CancellationToken token)
     {
-        var target=Address(query.Prompt,query.Work);
+        if(!prompt.Mine || target.Message!=prompt.Id || target.Room!=_room || target.Binding!=_inbox.BoundAccount)
+            throw new UnauthorizedAccessException();
         FinalReplySession? session;
         try { session=ReplySession(target); }
         catch(Exception e) when(e is not OutOfMemoryException) { throw new HttpRequestException("Receipt unavailable",e); }
         if(session==null) throw new HttpRequestException("Receipt unavailable",null,HttpStatusCode.Forbidden);
         var receipt=await LocateReceipt(target,token,session);
         if (receipt==null) return null;
-        if (receipt.Target!=target || receipt.Sequence<=query.Prompt.Sequence || receipt.Sequence>=int.MaxValue ||
-            receipt.PromptHash!=FinalReceipt.Hash(query.Prompt.Body)) throw new InvalidDataException();
+        if (receipt.Target!=target || receipt.Sequence<=prompt.Sequence || receipt.Sequence>=int.MaxValue ||
+            receipt.PromptHash!=FinalReceipt.Hash(prompt.Body)) throw new InvalidDataException();
 
         // Read only the exact row through the normal participant channel. Recheck
         // both grants and the host receipt after the potentially slow transfer.
@@ -168,7 +172,7 @@ internal sealed partial class ThreadView
         if (page.Lines is not [{Agent:true, Mine:false, Plain:true} reply] ||
             reply.Id!=receipt.Message || reply.Sender!=target.Agent || reply.Sequence!=receipt.Sequence ||
             FinalReceipt.Hash(reply.Body)!=receipt.ReplyHash) throw new InvalidDataException();
-        await RequireCurrentAsync(query,token);
+        await revalidate();
         if (await LocateReceipt(target,token,session)!=receipt)
             throw new HttpRequestException("Receipt withdrawn",null,HttpStatusCode.Forbidden);
         token.ThrowIfCancellationRequested();

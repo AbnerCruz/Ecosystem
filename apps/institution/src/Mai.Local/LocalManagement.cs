@@ -15,7 +15,7 @@ internal sealed partial class LocalOrganization
         OrgOp.Join=>"memberships.add", OrgOp.Leave or OrgOp.Transfer=>"memberships.remove",
         OrgOp.Link or OrgOp.Team=>"relations.create", OrgOp.CreateAgent=>"agents.create", OrgOp.EditAgent=>"agents.update",
         OrgOp.CancelMission=>"missions.cancel", OrgOp.CreateMission or OrgOp.CreateChild or OrgOp.Replan=>"missions.create", OrgOp.EditMission or OrgOp.PlanResource or OrgOp.RemoveResource=>"missions.update",
-        OrgOp.Assign=>"missions.assign", OrgOp.Depend=>"missions.add_dependency",
+        OrgOp.Assign or OrgOp.Recover=>"missions.assign", OrgOp.Depend=>"missions.add_dependency",
         OrgOp.Revoke=>"grants.revoke", OrgOp.RemoveTools=>"agents.update",
         OrgOp.Submit=>"missions.submit", OrgOp.Accept or OrgOp.Return=>"missions.review",
         _=>throw new UnauthorizedAccessException()
@@ -34,6 +34,7 @@ internal sealed partial class LocalOrganization
         // management for such a host, even when the dispatcher is paused.
         bool triggers=Db.Scalar(x.C,x.Tx,"SELECT 1 FROM triggers WHERE kind='event' AND enabled=1 LIMIT 1")!=null;
         OrgOp[] allowed=triggers ? [] : Enum.GetValues<OrgOp>().Where(op=>Authorized(x,Command(op)) &&
+            (op!=OrgOp.Recover || Authorized(x,"executions.read") && Authorized(x,"missions.submit")) &&
             (op!=OrgOp.Replan || Authorized(x,"missions.cancel") && Authorized(x,"missions.add_dependency")) &&
             (op!=OrgOp.Transfer || Authorized(x,"memberships.add")) &&
             (op!=OrgOp.Revoke || Authorized(x,"grants.list")) &&
@@ -107,15 +108,30 @@ internal sealed partial class LocalOrganization
         // can open the mission and review it here. No invitation or grant is issued.
         string[] reviewers=allowed.Contains(OrgOp.Submit)?humans.Where(id=>id!=human.PrincipalId &&
             new[]{"organizations.get","missions.read","agents.read","missions.review"}.All(a=>Authorized(x,a,id))).ToArray():[];
+        var partialFiles=new Dictionary<string,string>();
+        var unconfirmed=new List<string>();
+        bool Recoverable(OrgMission m)
+        {
+            if(Platform.UncertainMissionEffect(x,m.Id)) { unconfirmed.Add(m.Id); return false; }
+            if(RejectedDispatch(x,m,false)) return true;
+            if(!Authorized(x,"artifacts.read") || ArtifactProof(x,m.Id) is not {} proof ||
+                !RejectedDispatch(x,m,false,proof)) return false;
+            partialFiles.Add(m.Id,proof);
+            return true;
+        }
+        var recoverable=allowed.Contains(OrgOp.Recover) && humans.Contains(human.PrincipalId) && reviewers.Length>0
+            ? data.Missions.Where(m=>m.State=="failed" && m.Person!=null && !humans.Contains(m.Person) &&
+                m.Dependencies.All(id=>data.Missions.Any(d=>d.Id==id && d.State=="done")) &&
+                Recoverable(m)).Select(m=>m.Id).ToArray() : [];
         var deliveries=Deliveries(x,data,humans,allowed);
         var restrictions=Restrictions(x,data,allowed,humans);
         var revision=Db.Scalar(c,tx,"SELECT version FROM organizations WHERE id=$o",("$o",organization));
-        var stamp=Ids.Sha256(JsonSerializer.Serialize(new {organization,revision,data,allowed,units,teams,links,humans,profiles,editable,resources,deliveries,restrictions,reviewers}));
+        var stamp=Ids.Sha256(JsonSerializer.Serialize(new {organization,revision,data,allowed,units,teams,links,humans,profiles,editable,resources,deliveries,restrictions,reviewers,recoverable,partialFiles,unconfirmed}));
         return new(stamp,allowed,teams,links.Count>=100,
             links.Where(l=>members.ContainsKey((string)l["to_id"]!)).Select(l=>
                 new OrgLink((string)l["to_id"]!,l["type"] switch {
                     "coordinates"=>"Coordenação","reviews"=>"Revisão",_=>"Apoio"})).ToArray(),
-            profiles,humans,editable,resources,deliveries,restrictions,reviewers);
+            profiles,humans,editable,resources,deliveries,restrictions,reviewers){Recoverable=recoverable,PartialFiles=partialFiles,Unconfirmed=unconfirmed.ToArray()};
     }
 
     private static void Check(bool valid,string reason)
@@ -253,6 +269,10 @@ internal sealed partial class LocalOrganization
                     mission["expected_version"]=current.Version;
                 }
                 return mission;
+            case OrgOp.Recover:
+                if(!controls.Recoverable.Contains(op.Target) || op.Choice!="") throw new UnauthorizedAccessException();
+                var failed=data.Missions.Single(m=>m.Id==op.Target);
+                return new(){["id"]=failed.Id,["expected_version"]=failed.Version,["assignee_id"]=human.PrincipalId};
             case OrgOp.Assign:
                 var task=Editable();
                 // Profiles are local, have no provider or tools, and on_mission is explicitly off.
@@ -377,6 +397,14 @@ internal sealed partial class LocalOrganization
                     ORDER BY seq DESC LIMIT 1
                     """,("$org",organization),("$id",id),("$actor",human.PrincipalId),("$type",type))
                     ??throw new InvalidDataException());
+                if(change.Op==OrgOp.Recover)
+                {
+                    if(result?["state"]?.ToString()!="ready" || result["assignee_id"]?.ToString()!=human.PrincipalId)
+                        throw new OrgConflict("A missão mudou. Confira o responsável.");
+                    x.Event("mai.mission.recovered",id,organization,new JsonObject {
+                        ["transition"]=LastTransition("mission.assigned"),["room"]=room,
+                        ["artifacts"]=controls.PartialFiles.GetValueOrDefault(id) });
+                }
                 if(change.Op==OrgOp.Depend)
                 {
                     // The native command records a state transition only if readiness changes.

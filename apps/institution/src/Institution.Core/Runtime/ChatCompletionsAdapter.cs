@@ -33,6 +33,7 @@ public interface IModelAdapter
 /// </summary>
 public sealed class ChatCompletionsAdapter : IModelAdapter
 {
+    internal bool DirectLocal { get; init; }
     private readonly HttpClient _http;
     private readonly string _base;
     private readonly string? _key;
@@ -94,12 +95,26 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         JsonObject j;
         try { j = JsonNode.Parse(text) as JsonObject ?? throw new FormatException(); }
         catch { throw new ProviderException(ProviderFailure.UnknownOutcome, "Unparseable provider response"); }
+        if (DirectLocal && j["error"] != null)
+            throw new ProviderException(ProviderFailure.UnknownOutcome, "Local reply unavailable");
         if (j["error"] is JsonObject err) throw new ProviderException(ProviderFailure.Transient, "Provider error: " + (err["message"]?.ToString() ?? err.ToJsonString()));
         var choice = (j["choices"] as JsonArray)?.FirstOrDefault() as JsonObject ?? throw new ProviderException(ProviderFailure.UnknownOutcome, "No choices in response");
         var msg = (choice["message"] as JsonObject)?.DeepClone() as JsonObject ?? new JsonObject();
         msg.Remove("reasoning"); msg.Remove("reasoning_details"); msg.Remove("refusal"); // never persist hidden reasoning
         var usage = j["usage"] as JsonObject;
         decimal? cost = usage?["cost"] is JsonValue cv && decimal.TryParse(cv.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var cd) ? cd : null;
+        if (DirectLocal)
+        {
+            static long Count(JsonNode? node) => node == null ? 0 :
+                node is JsonValue n && n.TryGetValue<long>(out var count) && count >= 0 ? count :
+                throw new ProviderException(ProviderFailure.UnknownOutcome, "Invalid token count");
+            if (Count(usage?["prompt_tokens"]) > long.MaxValue - Count(usage?["completion_tokens"]) ||
+                (usage?["cost"] != null && (cost == null || cost < 0)))
+                throw new ProviderException(ProviderFailure.UnknownOutcome, "Invalid local usage");
+            // Only the visible answer belongs in this conversation's checkpoint.
+            if (msg["tool_calls"] != null || msg["function_call"] != null) msg.Clear();
+            else msg = new JsonObject { ["role"]=msg["role"]?.DeepClone(), ["content"]=msg["content"]?.DeepClone() };
+        }
         return new ModelReply(msg, usage?["prompt_tokens"]?.GetValue<long>(), usage?["completion_tokens"]?.GetValue<long>(), cost, choice["finish_reason"]?.ToString(), j["model"]?.ToString(), sw.ElapsedMilliseconds);
     }
 
@@ -109,8 +124,31 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         try { resp = await _http.SendAsync(req, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (TaskCanceledException) { throw new ProviderException(sent ? ProviderFailure.UnknownOutcome : ProviderFailure.Transient, "Provider timeout"); }
+        catch (HttpRequestException ex) when (DirectLocal)
+        {
+            var refused = ex.InnerException is System.Net.Sockets.SocketException
+                { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused };
+            throw new ProviderException(refused ? ProviderFailure.Transient : ProviderFailure.UnknownOutcome, "Local connection interrupted");
+        }
         catch (HttpRequestException ex) { throw new ProviderException(ProviderFailure.Transient, "Network error: " + ex.Message); }
         if (resp.IsSuccessStatusCode) return resp;
+        if (DirectLocal)
+        {
+            using (resp)
+            {
+                var failure = resp.StatusCode switch
+                {
+                    HttpStatusCode.TooManyRequests => ProviderFailure.RateLimited,
+                    HttpStatusCode.ServiceUnavailable => ProviderFailure.Transient,
+                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => ProviderFailure.Auth,
+                    HttpStatusCode.PaymentRequired => ProviderFailure.NoCredits,
+                    _ => ProviderFailure.UnknownOutcome
+                };
+                var retryHeader = resp.Headers.RetryAfter;
+                throw new ProviderException(failure, $"Local HTTP {(int)resp.StatusCode}",
+                    retryHeader?.Delta ?? (retryHeader?.Date - DateTimeOffset.UtcNow));
+            }
+        }
         var body = Platform.Truncate(await resp.Content.ReadAsStringAsync(ct), 600);
         var retry = resp.Headers.RetryAfter?.Delta;
         var kind = resp.StatusCode switch

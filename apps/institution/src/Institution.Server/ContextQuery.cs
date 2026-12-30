@@ -101,25 +101,59 @@ internal sealed partial class ContextQuery : IContextSession
             using var tx = c.BeginTransaction(deferred: true);
             if (Require(c, tx, room, Viewer).Org != result.OrganizationId)
                 throw new UnauthorizedAccessException();
+            return Enrich(c,tx,result,candidates,agents,compare,guidance,mission,results,resultId,profile);
+        });
+        if (agents && results && authority is IAgentEvidenceV1 proposal && resultId!=null &&
+            result.Missions.Any(m=>m.Id==resultId && m.Parts!=null && result.Members.Any(p=>p.Id==m.Responsible && p.Agent!=null)))
+        {
+            RequireCurrent();
+            domain.Db.Read(c=>{
+                using var tx=c.BeginTransaction(deferred:true);
+                if(Require(c,tx,room,Viewer).Org!=result.OrganizationId ||
+                    !AgentEvidence(c,tx,result,resultId,proposal,false).Missions.Any(m=>m.Id==resultId && m.HasResult))
+                    throw new UnauthorizedAccessException();
+                return 0;
+            });
+            RequireCurrent();
+        }
+        ct.ThrowIfCancellationRequested();
+        return result;
+    }
+
+    // Only Mai submissions whose author, native transition, proof and revision
+    // still match. Never return the stored JSON, capture hashes or execution logs.
+    private static string MemberIds(ConversationWork w)=>JsonSerializer.Serialize(w.Members.Select(m=>m.Id)
+        .Concat(w.Missions.Select(m=>m.Responsible).OfType<string>()).Distinct());
+    private static string MissionIds(ConversationWork w)=>JsonSerializer.Serialize(w.Missions.Select(m=>m.Id));
+    private ConversationWork Enrich(SqliteConnection c,SqliteTransaction tx,ConversationWork result,bool candidates,
+        bool agents,bool compare,bool guidance,string? mission,bool results,string? resultId,string? profile)
+    {
             if (guidance)
             {
                 var guidedIds=Db.Rows(c,tx,"""
-                    SELECT m.id,m.version FROM missions m WHERE m.organization_id=$org AND EXISTS
+                    SELECT m.id,m.version FROM missions m WHERE m.organization_id=$org AND m.id IN (SELECT value FROM json_each($ids)) AND EXISTS
                     (SELECT 1 FROM mission_guidance g WHERE g.mission_id=m.id)
-                    """,("$org",result.OrganizationId)).ToDictionary(r=>(string)r["id"]!,r=>(long)r["version"]!);
+                    """,("$org",result.OrganizationId),("$ids",MissionIds(result))).ToDictionary(r=>(string)r["id"]!,r=>(long)r["version"]!);
                 result=result with {Missions=result.Missions.Select(m=>m with {HasGuidance=guidedIds.ContainsKey(m.Id)}).ToArray()};
-                if(mission!=null)
+                if(mission!=null && (!result.AssembledRoster || result.Missions.Any(m=>m.Id==mission)))
                 {
                     var target=result.Missions.SingleOrDefault(m=>m.Id==mission);
                     if(target==null || !guidedIds.TryGetValue(mission,out var version)) throw new UnauthorizedAccessException();
                     if(target.Version!=version) throw new DomainException("version_conflict","Mission changed",409);
                     var history=Direct(c,tx,new Actor(Viewer.Participant,false,"human"),"missions.update",result.OrganizationId);
-                    var people=result.Members.Select(p=>p.Id).ToHashSet();
+                    bool VisibleAuthor(string author)=>!result.AssembledRoster ? result.Members.Any(p=>p.Id==author) :
+                        Db.Scalar(c,tx,"""
+                            SELECT 1 FROM memberships b JOIN principals p ON p.id=b.principal_id
+                            WHERE b.principal_id=$id AND b.organization_id=$o AND p.state='active'
+                              AND (b.valid_until IS NULL OR b.valid_until>$now)
+                              AND (p.kind='human' OR EXISTS (SELECT 1 FROM agents a WHERE a.id=p.id AND a.home_org_id=$o))
+                            LIMIT 1
+                            """,("$id",author),("$o",result.OrganizationId),("$now",Ids.Ts(domain.Clock.Now)))!=null;
                     var items=Db.Rows(c,tx,"""
                         SELECT revision,content,author_id,changed_at FROM mission_guidance
                         WHERE mission_id=$id ORDER BY revision DESC LIMIT $count
                         """,("$id",mission),("$count",history?6:1)).Select(r=>new GuidanceRevision(
-                            (long)r["revision"]!,(string)r["content"]!,r["author_id"] is string a && people.Contains(a)?a:null,
+                            (long)r["revision"]!,(string)r["content"]!,r["author_id"] is string a && VisibleAuthor(a)?a:null,
                             r["changed_at"] as string)).ToArray();
                     result=result with {Missions=result.Missions.Select(m=>m==target?m with {Guidance=items}:m).ToArray()};
                 }
@@ -147,7 +181,9 @@ internal sealed partial class ContextQuery : IContextSession
                         ? m with {Agent=setup with {Queries=queries}} : m).ToArray()};
                 }
             }
-            if (!candidates || !result.Missions.Any(m => m.State == "open" && m.Responsible == null && !m.HiddenResponsible) ||
+            if (!candidates || result.Members.Length==0 ||
+                !(result.AssembledRoster ? Db.Scalar(c,tx,"SELECT 1 FROM missions WHERE organization_id=$o AND state='open' AND assignee_id IS NULL LIMIT 1",("$o",result.OrganizationId))!=null :
+                    result.Missions.Any(m => m.State == "open" && m.Responsible == null && !m.HiddenResponsible)) ||
                 !Direct(c, tx, new Actor(Viewer.Participant, false, "human"), "missions.assign", result.OrganizationId))
                 return result;
 
@@ -156,32 +192,14 @@ internal sealed partial class ContextQuery : IContextSession
             var ids = Db.Rows(c, tx, """
                 SELECT DISTINCT p.id FROM participants t JOIN principals p ON p.id=t.principal_id
                 JOIN memberships m ON m.principal_id=p.id AND m.organization_id=$org
-                WHERE t.conversation_id=$room AND p.kind='human' AND p.is_owner=0 AND p.state='active'
+                WHERE t.conversation_id=$room AND t.principal_id IN (SELECT value FROM json_each($ids)) AND p.kind='human' AND p.is_owner=0 AND p.state='active'
                   AND (m.valid_until IS NULL OR m.valid_until>$now)
-                """, ("$org",result.OrganizationId), ("$room",room), ("$now",Ids.Ts(domain.Clock.Now)))
+                """, ("$org",result.OrganizationId), ("$room",result.Room), ("$ids",MemberIds(result)), ("$now",Ids.Ts(domain.Clock.Now)))
                 .Select(r => (string)r["id"]!).ToHashSet(StringComparer.Ordinal);
             return result with { Members=result.Members.Select(m=>m with { HumanCandidate=ids.Contains(m.Id),
                 Agent=compare && m.Agent is {} setup ? setup with {Compare=true} : m.Agent }).ToArray() };
-        });
-        if (agents && results && authority is IAgentEvidenceV1 proposal && resultId!=null &&
-            result.Missions.Any(m=>m.Id==resultId && m.Parts!=null && result.Members.Any(p=>p.Id==m.Responsible && p.Agent!=null)))
-        {
-            RequireCurrent();
-            domain.Db.Read(c=>{
-                using var tx=c.BeginTransaction(deferred:true);
-                if(Require(c,tx,room,Viewer).Org!=result.OrganizationId ||
-                    !AgentEvidence(c,tx,result,resultId,proposal,false).Missions.Any(m=>m.Id==resultId && m.HasResult))
-                    throw new UnauthorizedAccessException();
-                return 0;
-            });
-            RequireCurrent();
-        }
-        ct.ThrowIfCancellationRequested();
-        return result;
     }
 
-    // Only Mai submissions whose author, native transition, proof and revision
-    // still match. Never return the stored JSON, capture hashes or execution logs.
     private sealed record Variant(string Item,long Round,string Result,string Evidence,string? Capture);
     private sealed record Pick(string Item,long Round,string Comment);
 
@@ -195,14 +213,14 @@ internal sealed partial class ContextQuery : IContextSession
             SELECT m.id,m.assignee_id,m.version FROM missions m
             JOIN principals p ON p.id=m.assignee_id AND p.kind='human' AND p.state='active' AND p.is_owner=0
             JOIN participants t ON t.principal_id=p.id AND t.conversation_id=$room
-            WHERE m.organization_id=$org AND m.state IN ('review','done')
+            WHERE m.organization_id=$org AND m.id IN (SELECT value FROM json_each($ids)) AND m.state IN ('review','done')
               AND m.requires_human_acceptance=1 AND m.requires_evidence=1
               AND EXISTS (SELECT 1 FROM memberships b WHERE b.principal_id=p.id AND b.organization_id=$org
                   AND (b.valid_until IS NULL OR b.valid_until>$now))
               AND NOT EXISTS (SELECT 1 FROM executions WHERE mission_id=m.id)
               AND EXISTS (SELECT 1 FROM events e WHERE e.organization_id=$org AND e.subject_id=m.id
                   AND e.type='mai.mission.submitted' AND e.actor_id=p.id AND json_extract(e.payload,'$.format')='items-v1')
-            """,("$room",work.Room),("$org",work.OrganizationId),("$now",Ids.Ts(domain.Clock.Now)))
+            """,("$room",work.Room),("$org",work.OrganizationId),("$ids",MissionIds(work)),("$now",Ids.Ts(domain.Clock.Now)))
             .ToDictionary(r=>(string)r["id"]!);
         return work with {Missions=work.Missions.Select(m=>{
             if(m.Responsible==null || !(m.Responsible==Viewer.Participant?submitter:reviewer) ||
@@ -258,14 +276,14 @@ internal sealed partial class ContextQuery : IContextSession
         var setups = Db.Rows(c, tx, """
             SELECT a.id,a.state,a.provider_id IS NOT NULL AS configured,a.activation,a.max_steps
             FROM agents a JOIN principals p ON p.id=a.id AND p.kind='agent' AND p.state='active'
-            WHERE a.home_org_id=$o AND EXISTS (SELECT 1 FROM memberships b WHERE b.organization_id=$o
+            WHERE a.home_org_id=$o AND a.id IN (SELECT value FROM json_each($ids)) AND EXISTS (SELECT 1 FROM memberships b WHERE b.organization_id=$o
                 AND b.principal_id=a.id AND (b.valid_until IS NULL OR b.valid_until>$now))
-            """, ("$o",org), ("$now",now)).ToDictionary(r=>(string)r["id"]!, r=>new AgentSetup(
+            """, ("$o",org), ("$now",now),("$ids",MemberIds(work))).ToDictionary(r=>(string)r["id"]!, r=>new AgentSetup(
                 r["state"] as string=="active", (long)r["configured"]! != 0,
                 J.Bool(J.O((string)r["activation"]!), "on_mission", true), checked((int)(long)r["max_steps"]!)));
         if (setups.Count==0) return work;
         var members=work.Members.Select(p=>p with {Agent=setups.GetValueOrDefault(p.Id)}).ToArray();
-        if (!Direct(c,tx,new Actor(Viewer.Participant,false,"human"),"executions.read",org))
+        if (work.Missions.Length==0 || !Direct(c,tx,new Actor(Viewer.Participant,false,"human"),"executions.read",org))
             return work with { Members=members };
 
         // Only the current assignee's runs. Prefer a live lease, then the most
@@ -285,10 +303,10 @@ internal sealed partial class ContextQuery : IContextSession
                       AND json_extract(change.payload,'$.assignee_id') IS NOT e.agent_id
                       AND change.seq>COALESCE((SELECT q.seq FROM events q
                         WHERE q.type='execution.queued' AND q.subject_id=e.id ORDER BY q.seq LIMIT 1),0))
-                LEFT JOIN live l ON l.id=e.id WHERE m.organization_id=$o
+                LEFT JOIN live l ON l.id=e.id WHERE m.organization_id=$o AND m.id IN (SELECT value FROM json_each($ids))
             )
             SELECT * FROM ranked WHERE n=1
-            """, ("$o",org), ("$now",now)).ToDictionary(r=>((string)r["mission_id"]!, (string)r["agent_id"]!),
+            """, ("$o",org), ("$now",now),("$ids",MissionIds(work))).ToDictionary(r=>((string)r["mission_id"]!, (string)r["agent_id"]!),
                 r=>r["state"]==null ? new RunObservation("none",null,null) : Observe((string)r["state"]!, (long)r["leased"]! != 0, (string)r["updated_at"]!,r["wait_reason"] as string));
         return work with { Members=members, Missions=work.Missions.Select(m=>
             m.Responsible is {} id && setups.ContainsKey(id)
@@ -352,11 +370,11 @@ internal sealed partial class ContextQuery : IContextSession
     // Host-only binding for one room. currentManager is a live, non-I/O check
     // of a separately authenticated Institution session, never a request identity.
     // localBinding must reflect the current host revision without external I/O.
-    internal IOpenMissionSession ForCreation(string room, string org, Func<Actor?> currentManager,
+    internal Creation ForCreation(string room, string org, Func<Actor?> currentManager,
         Func<ConfirmedContext?> localBinding, CancellationToken commandEnded, bool allowAssignment=false, bool allowRename=false) =>
         new Creation(this, room, org, currentManager, localBinding, commandEnded, allowAssignment, allowRename);
 
-    private sealed class Creation(ContextQuery reader, string room, string org,
+    internal sealed class Creation(ContextQuery reader, string room, string org,
         Func<Actor?> currentManager, Func<ConfirmedContext?> localBinding, CancellationToken commandEnded, bool allowAssignment, bool allowRename) : IOpenMissionSession, IHumanAssignmentSession, IRenameSession
     {
         public ContextPolicy Policy => reader.Policy;
@@ -383,9 +401,11 @@ internal sealed partial class ContextQuery : IContextSession
         public Task<bool> CanAssignAsync(ConversationWork work, CancellationToken ct) => allowAssignment ? Check(work, true, ct) : Task.FromResult(false);
         public Task<bool> CanRenameAsync(ConversationWork work, CancellationToken ct) =>
             allowRename ? Check(work,false,ct,rename:true) : Task.FromResult(false);
-        private Task<bool> Check(ConversationWork work, bool assign, CancellationToken ct, bool rename=false) => Task.Run(() =>
+        private Task<bool> Check(ConversationWork work, bool assign, CancellationToken ct, bool rename=false) =>
+            work.Viewer!=Viewer || work.Room!=room || work.OrganizationId!=org ? Task.FromResult(false) : Probe(assign,ct,rename);
+        internal Task<bool> Probe(bool assign,CancellationToken ct,bool rename=false) => Task.Run(() =>
         {
-            if (work.Viewer != Viewer || work.Room != room || work.OrganizationId != org) return false;
+            if(assign && !allowAssignment || rename && !allowRename) return false;
             try
             {
                 reader.RequireCurrent();
