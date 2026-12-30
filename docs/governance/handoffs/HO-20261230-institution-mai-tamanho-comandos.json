@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261230-institution-mai-tamanho-comandos",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T23:37:15Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/mensagens-tamanho-comandos",
+  "base_commit": "182a503e885009b88fdb26b0e5a6bd6b38a5fdeb",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Mai.Client/Inbox.cs",
+    "apps/institution/tests/Mai.Tests/Fixture.cs",
+    "docs/governance/handoffs/HO-20261230-institution-mai-tamanho-comandos.json"
+  ],
+  "work_completed": [
+    "Preparar o corpo JSON de cada comando de Mensagens antes de registrar o envio para permitir Content-Length mesmo sem transferência chunked. Preservar cancelamento, identidade, rotas e idempotência."
+  ],
+  "verification": [
+    {
+      "check": "Contrato e serialização",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Program.cs lê o corpo apenas com tamanho positivo ou Transfer-Encoding. JsonContent.TryComputeLength do .NET 10 retorna false. HttpContent.GetComputedOrBufferLength usa o tamanho após LoadIntoBufferAsync. git diff --check limpo."
+    }
+  ],
+  "known_issues": [
+    "Aguardar a prova da jornada portátil no CI. Nenhuma sessão real, teste de proxy ou aparelho. Perfil inativo."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir CI portátil com a nova asserção de tamanho antes de ler o corpo. Confirmar o percurso HTTPS com o perfil real quando autorizado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "apps/institution/CONTA-ABI.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-017",
+      "evidence": "A asserção é de bancada. Nenhuma validação física declarada."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Mantém o contrato de Mensagens v1 e o mesmo cliente de Conta Abi."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-mensagens",
+      "status": "product-specific",
+      "rationale": "Usa o JsonContent e a bancada de Mensagens existentes em institution."
+    }
+  ]
+}

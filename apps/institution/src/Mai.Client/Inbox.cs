@@ -76,7 +76,13 @@ internal sealed partial class MessagesInbox : IDisposable
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,Ended);
         var token=lifetime.Token;
         using var request=new HttpRequestMessage(args==null ? HttpMethod.Get : HttpMethod.Post,route);
-        if (args!=null) request.Content=JsonContent.Create(args);
+        if (args!=null)
+        {
+            // v1 reads a command body only with a positive Content-Length or transfer coding.
+            // HTTP/2 cannot carry chunked encoding. Finish serialization before marking dispatch.
+            request.Content=JsonContent.Create(args);
+            await request.Content.LoadIntoBufferAsync(token);
+        }
         request.Headers.Authorization=access;
         request.Headers.Add("X-Correlation-ID",Guid.NewGuid().ToString("N"));
         if (key!=null) request.Headers.Add("Idempotency-Key",key);
