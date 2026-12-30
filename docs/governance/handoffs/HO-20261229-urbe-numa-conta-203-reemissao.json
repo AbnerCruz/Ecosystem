@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-urbe-numa-conta-203-reemissao",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T01:57:58Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/numa-conta-203-reemissao-2000088",
+  "base_commit": "462e60e863abbab402038da1e39741d91b4db82f",
+  "commit": "f9493770abe4969e8274f956ac43c702e91aed99",
+  "pr": null,
+  "files_changed": [
+    "docs/distribution/numa-next.json",
+    "docs/governance/handoffs/HO-20261229-urbe-numa-conta-203-reemissao.json"
+  ],
+  "work_completed": [
+    "Pedido único de reemissão de Numa Conta Abi 2.0.3 (2000088) sobre a 2.0.2 publicada (2000086). A tentativa 2000087 continua interrompida e reservada conforme DEC-0087. A conciliação administrativa preservou o histórico e não encontrou entrega.",
+    "Rotação confirmada. Os dois destinatários públicos são novos. Pedido válido até 05/01/2027 às 00h UTC. Aplicativo, identidade de assinatura, notas, políticas e workflows inalterados."
+  ],
+  "verification": [
+    {
+      "check": "Continuidade da edição, transporte e identidade do pedido",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "f9493770abe4969e8274f956ac43c702e91aed99",
+      "evidence": "authorization.intent, authorization.checks da base, transport.fields e pinned_verifiers. O ativo 944172788 da release 497989245 confere com o SHA-256 do predecessor. Identificador canônico do novo pedido 208c96a381a0db1bac300e702598c3fc35d31c5fcb5e74173a22fb9e7e893fa9."
+    },
+    {
+      "check": "Sonda de custódia e integridade do transporte",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "462e60e863abbab402038da1e39741d91b4db82f",
+      "evidence": "Manifesto íntegro e quatro verificações da sonda aprovadas. Oferta HTTPS pública conferida. Ambiente 32218457850 limitado à main com revisão do titular, sem autoaprovação ou bypass. Hashes admitidos conferidos após a rotação."
+    }
+  ],
+  "known_issues": [
+    "Prova física de atualização, SAF e Sync offline pendente conforme DEC-0084. Sem ativação do piloto de Mensagens."
+  ],
+  "blockers": [
+    "Exige a conclusão dos checks na origem integrada, novo build, validação independente dos bytes assinados e a aprovação específica do titular."
+  ],
+  "next_actions": [
+    "Acompanhar a reconciliação automática sem repetir despachos. Conferir o SHA-256 apresentado ao titular, o GET da publicação e a oferta do Abihub."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "tools/numa-return/README.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/governance/responses/DEC-0084.md",
+    "docs/governance/responses/DEC-0085.md",
+    "docs/governance/responses/DEC-0087.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente intenção do canal Conta Abi, mantendo a beta local manual."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhum segredo, credencial de acesso, nova permissão ou troca de identidade."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Intenção do canal Conta Abi sob distribuição, sem mudança de mecanismo, governança ou estágio."
+  }
+}
