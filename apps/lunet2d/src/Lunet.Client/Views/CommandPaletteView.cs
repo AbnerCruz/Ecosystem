@@ -204,7 +204,7 @@ public sealed class CommandPaletteView : UserControl
             yield return new("Mover linha para cima", "", () => Line((t, a, b) => LineOperations.MoveLines(t, a, b, up: true)));
             yield return new("Mover linha para baixo", "", () => Line((t, a, b) => LineOperations.MoveLines(t, a, b, up: false)));
             yield return new("Inserir bloco", "{ } com a linha recuada dentro (Ctrl+Shift+B)", () => Line(IndentationService.InsertBlock));
-            yield return new("Selecionar próxima ocorrência", "A palavra sob o cursor, depois a próxima igual", () => { Close(); Code!.SelectNextOccurrence(); });
+            yield return new("Selecionar próxima ocorrência", "Acumula cursores na próxima igual (Ctrl+D)", () => { Close(); Code!.SelectNextOccurrence(); });
             yield return new("Editar todas as ocorrências", "Troca a palavra sob o cursor em todo o arquivo", () => { Close(); _shell.WorkspaceView.Code.EditAllOccurrences(); });
             yield return new("Dobrar ou desdobrar região", "O bloco onde está o cursor", () => { Close(); Code!.ToggleFoldAtCaret(); });
             yield return new("Dobrar tudo", "", () => { Close(); Code!.SetAllFolded(true); });
@@ -234,6 +234,7 @@ public sealed class CommandPaletteView : UserControl
     {
         var code = Code!;
         var caret = Math.Min(code.Caret, newText.Length);
+        code.ClearExtraCursors();
         if (newText != code.Text) code.Replace(0, code.Text.Length, newText, caret);
     }
 
@@ -242,6 +243,7 @@ public sealed class CommandPaletteView : UserControl
         var code = Code!;
         if (op(code.Text, code.SelectionStart, code.SelectionEnd) is { } r)
         {
+            code.ClearExtraCursors();
             code.Replace(r.Start, r.Start + r.DeleteLength, r.Insert, r.SelectionEnd);
             code.Select(r.SelectionStart, r.SelectionEnd);
         }

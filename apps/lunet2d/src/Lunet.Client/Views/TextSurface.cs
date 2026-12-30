@@ -42,7 +42,7 @@ public interface ITextSurface
 /// The code editor: AvaloniaEdit with line numbers, C# highlighting, the caret line and selection in the Lunet
 /// tokens, horizontal scrolling (code does not wrap) and virtualized lines.
 /// </summary>
-public sealed class CodeSurface : ITextSurface
+public sealed partial class CodeSurface : ITextSurface
 {
     private readonly TextEditor _editor;
     private readonly BreakpointMargin _breakpoints;
@@ -106,6 +106,7 @@ public sealed class CodeSurface : ITextSurface
         _ime = new CodeInputClient(_editor.TextArea);
         _editor.TextArea.AddHandler(InputElement.TextInputMethodClientRequestedEvent, (_, e) => { if (!_editor.IsReadOnly) e.Client = _ime; },
             Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        HookMultiCursor();
     }
 
     private readonly CodeInputClient _ime;
@@ -236,28 +237,6 @@ public sealed class CodeSurface : ITextSurface
         foreach (var f in _folding.AllFoldings) f.IsFolded = folded;
     }
 
-    /// <summary>Selects the next occurrence of the selection (or of the word at the caret), wrapping around.</summary>
-    public bool SelectNextOccurrence()
-    {
-        var text = Text;
-        var (start, end) = (SelectionStart, SelectionEnd);
-        if (end == start)
-        {
-            while (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] == '_')) start--;
-            while (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] == '_')) end++;
-            if (end == start) return false;
-            Select(start, end); // first press: the word itself, as VS Code
-            return true;
-        }
-        var word = text[start..end];
-        var next = text.IndexOf(word, end, StringComparison.Ordinal);
-        if (next < 0) next = text.IndexOf(word, StringComparison.Ordinal);
-        if (next < 0) return false;
-        Select(next, next + word.Length);
-        _editor.ScrollTo(_editor.Document.GetLineByOffset(next).LineNumber, 1);
-        return true;
-    }
-
     /// <summary>Puts the caret on a 1-based line and column and brings it into view (Problemas → código).</summary>
     public void GoTo(int line, int column)
     {
@@ -279,6 +258,7 @@ public sealed class CodeSurface : ITextSurface
             _suppressDocumentEdit = true;
             try
             {
+                ClearExtraCursors();
                 _editor.Document.Text = value;
                 _editor.Document.UndoStack.ClearAll();
                 _editor.CaretOffset = 0;
@@ -290,11 +270,12 @@ public sealed class CodeSurface : ITextSurface
 
     public int SelectionStart => _editor.SelectionLength > 0 ? _editor.SelectionStart : _editor.CaretOffset;
     public int SelectionEnd => _editor.SelectionLength > 0 ? _editor.SelectionStart + _editor.SelectionLength : _editor.CaretOffset;
-    public int Caret { get => _editor.CaretOffset; set { _editor.SelectionLength = 0; _editor.CaretOffset = Math.Clamp(value, 0, _editor.Document.TextLength); } }
+    public int Caret { get => _editor.CaretOffset; set { ClearExtraCursors(); _editor.SelectionLength = 0; _editor.CaretOffset = Math.Clamp(value, 0, _editor.Document.TextLength); } }
     public bool IsFocused => _editor.TextArea.IsFocused;
 
     public void Select(int start, int end)
     {
+        ClearExtraCursors();
         int a = Math.Clamp(Math.Min(start, end), 0, _editor.Document.TextLength);
         int b = Math.Clamp(Math.Max(start, end), 0, _editor.Document.TextLength);
         _editor.Select(a, b - a);
@@ -305,6 +286,7 @@ public sealed class CodeSurface : ITextSurface
     {
         int a = Math.Clamp(Math.Min(start, end), 0, _editor.Document.TextLength);
         int b = Math.Clamp(Math.Max(start, end), 0, _editor.Document.TextLength);
+        if (_extras.Count > 0 && ReplaceAtEveryCursor(new CodeEdit(a, b, insert, caret))) return;
         _editor.Document.Replace(a, b - a, insert); // one undo group per call
         Caret = caret;
         _editor.TextArea.Caret.BringCaretToView();

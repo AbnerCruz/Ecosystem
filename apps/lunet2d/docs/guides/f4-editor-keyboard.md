@@ -12,6 +12,10 @@ Em uma chamada C#, a faixa de assinatura destaca o parâmetro sob o cursor, enco
 
 Tocar em um arquivo no Explorer substitui a aba padrão. Pressione o arquivo e escolha **Abrir em nova aba** para mantê-lo aberto além da padrão. Toque no × da aba ativa para fechá-la. O Lunet grava arquivo ativo, abas e seleção/rolagem por jogo. O histórico de edição de cada arquivo continua em memória ao alternar arquivos ou voltar do Preview. Ao reabrir o aplicativo, o conteúdo vem dos arquivos salvos ou do fluxo de recuperação de alterações. Um arquivo alterado externamente recebe histórico novo quando é recarregado.
 
+## Vários cursores (LUNET-559)
+
+Na casca Avalonia, Alt+clique acrescenta um cursor e Ctrl+D acrescenta a próxima ocorrência da seleção. Sem seleção, o primeiro Ctrl+D seleciona a palavra sob o cursor. No toque, o comando «Selecionar próxima ocorrência» fica no menu do arquivo e na paleta de comandos. Digitar, apagar, colar e as setas valem para todos os cursores. Desfazer reverte a edição inteira num passo só. Esc, um clique ou um toque no código voltam a um cursor. O autocompletar e a informação do símbolo leem só o cursor principal.
+
 ## Comparação e validação
 
 - A base na 1000588 colocava Desfazer/Refazer e os símbolos na mesma faixa rolável de 46 dp, e inseria delimitadores isolados. A F4 reserva 48 dp e fixa os dois primeiros botões. Inserir um bloco completo com o cursor dentro passa de chaves, quebras de linha e posicionamento manuais para um toque quando a tecla está visível. A assinatura ocupa uma linha de 48 dp enquanto a chamada estiver ativa. A altura efetiva do teclado depende do IME, da orientação e da fonte.

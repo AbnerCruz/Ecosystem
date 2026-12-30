@@ -154,6 +154,12 @@ public sealed class CodeBar : UserControl
     /// <summary>A code key: symbols with their pairs and blocks, Tab, and the arrows.</summary>
     public void Shortcut(string symbol)
     {
+        if (_target is CodeSurface { ExtraCursorCount: > 0 } multi)
+        {
+            if (symbol is CodeKeys.Left or CodeKeys.Right or CodeKeys.Up or CodeKeys.Down) multi.MoveCarets(symbol);
+            else { multi.TypeEvery(symbol); TextChanged(); }
+            return;
+        }
         var text = _target.Text;
         if (CodeKeys.Apply(text, _target.SelectionStart, _target.SelectionEnd, symbol) is { } edit) Apply(edit);
         else _target.Caret = CodeKeys.Move(text, _target.Caret, symbol);
@@ -280,6 +286,7 @@ public sealed class CodeBar : UserControl
     private void Line(Func<string, int, int, EditResult> op)
     {
         var r = op(_target.Text, _target.SelectionStart, _target.SelectionEnd);
+        (_target as CodeSurface)?.ClearExtraCursors();
         _target.Replace(r.Start, r.Start + r.DeleteLength, r.Insert, r.SelectionEnd);
         _target.Select(r.SelectionStart, r.SelectionEnd);
         TextChanged();
@@ -292,6 +299,7 @@ public sealed class CodeBar : UserControl
 
     private void MoveLineEdge(bool start)
     {
+        if (_target is CodeSurface { ExtraCursorCount: > 0 } multi) { multi.MoveCaretsToLineEdge(start); return; }
         var text = _target.Text;
         var caret = Math.Clamp(_target.Caret, 0, text.Length);
         _target.Caret = start ? (caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1) : (text.IndexOf('\n', caret) is var n && n >= 0 ? n : text.Length);
