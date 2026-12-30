@@ -32,6 +32,14 @@ OLD_SOURCE = "0232133225f2bc13f67f140fb18eaafb846ec36b"
 OLD_INTENT = "edd727e2397e42bf3151a320a6f1a3b3424afdad1d1cc2378dd33631b30dd9cb"
 OLD_CERTS = {"77928284ce52800df81d3b76cdca1c1520ec6ce20f36df1ad0c483f12075f2a5",
              "90c6d1ff75db26f2727d8335c2996ed357310303a9e47deba346b6b464d9d59c"}
+# No runtime override. Both copies must pin the reviewed closure after consent and audit.
+SECOND_PIN = "d23a304b0e36008ed765ee3072c26105242716b9a18072e8c0b8976c023abc20"
+LAST_SOURCE = "ecbc8734f4779b3dce3d183a67fb2b1b4c8cb127"
+LAST_INTENT = "208c96a381a0db1bac300e702598c3fc35d31c5fcb5e74173a22fb9e7e893fa9"
+OLD_CERTS.update(("54a80a5dfc8da79b3a1aa80fc910fc16d4d58ce4b25fcd1baa59d52870c3cb8a",
+                  "03689b956e7fcae585fb509da0a2083721cb75352640a4e68bc7f83c84090472"))
+HALTED_RUNS = (52428737121, 52777367492)
+HALTED_SOURCES = (OLD_SOURCE, LAST_SOURCE)
 PREDECESSOR = dict(package=n.PACKAGE, signer_sha256=n.CERT, versionName="2.0.2",
                    versionCode="2000086",
                    signed_sha256="2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe")
@@ -39,19 +47,21 @@ PREDECESSOR = dict(package=n.PACKAGE, signer_sha256=n.CERT, versionName="2.0.2",
 
 def successor(prior):
     code = prior["versionCode"]
-    require(code != "2000087", "interrupted code is not a published predecessor")
+    require(code not in ("2000087", "2000088"), "interrupted code is not a published predecessor")
     if code != "2000086":
         return str(int(code)+1)
     require(prior == PREDECESSOR and isinstance(INTERRUPTION_PIN, str)
             and n.pull.HEX.fullmatch(INTERRUPTION_PIN), "interruption not admitted")
-    return "2000088"
+    require(isinstance(SECOND_PIN, str) and n.pull.HEX.fullmatch(SECOND_PIN)
+            and SECOND_PIN != INTERRUPTION_PIN, "second closure not admitted")
+    return "2000089"
 
 
 def recovery_identity(i, transfer):
     if i["previous"]["versionCode"] != "2000086":
         return
     require(i["versionCode"] == successor(i["previous"]) and i["versionName"] == "2.0.3"
-            and i["base"] != OLD_SOURCE and n.seal(i) != OLD_INTENT
+            and i["base"] not in HALTED_SOURCES and n.seal(i) not in (OLD_INTENT, LAST_INTENT)
             and OLD_CERTS.isdisjoint({transfer, i["return_cert_sha256"]}),
             "recovery identity or reused recipient")
 
@@ -133,7 +143,7 @@ def origin(api, parent, sha):
 def child(api, name, sha, i, completed):
     r, = runs(api,name,sha)
     workflow(r,name,sha)
-    require(r["id"] != 52428737121, "interrupted run")
+    require(r["id"] not in HALTED_RUNS, "interrupted run")
     require(r["actor"]["id"] == r["triggering_actor"]["id"] == BOT and r["event"] == "workflow_dispatch"
             and (r["status"],r["conclusion"]) == (("completed","success") if completed else ("in_progress",None)),
             "wrong initiator or state")
@@ -167,7 +177,11 @@ def build(api,sha,i,prior):
     match = re.fullmatch("numa-hashes-([a-f0-9]{64})-([a-f0-9]{64})",receipt)
     require(match and re.fullmatch("sha256:[a-f0-9]{64}",a["digest"]) and 0<a["size_in_bytes"]<=n.pull.LIMIT,"bad build")
     if prior == PREDECESSOR:
-        require(sha != OLD_SOURCE and r["id"] != 52351165837 and a["id"] != 18074265926
+        require(sha not in HALTED_SOURCES and r["id"] not in (52351165837, 52694398938)
+                and a["id"] not in (18074265926, 18216089410)
+                and a["digest"][7:] != "e0332b751b5ae68d25fd40bb807fea599076ce118a8ed7aba122823ee3d51f2b"
+                and match[1] != "359afe690952c8582cf56aa4cb3f6098cf058877538d5f507fa89cab7ce405d3"
+                and match[2] != "f9ce88ae683b61916164ec5773234c85317b6d5782a77daac625709baebce415"
                 and a["digest"][7:] != "ce8190be12c4de260a707d94a66b4fed3b07c7b321b6a077552e60cf43aff7e6"
                 and match[1] != "68778a514f3e9f0cb159cf6538fc509f75b5026bd2176211a33ba83fe301de5f"
                 and match[2] != "d21439c7b08f269d7af0cb218bcbfa10e0bda6d3d9b6616ecf0d0ac516488d4f",

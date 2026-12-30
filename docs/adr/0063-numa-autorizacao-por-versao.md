@@ -38,3 +38,5 @@ Aprovar PR próprio, desativar proteção, usar outro login do mesmo titular ou 
 ## Exceção pontual ao item 1
 
 Conforme [DEC-0087](../governance/responses/DEC-0087.md), reservar definitivamente o código 2000087 interrompido. Exclusivamente para a reemissão 2.0.3, o sucessor do recibo fixado 2.0.2/2000086 é 2000088 após conciliação comprovada. As demais transições continuam unitárias. Os demais controles da decisão permanecem integrais.
+
+A [DEC-0088](../governance/responses/DEC-0088.md) substitui o destino da exceção anterior após a interrupção de 2000088. Preservar 2000087 e 2000088 como indeterminadas. Só após conciliar ambas, admitir exclusivamente 2.0.3/2000089 sobre a 2.0.2/2000086 publicada, com a mesma identidade e aprovação final dos bytes.

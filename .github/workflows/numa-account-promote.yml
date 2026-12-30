@@ -81,7 +81,7 @@ jobs:
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=c4f52a9216675d9866a081d1267284c11f5bc3bf5425118234a3ddd84cc88519
+          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -102,7 +102,7 @@ jobs:
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
           files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=c4f52a9216675d9866a081d1267284c11f5bc3bf5425118234a3ddd84cc88519
+          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
       - name: Preserve only public proof digests
@@ -178,7 +178,7 @@ jobs:
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=c4f52a9216675d9866a081d1267284c11f5bc3bf5425118234a3ddd84cc88519
+          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -199,7 +199,7 @@ jobs:
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
           files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=c4f52a9216675d9866a081d1267284c11f5bc3bf5425118234a3ddd84cc88519
+          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
           tail -1 "$RUNNER_TEMP/numa-delivery/result" | jq -ce 'select(.state=="public-download-verified-awaiting-abihub")' >>"$GITHUB_STEP_SUMMARY"

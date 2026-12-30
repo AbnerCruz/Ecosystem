@@ -38,3 +38,5 @@ A saída são exatamente os dois campos públicos da intenção. Revisar e fixar
 ### Recuperação específica da edição 2.0.3
 
 Aplicar a DEC-0087 somente após conciliação privada. O par anterior e os registros de 2000087 são históricos. A intenção original não pode ser reenviada. A proposta de 2000088 exige o predecessor exato, a fonte integrada vigente, novos destinatários, artefatos e ticket. Manter a admissão suspensa durante a troca dos verificadores e dos pins. A decisão de reemitir não aprova o APK. Em caso de outra interrupção, parar e preservar a evidência.
+
+Atualização pela DEC-0088. Reservar definitivamente também 2000088. A única transição excepcional agora é 2000086 → 2000089 após conciliação das duas interrupções. O encerramento anterior permanece intacto. Não reutilizar a intenção do repositório, os builds ou os tickets anteriores. Só integrar a intenção nova por último, sobre a main então vigente, após confirmação da instalação e dos pins.

@@ -43,8 +43,11 @@ def payload(apk):
 def check_report(report, expected, scheme=None):
     lines = report.splitlines()
     labels = re.findall(r"^(.+) certificate SHA-256 digest: (.*)$", report, re.M)
+    allowed = {"Signer", "Signer #1", "V3.0 Signer:"}
+    if scheme == 2:  # Build Tools 37, verification restricted to API 24..27
+        allowed.add("V2 Signer:")
     if (re.findall(r"^Number of signers: (.*)$", report, re.M) != ["1"]
-            or len(labels) != 1 or labels[0][0] not in {"Signer", "Signer #1", "V3.0 Signer:"}
+            or len(labels) != 1 or labels[0][0] not in allowed
             or not re.fullmatch("[a-f0-9]{64}", expected) or labels[0][1].lower() != expected):
         raise ValueError("unexpected signer or certificate")
     if scheme:

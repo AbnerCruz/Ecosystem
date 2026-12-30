@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261230-urbe-numa-sdk37-v2",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T16:34:29Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/numa-sdk37-v2",
+  "base_commit": "ecbc8734f4779b3dce3d183a67fb2b1b4c8cb127",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    ".github/workflows/release-reconcile.yml",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/governance/handoffs/HO-20261230-urbe-numa-sdk37-v2.json",
+    "docs/governance/responses/DEC-0088.md",
+    "tools/numa-return/README.md",
+    "tools/numa-return/authorization.py",
+    "tools/numa-return/sign.py",
+    "tools/numa-return/test_reissue.py"
+  ],
+  "work_completed": [
+    "Aceitar a grafia V2 Signer: do Build Tools 37 exclusivamente na verificação v2 para API 24 a 27. Manter validação padrão, v3, quantidade de signatários, certificado, código de saída do SDK, alinhamento e estabilidade dos bytes.",
+    "Recalcular os pins de promoção e reconciliação sem alterar gatilhos ou permissões. Registrar a DEC-0088 e exigir o salto único de 2000086 para 2000089, preservando os dois históricos e a aprovação final. Nenhuma intenção nova neste PR."
+  ],
+  "verification": [
+    {
+      "check": "Verificação offline de 2.0.2 com SDK 37.0.0",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Prova local preservada com Numa-signed.apk público, SHA-256 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. O relatório v2 autêntico foi recusado pelo parser da base. inspect revisado passou nas três faixas e no alinhamento. Recusados rótulo indevido, certificado divergente, duplicação, contagem incorreta e esquema ausente."
+    },
+    {
+      "check": "Barriers.test_actual_receiver_and_dispatch_pins",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Conferidos os quatro conjuntos da promoção e o do reconciliador no estado local revisto. Nenhuma execução de promoção nem assinatura."
+    },
+    {
+      "check": "Reissue",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Bancada sintética da admissão e do coordenador. Bloqueados os dois códigos interrompidos, novo salto, artefato antigo, revisão reutilizada e publicação sem aprovação. Continuidade regular após publicação comprovada."
+    }
+  ],
+  "known_issues": [
+    "A reprodução com 2.0.2 não comprova o resultado das tentativas interrompidas 2000087 e 2000088. Não reutilizar códigos, tickets ou marcadores."
+  ],
+  "blockers": [
+    "Não reabrir admissão antes de reconciliar os dois históricos, atualizar a custódia e conferir os pins dos workflows integrados."
+  ],
+  "next_actions": [
+    "Apenas em janela coordenada, com admissão fechada, conferir encerramentos e atualizar a custódia. Em integração separada e posterior, emitir intenção 2000089 ligada à nova main."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "tools/numa-return/README.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/adr/0064-numa-validacao-artefato.md",
+    "docs/governance/responses/DEC-0087.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/governance/responses/DEC-0088.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Correção de validação e transição pontual autorizada, sem novo canal de distribuição."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Inalterados os escopos, a custódia e a exigência de aprovação do titular."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "distribution",
+      "security"
+    ],
+    "reason": "Validação de assinatura, hashes de workflows e exceção de sucessão expressamente autorizada na DEC-0088. Sem alteração do integrador ou das chaves."
+  }
+}
