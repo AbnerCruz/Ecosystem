@@ -110,6 +110,12 @@ jobs:
           trap 'rm -rf -- "$work"' EXIT
           python3 -B platform/eco-sync/tools/pack-identity.py "$work/feed"
           bash apps/institution/tools/check-mai.sh portable "$work/feed" "$work/portable" --ci
+          # Use the same pinned global.json as Account, not the runner's newest SDK.
+          (
+            cd "$work/portable"
+            test "$(dotnet --version)" = "10.0.405"
+            dotnet workload install android --skip-manifest-update
+          )
           bash apps/institution/tools/check-mai.sh account "$work/feed" "$work/account" --ci
           test -s "$work/portable/build/bin/Mai.Client/debug/Mai.Client.dll"
           test -n "$(find "$work/account/build/obj/Mai.Android" -name Mai.Android.dll -type f -size +0c -print -quit)"

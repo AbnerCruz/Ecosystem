@@ -50,13 +50,15 @@ class MaiIdentity(unittest.TestCase):
             m.check(candidate)
 
     def test_mismatched_inputs(self):
+        # Same issuer, different registered redirect. Only the Mai callback is valid here.
+        other = runpy.run_path(str(m.APP / "deploy/messages/client.py"))["proposal"]()
         for section, name, value in [
                 ("messages", "Client", "eco-numa-mensagens"),
                 ("messages", "Instance", "ins_" + "0"*20),
                 ("messages", "Audience", "eco-sync-numa"),
                 ("installation", "Package", "invalid.local.mai.preview"),
                 ("installation", "CertificateSha256", "A"*64),
-                ("client", "redirectUris", [m.ORIGIN + "hub/account/callback"]),
+                ("client", "redirectUris", other["redirectUris"]),
                 ("client", "enabled", True),
                 ("client", "publicClient", False),
                 ("client", "attributes", {}),
