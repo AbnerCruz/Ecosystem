@@ -249,6 +249,17 @@ public sealed partial class GitRepository
         return Merge(tip, who, $"Mesclar {remote}/{branch} em {branch}");
     }
 
+    /// <summary>Como <see cref="PullAsync"/>, mas um conflito abre um merge resolvível (<see cref="MergeWithConflicts"/>).</summary>
+    public async Task<MergeOutcome> PullWithConflictsAsync(string remote, IGitTransport transport, GitSignature who, IProgress<string>? progress = null, CancellationToken cancellation = default)
+    {
+        var branch = CurrentBranch ?? throw new GitException("Volte para um ramo antes de fazer pull (o HEAD está destacado).");
+        EnsureNotMerging();
+        await FetchAsync(remote, transport, progress, cancellation).ConfigureAwait(false);
+        var tip = ResolveRef($"refs/remotes/{remote}/{branch}") ?? throw new GitException($"O ramo \"{branch}\" ainda não existe no servidor. Faça push primeiro.");
+        progress?.Report("Mesclando…");
+        return MergeWithConflicts(tip, who, $"Mesclar {remote}/{branch} em {branch}");
+    }
+
     public static async Task<GitRepository> CloneAsync(string url, string directory, IGitTransport transport, IProgress<string>? progress = null, CancellationToken cancellation = default)
     {
         if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any()) throw new GitException("A pasta de destino não está vazia.");
