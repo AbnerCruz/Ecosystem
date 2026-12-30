@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261230-urbe-numa-sdk37-v2",
   "category": "HANDOFF",
-  "timestamp": "2026-12-30T16:11:05Z",
+  "timestamp": "2026-12-30T16:34:29Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -17,12 +17,17 @@
   "files_changed": [
     ".github/workflows/numa-account-promote.yml",
     ".github/workflows/release-reconcile.yml",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
     "docs/governance/handoffs/HO-20261230-urbe-numa-sdk37-v2.json",
-    "tools/numa-return/sign.py"
+    "docs/governance/responses/DEC-0088.md",
+    "tools/numa-return/README.md",
+    "tools/numa-return/authorization.py",
+    "tools/numa-return/sign.py",
+    "tools/numa-return/test_reissue.py"
   ],
   "work_completed": [
     "Aceitar a grafia V2 Signer: do Build Tools 37 exclusivamente na verificação v2 para API 24 a 27. Manter validação padrão, v3, quantidade de signatários, certificado, código de saída do SDK, alinhamento e estabilidade dos bytes.",
-    "Atualizar apenas os hashes dos conjuntos de arquivos consumidos pela promoção e pela reconciliação. Manter gatilhos, permissões, aprovação, política de publicação e intenção inalterados."
+    "Recalcular os pins de promoção e reconciliação sem alterar gatilhos ou permissões. Registrar a DEC-0088 e exigir o salto único de 2000086 para 2000089, preservando os dois históricos e a aprovação final. Nenhuma intenção nova neste PR."
   ],
   "verification": [
     {
@@ -36,16 +41,22 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Conferidos os quatro conjuntos da promoção e o do reconciliador no estado local revisto. Nenhuma execução de promoção nem assinatura."
+    },
+    {
+      "check": "Reissue",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Bancada sintética da admissão e do coordenador. Bloqueados os dois códigos interrompidos, novo salto, artefato antigo, revisão reutilizada e publicação sem aprovação. Continuidade regular após publicação comprovada."
     }
   ],
   "known_issues": [
     "A reprodução com 2.0.2 não comprova o resultado das tentativas interrompidas 2000087 e 2000088. Não reutilizar códigos, tickets ou marcadores."
   ],
   "blockers": [
-    "Coordenar a revisão do verificador da custódia e dos hashes externos antes da troca. Não integrar durante uma emissão ativa."
+    "Não reabrir admissão antes de reconciliar os dois históricos, atualizar a custódia e conferir os pins dos workflows integrados."
   ],
   "next_actions": [
-    "Conciliar as tentativas sem apagar registros. A reemissão exige decisão própria, novo pedido autorizado e aprovação final dos bytes."
+    "Apenas em janela coordenada, com admissão fechada, conferir encerramentos e atualizar a custódia. Em integração separada e posterior, emitir intenção 2000089 ligada à nova main."
   ],
   "decisions_required": [],
   "normative_sources": [
@@ -53,12 +64,13 @@
     "docs/adr/0063-numa-autorizacao-por-versao.md",
     "docs/adr/0064-numa-validacao-artefato.md",
     "docs/governance/responses/DEC-0087.md",
-    "docs/adr/0015-integrador-automatico.md"
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/governance/responses/DEC-0088.md"
   ],
   "invariants": [
     {
       "id": "NN-001",
-      "evidence": "Uma correção no parser de assinatura, sem novo canal ou autoridade de publicação."
+      "evidence": "Correção de validação e transição pontual autorizada, sem novo canal de distribuição."
     },
     {
       "id": "NN-016",
@@ -72,6 +84,6 @@
       "distribution",
       "security"
     ],
-    "reason": "Parser de relatório de assinatura e hashes de integridade de dois workflows existentes, sem mudar política de integração ou identidade."
+    "reason": "Validação de assinatura, hashes de workflows e exceção de sucessão expressamente autorizada na DEC-0088. Sem alteração do integrador ou das chaves."
   }
 }
