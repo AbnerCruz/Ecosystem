@@ -225,12 +225,46 @@ public sealed partial class Platform
     }
 
     // ---------------- Mission helpers ----------------
+    // A fresh assignment creates a fresh effect ledger. An earlier external
+    // intent cannot be resolved by changing the assignee or cancelling a job.
+    public static bool UncertainMissionEffect(Ctx x,string mission)
+    {
+        if (Db.Scalar(x.C,x.Tx,"""
+            SELECT 1 FROM executions e WHERE e.mission_id=$m AND (
+              EXISTS(SELECT 1 FROM json_each(e.checkpoint,'$.effects') f
+                     WHERE json_extract(f.value,'$.status')='indeterminate')
+              OR EXISTS(SELECT 1 FROM events t WHERE t.subject_id=e.id AND t.type='execution.reconcile_required'))
+            LIMIT 1
+            """,("$m",mission))!=null) return true;
+        foreach(var call in Db.Rows(x.C,x.Tx,"""
+            SELECT json_extract(p.value,'$.fn') AS fn FROM executions e,json_each(e.checkpoint,'$.pending') p
+            WHERE e.mission_id=$m AND json_extract(p.value,'$.state')='started'
+            """,("$m",mission)))
+        {
+            if(call["fn"] is not string fn || !x.P.Commands.TryGetValue(fn.Replace("__","."),out var command)
+                || command.Mode==Mode.External) return true;
+        }
+        return false;
+    }
+
+    private static bool PriorMissionOutput(Ctx x,string mission) =>
+        Db.Scalar(x.C,x.Tx,"""
+            SELECT 1 FROM executions e JOIN artifacts a ON a.source='principal:'||e.agent_id||'/exec:'||e.id
+            WHERE e.mission_id=$m AND e.state IN ('failed','cancelled','waiting','running','queued','acquired')
+            LIMIT 1
+            """,("$m",mission))!=null;
+
+    private static DomainException NeedsReconciliation() =>
+        new("reconciliation_required","Review the prior mission effect before starting new work",409);
+
     private void Assign(Ctx x, string missionId, string assignee)
     {
         var m = Must(x.C, x.Tx, "missions", missionId);
         if (m["state"] is "review" or "done" or "cancelled")
             throw new DomainException("invalid_transition", "Cannot change the assignee of a submitted or closed mission", 409);
         var p = Must(x.C, x.Tx, "principals", assignee);
+        if (UncertainMissionEffect(x,missionId))
+            throw NeedsReconciliation();
         if ((string)p["kind"]! == "agent")
         {
             var home = OrgOf(x.C, x.Tx, "agents", assignee, "home_org_id");
@@ -244,6 +278,26 @@ public sealed partial class Platform
             Authz.EnsureActive(x.C, x.Tx, new Actor(assignee, false, "agent"));
         if (prevAssignee == assignee && prev == "ready" && PendingActivation(x, missionId, assignee) != null)
             return; // Repeating a live assignment must not create a new version and wake.
+        if (p["kind"] is "agent" && PriorMissionOutput(x,missionId))
+        {
+            // A provider pause may continue its own checkpoint. Never dispatch a fresh run.
+            if (prevAssignee==assignee && prev=="blocked" && x.Actor.Kind=="human")
+            {
+                var waiting=Db.Rows(x.C,x.Tx,$"""
+                    SELECT e.id FROM executions e WHERE e.mission_id=$m AND e.agent_id=$a AND {SameAssignment}
+                      AND e.state='waiting' AND e.wait_reason GLOB 'provider_*'
+                      AND NOT EXISTS (SELECT 1 FROM executions other WHERE other.mission_id=e.mission_id
+                          AND other.id<>e.id AND other.state IN ('waiting','queued','acquired','running'))
+                    """,("$m",missionId),("$a",assignee));
+                if(waiting.Count==1)
+                {
+                    var id=(string)waiting[0]["id"]!;
+                    ResumeExecution(x.C,x.Tx!,id,"provider recovery");
+                    if(Db.Scalar(x.C,x.Tx,"SELECT state FROM executions WHERE id=$i",("$i",id)) is "queued") return;
+                }
+            }
+            throw NeedsReconciliation();
+        }
         if (prevAssignee != null && prevAssignee != assignee)
             foreach (var run in UnstartedActivations(x, missionId, prevAssignee))
                 CancelExecution(x, run, "mission reassigned");
@@ -510,6 +564,8 @@ public sealed partial class Platform
         if (dedupe != null && Db.Scalar(x.C, x.Tx,
             "SELECT json_extract(payload,'$.execution_id') FROM jobs WHERE dedupe_key=$d", ("$d", dedupe)) is string existing)
             return existing;
+        if (missionId!=null && trigger=="manual" &&
+            (UncertainMissionEffect(x,missionId) || PriorMissionOutput(x,missionId))) throw NeedsReconciliation();
         var depth = x.Actor.Depth + (x.Actor.Kind == "agent" ? 1 : 0);
         if (depth > Options.MaxChainDepth) throw new DomainException("chain_limit", $"Causal chain depth limit ({Options.MaxChainDepth}) reached; not waking {agentId}", 429);
         if (x.Actor.ExecutionId != null)

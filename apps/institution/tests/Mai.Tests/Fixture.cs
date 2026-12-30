@@ -56,6 +56,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         catch(UnauthorizedAccessException) {}
     }
     internal int FileCount=>db.Db.Read(c=>Convert.ToInt32(Db.Scalar(c,null,"SELECT COUNT(*) FROM mai_local_files")));
+    public Task<FileAudience> AudienceAsync(MessagesBinding b,string room,CancellationToken ct)=>Files.AudienceAsync(b,room,ct);
     public bool Supports(Mai.Client.MessagesBinding b,string room)=>!FileOffline && Files.Supports(b,room);
     public async Task<JsonNode> SendAsync(Mai.Client.MessagesBinding b,string room,string body,PdfPart pdf,string key,CancellationToken ct)
     {
@@ -64,8 +65,73 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         if (LoseFileReceipt) { LoseFileReceipt=false; throw new IOException("receipt"); }
         return result;
     }
-    public Task<FileLink[]> ListAsync(Mai.Client.MessagesBinding b,string room,string[] ids,CancellationToken ct)=>Files.ListAsync(b,room,ids,ct);
+    public Task<FileLink[]> ListAsync(Mai.Client.MessagesBinding b,string room,string[] ids,CancellationToken ct)=>LinkOffline ? throw new IOException("offline") : Files.ListAsync(b,room,ids,ct);
     public Task<PdfPart> ReadAsync(Mai.Client.MessagesBinding b,FileLink link,CancellationToken ct)=>Files.ReadAsync(b,link,ct);
+    internal bool LinkOffline;
+    internal async Task SeedImage(string path)
+    {
+        var binding=Bound(peer,"recipient");
+        var source=new Mai.Local.LocalFiles(db,peer,chat,b=>b==binding);
+        await using var stream=File.OpenRead(path);
+        var image=await PdfPart.LoadAsync("Roteiro.png",stream,default);
+        var scope=await source.AudienceAsync(binding,chat,default);
+        await source.SendAsync(binding,chat,"Imagem",image with { Revision=scope.Revision },Guid.NewGuid().ToString("N"),default);
+    }
+
+    internal async Task CheckPrivateImage(byte[] bytes)
+    {
+        var binding=Bound(peer,"recipient");
+        var source=new Mai.Local.LocalFiles(db,peer,chat,b=>b==binding);
+        var message=(string)db.Db.Read(c=>Db.Scalar(c,null,"SELECT id FROM messages WHERE conversation_id=$r ORDER BY seq DESC LIMIT 1",("$r",chat)))!;
+        var link=(await source.ListAsync(binding,chat,[message],default)).Single();
+        var received=await source.ReadAsync(binding,link,default);
+        Check(link.Sender==me.PrincipalId && link.Length==bytes.Length && received.Bytes.SequenceEqual(bytes),"canonical author and bytes");
+        var oversize=new byte[PdfPart.Limit+1];
+        bytes.CopyTo(oversize,0);
+        try { await PdfPart.LoadAsync(link.Name,new MemoryStream(oversize),default); throw new Exception("oversize PNG"); }
+        catch(InvalidDataException) {}
+        var restore=AlterPdf();
+        try { await source.ReadAsync(binding,link,default); throw new Exception("altered PNG"); }
+        catch(InvalidDataException) {}
+        finally { restore(); }
+        var old=await source.AudienceAsync(binding,chat,default);
+        var late=db.ActorFor(db.Execute(owner,"principals.create_human",new(){["name"]="Clara"})!["id"]!.ToString());
+        db.Execute(owner,"conversations.add_participant",new(){["conversation_id"]=chat,["principal_id"]=late.PrincipalId});
+        var newcomer=Bound(late,"new");
+        var third=new Mai.Local.LocalFiles(db,late,chat,b=>b==newcomer);
+        Check((await third.ListAsync(newcomer,chat,[message],default)).Length==0,"no inherited metadata");
+        try { await third.ReadAsync(newcomer,link,default); throw new Exception("inherited file"); }
+        catch(UnauthorizedAccessException) {}
+        try { await source.SendAsync(binding,chat,"Imagem",received with {Revision=old.Revision},Guid.NewGuid().ToString("N"),default);
+            throw new Exception("old audience committed"); }
+        catch(AudienceChanged) {}
+        Check(FileCount==2 && (await source.ReadAsync(binding,link,default)).Bytes.SequenceEqual(bytes),"original audience only");
+        using var stop=new CancellationTokenSource();
+        stop.Cancel();
+        try { await source.ReadAsync(binding,link,stop.Token); throw new Exception("cancelled transfer"); }
+        catch(OperationCanceledException) {}
+        db.Db.Write((c,t)=>Db.Exec(c,t,"DELETE FROM participants WHERE conversation_id=$r AND principal_id=$p",("$r",chat),("$p",peer.PrincipalId)));
+        try { await source.ReadAsync(binding,link,default); throw new Exception("removed participant"); }
+        catch(UnauthorizedAccessException) {}
+    }
+
+    internal async Task CheckLegacyFileReceipt()
+    {
+        var key=Guid.NewGuid().ToString("N");
+        var binding=Bound(me,"fixture");
+        var pdf=await PdfPart.LoadAsync("Anterior.pdf",new MemoryStream(PdfSample()),default);
+        const string body="PDF · Anterior.pdf";
+        var prior=db.ExecuteMessages(me,"messages.send",new(){["conversation_id"]=chat,["body"]=body},"mai-pdf:"+key,
+            x=>Db.Exec(x.C,x.Tx,"INSERT INTO mai_local_files VALUES ($p,$k,$r,$n,$h,$b)",
+                ("$p",me.PrincipalId),("$k","mai-pdf:"+key),("$r",chat),("$n",pdf.Name),("$h",pdf.Hash),("$b",pdf.Bytes)))!;
+        var ack=await Files.SendAsync(binding,chat,body,pdf,key,default);
+        Check(ack["id"]!.ToString()==prior["id"]!.ToString() && Count(body)==1 &&
+            (await Files.ListAsync(binding,chat,[ack["id"]!.ToString()],default)).Length==0,"legacy receipt only");
+        try { await Files.SendAsync(binding,chat,body,pdf,Guid.NewGuid().ToString("N"),default); throw new Exception("unbound draft"); }
+        catch(AudienceChanged) {}
+        Check(Count(body)==1,"legacy draft cannot send");
+    }
+
     internal async Task CheckRecipient(byte[] expected)
     {
         var binding=Bound(peer,"recipient");
@@ -86,6 +152,21 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
     readonly Actor me, peer, owner;
     private Actor lia=null!;
     internal bool DuplicateDeclaration, OtherReceipt;
+    private string? openingOrg,openingGrant;
+    internal bool ContactOffline,DropListAfterCreate;
+    internal void PrepareOpening()
+    {
+        string Add(string name,JsonObject args)=>db.Execute(owner,name,args)!["id"]!.ToString();
+        openingOrg=Add("organizations.create",new(){["name"]="Equipe do roteiro"});
+        lia=db.ActorFor(Add("principals.create_human",new(){["name"]="Lia"}));
+        foreach(var person in new[]{me,peer,lia})
+            Add("memberships.add",new(){["principal_id"]=person.PrincipalId,["organization_id"]=openingOrg,["role"]="Equipe"});
+        AllowRoom();
+        CreationEnabled=true;
+    }
+    internal void AllowRoom()=>openingGrant=db.Execute(owner,"grants.create",new()
+        {["subject_id"]=me.PrincipalId,["action"]="conversations.create",["scope"]="org:"+openingOrg})!["id"]!.ToString();
+    internal void DenyOpening()=>db.Execute(owner,"grants.revoke",new(){["id"]=openingGrant});
     internal bool CreationEnabled, HideContact, DropCreation, LargeRoster;
     internal readonly List<string> RoomKeys=[];
     internal int Rooms=>db.Execute(me,"conversations.list",new())!.AsArray().Count;
@@ -504,7 +585,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         if(path=="/api/v1/catalog")
         {
             if (DuplicateDeclaration) caps.Add(new {name="conversations.create",auth="grant",mode="mutate"});
-            return Json(new {data=caps});
+            return Json(new {data=caps,room_opening=CreationEnabled?"room-opening-v1":null});
         }
         if (RosterUnavailable && path=="/api/v1/commands/conversations.list") return new(HttpStatusCode.ServiceUnavailable);
         var command=path.Split('/').Last();
@@ -518,13 +599,33 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         {
             var people=new[] { new {id=peer.PrincipalId,name="Clara",kind="human"},
                 new {id=lia.PrincipalId,name="Lia",kind="human"} }.Take(HideContact?1:2).ToArray();
+            if(firstProvider!=null) people=[new {id=workerId!,name="Agenda",kind="agent"}];
             if (LargeRoster) people=people.Concat(Enumerable.Range(1,10).Select(i=>
                 new {id="p_"+i,name="Pessoa "+i,kind="human"})).ToArray();
+            if (command=="conversations.contacts" && ContactOffline) return new(HttpStatusCode.ServiceUnavailable);
             if (command=="conversations.contacts") return Json(new {data=people});
             if (key==null || args2?.Count!=3 || args2["participants"] is not JsonArray {Count:>0} invited ||
                 invited.Any(i=>!people.Any(p=>p.id==i!.GetValue<string>()))) return new(HttpStatusCode.Forbidden);
             RoomKeys.Add(key);
-            var receipt=db.Execute(me,command,args2,key);
+            JsonNode? receipt;
+            if(openingOrg!=null)
+            {
+                Check(key.StartsWith("mai-room:") && key.Length==41,"opaque intent");
+                try
+                {
+                    var room=db.OpenParticipantRoomV1(me,openingOrg,"device-A",Guid.ParseExact(key[9..],"N"),
+                        args2["title"]!.ToString(),invited.Select(p=>p!.ToString()).ToArray(),(ctx,ids)=>{
+                            if(Revoked || WrongSubject || ctx.Actor!=me || !CreationEnabled ||
+                                ids.Any(id=>!people.Any(p=>p.id==id))) throw new UnauthorizedAccessException();
+                        });
+                    if(firstProvider!=null) requestRoom=room;
+                    receipt=new JsonObject {["id"]=room};
+                }
+                catch(UnauthorizedAccessException) { return new(HttpStatusCode.Forbidden); }
+                catch(DomainException ex) { return new((HttpStatusCode)ex.Status); }
+                if(DropListAfterCreate) RosterUnavailable=true;
+            }
+            else receipt=db.Execute(me,command,args2,key);
             if(DropCreation) { DropCreation=false; throw new HttpRequestException("lost"); }
             return Json(new {data=receipt});
         }

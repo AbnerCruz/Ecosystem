@@ -127,6 +127,7 @@ public sealed partial class MainView : UserControl, IDisposable
         {
             _inbox = await _identity.ConnectAsync(interactive,_end.Token);
             if (_disposed) return;
+            _inbox.RoomOpeningV1=RoomOpeningV1;
             _reconnectDelay=2;
             _rosterReady=false;
             _rosterStatus.Text="Carregando conversas…";
@@ -385,7 +386,7 @@ public sealed partial class MainView : UserControl, IDisposable
             bool first=!_rosterReady;
             _rosterReady=true;
             _inbox.ResolveManagement(Management);
-            var canStart=_inbox.OffersCreation || CreationFor(_inbox)!=null;
+            var canStart=_inbox.Drafts.PendingRoom!=null || _inbox.OffersCreation || CreationFor(_inbox)!=null;
             bool creationChanged=_startRoom.IsVisible!=canStart;
             _startRoom.IsVisible=canStart;
             AutomationProperties.SetName(_startRoom,_inbox.Drafts.PendingRoom!=null?"Retomar criação":_inbox.OffersCreation?"Nova conversa":"Criar organização");
@@ -508,7 +509,7 @@ public sealed partial class MainView : UserControl, IDisposable
             if(_entries.Count==0 && !_draftsOnly && string.IsNullOrWhiteSpace(_search.Text) && _startRoom.IsVisible)
             {
                 var resume=_inbox.Drafts.OrganizationName!=null && _inbox.Drafts.PendingRoom==null && CreationFor(_inbox)!=null;
-                var start=ActionButton("EmptyNewRoom",resume?"Retomar organização":_inbox.OffersCreation?"Nova conversa":"Criar organização",true);
+                var start=ActionButton("EmptyNewRoom",_inbox.Drafts.PendingRoom!=null?"Retomar criação":resume?"Retomar organização":_inbox.OffersCreation?"Nova conversa":"Criar organização",true);
                 start.Margin=new(20,0);
                 start.MinHeight=48;
                 start.Click+=async (_,_)=>await NewRoomAsync(resume);

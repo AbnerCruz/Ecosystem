@@ -3,7 +3,7 @@ namespace Mai.Client;
 // No general command, scope, principal creation, activation, model endpoint or
 // credential is accepted. Every choice must resolve again at commit time.
 internal enum OrgOp { Rename, CreateUnit, Team, Link, CreateAgent, EditAgent,
-    CreateMission, EditMission, Assign, Depend, Submit, Accept, Return, Revoke, RemoveTools, Join, Leave, Transfer, CancelMission, Replan, CreateChild, PlanResource, RemoveResource }
+    CreateMission, EditMission, Assign, Depend, Submit, Accept, Return, Revoke, RemoveTools, Join, Leave, Transfer, CancelMission, Replan, CreateChild, PlanResource, RemoveResource, Recover }
 internal sealed class MissingDelivery() : OrgConflict("Inclua o resultado e uma evidência em texto.")
 {
     internal static bool Valid(string result,string evidence)=>Creation.Printable(result,500) &&
@@ -39,7 +39,12 @@ internal sealed record OrgUnit(string Id,string Name,string[] Missions,OrgSeat[]
         string.Equals(s.Role.Trim().Normalize(),role.Trim().Normalize(),StringComparison.OrdinalIgnoreCase));
 }
 internal sealed record OrgControls(string Revision,OrgOp[] Allowed,OrgUnit[] Units,bool LinkFull,OrgLink[] Links,
-    OrgProfile[] Profiles,string[] Humans,string[] Editable,string[]? Resources,OrgDelivery[] Deliveries,OrgRestriction[] Restrictions,string[] Reviewers);
+    OrgProfile[] Profiles,string[] Humans,string[] Editable,string[]? Resources,OrgDelivery[] Deliveries,OrgRestriction[] Restrictions,string[] Reviewers)
+{
+    internal Dictionary<string,string> PartialFiles {get;init;}=new();
+    internal string[] Unconfirmed {get;init;}=[];
+    internal string[] Recoverable {get;init;}=[];
+}
 internal sealed record OrgChange(Guid Key,string Revision,OrgOp Op,string Target="",
     string Name="",string Detail="",string Model="",string Choice="",OrgVariant[]? Items=null,OrgPick[]? Picks=null,int? Priority=null,string? Instructions=null,string? Due=null,ResourcePlan? Plan=null);
 internal sealed record OrgReceipt(string Id,string Digest);

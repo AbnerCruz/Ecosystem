@@ -59,7 +59,7 @@ internal sealed partial class ThreadView
             OrgOp.Rename=>"Renomear organização",OrgOp.CreateUnit=>"Nova subequipe",OrgOp.Team=>"Definir equipe",
             OrgOp.Link=>"Vincular função",OrgOp.CreateAgent=>"Novo agente",OrgOp.EditAgent=>"Editar agente",
             OrgOp.CreateChild=>"Nova subtarefa",OrgOp.CreateMission=>"Nova missão",OrgOp.EditMission=>"Editar missão",
-            OrgOp.Assign=>"Atribuir missão",OrgOp.Depend=>"Adicionar dependência",
+            OrgOp.Recover=>"Assumir missão",OrgOp.Assign=>"Atribuir missão",OrgOp.Depend=>"Adicionar dependência",
             OrgOp.Revoke=>"Revogar permissão",OrgOp.RemoveTools=>"Remover ferramentas",
             OrgOp.Submit=>"Entrega",OrgOp.Accept=>"Confirmar aceite",OrgOp.Return=>"Pedir ajuste",
             _=>throw new InvalidOperationException()
@@ -77,7 +77,7 @@ internal sealed partial class ThreadView
             OrgOp.Submit=>"Enviar para revisão",OrgOp.Accept=>"Aceitar e concluir",OrgOp.Return=>"Pedir ajuste",
             OrgOp.CancelMission=>"Confirmar cancelamento",OrgOp.Replan=>"Cancelar e criar nova missão",
             OrgOp.Join=>"Adicionar",OrgOp.Transfer=>"Transferir",OrgOp.Leave=>"Remover função",
-            OrgOp.Assign=>"Atribuir",OrgOp.Depend=>"Adicionar",OrgOp.Link=>"Vincular",_=>"Salvar"},true);
+            OrgOp.Recover=>"Confirmar e assumir",OrgOp.Assign=>"Atribuir",OrgOp.Depend=>"Adicionar",OrgOp.Link=>"Vincular",_=>"Salvar"},true);
         save.HorizontalAlignment=HorizontalAlignment.Stretch;
 
         var error=Label("",15,Error,wrap:true);
@@ -382,6 +382,14 @@ internal sealed partial class ThreadView
                     .Where(t=>!t.Missions.Contains(mission.Id)).Select(t=>(t.Id,t.Name)));
                 form.Children.Add(Label("O responsável pela entrega continua o mesmo.",15,Muted,wrap:true));
                 break;
+            case OrgOp.Recover:
+                form.Children.Add(Label(mission!.Title,19,bold:true,wrap:true));
+                form.Children.Add(Label(mission.Assignee+" → Você",16,Accent,true,true));
+                form.Children.Add(Label(controls.PartialFiles.ContainsKey(edit.Target)
+                    ? "O arquivo já registrado continua na missão. Você fará uma nova entrega para revisão."
+                    : "O modelo recusou o pedido antes de usar ferramentas. Você fará a entrega para outra pessoa revisar.",16,wrap:true));
+                form.Children.Add(Label("A troca não reinicia o agente.",14,Muted,wrap:true));
+                break;
             case OrgOp.Assign:
                 form.Children.Add(Label(mission!.Title,18,bold:true,wrap:true));
                 var coordinator=controls.Units.FirstOrDefault(t=>t.Missions.Contains(mission.Id));
@@ -518,6 +526,7 @@ internal sealed partial class ThreadView
                     OrgOp.Leave when stays=>"Função removida. Demais vínculos mantidos.",
                     OrgOp.Leave=>"Integrante removido. Missões mantidas.",
                     OrgOp.Transfer=>"Transferência para "+controls.Units.Single(t=>t.Id==change.Choice).Name+" concluída. Missões mantidas.",
+                    OrgOp.Recover=>"Você assumiu a missão. Prepare a entrega.",
                     OrgOp.Assign when controls.Profiles.Any(p=>p.Id==change.Choice)=>"Missão atribuída. Nenhuma execução iniciada.",
                     OrgOp.PlanResource=>"Estimativa salva.",
                     OrgOp.RemoveResource=>"Estimativa retirada.",

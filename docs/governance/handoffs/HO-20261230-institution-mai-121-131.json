@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261230-institution-mai-121-131",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T01:12:07Z",
+  "agent": {
+    "id": "astra",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-mai-121-131",
+  "base_commit": "b2ec3f95f5450a0d4ed3f5aca6679a6ced361c0a",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/src/Institution.Core/Application/Commands.Tools.cs",
+    "apps/institution/src/Institution.Core/Application/Commands.Work.cs",
+    "apps/institution/src/Institution.Core/Application/FinalDelivery.cs",
+    "apps/institution/src/Institution.Core/Application/MessageHistory.cs",
+    "apps/institution/src/Institution.Core/Application/MessageWorker.cs",
+    "apps/institution/src/Institution.Core/Application/ParticipantRoom.cs",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/ChatCompletionsAdapter.cs",
+    "apps/institution/src/Institution.Core/Runtime/Worker.cs",
+    "apps/institution/src/Institution.Server/ContextHttpHandler.cs",
+    "apps/institution/src/Institution.Server/ContextQuery.cs",
+    "apps/institution/src/Institution.Server/DirectoryPages.cs",
+    "apps/institution/src/Mai.Client/ContextHttpSession.cs",
+    "apps/institution/src/Mai.Client/Conversation.cs",
+    "apps/institution/src/Mai.Client/Creation.cs",
+    "apps/institution/src/Mai.Client/Drafts.cs",
+    "apps/institution/src/Mai.Client/FileDelivery.cs",
+    "apps/institution/src/Mai.Client/FinalReplies.cs",
+    "apps/institution/src/Mai.Client/Inbox.cs",
+    "apps/institution/src/Mai.Client/MainView.cs",
+    "apps/institution/src/Mai.Client/NewRoom.cs",
+    "apps/institution/src/Mai.Client/OrderDetails.cs",
+    "apps/institution/src/Mai.Client/OrganizationActions.cs",
+    "apps/institution/src/Mai.Client/OrganizationEditor.cs",
+    "apps/institution/src/Mai.Client/OrganizationView.cs",
+    "apps/institution/src/Mai.Client/PastWork.cs",
+    "apps/institution/src/Mai.Client/RoomInfo.cs",
+    "apps/institution/src/Mai.Client/Starred.cs",
+    "apps/institution/src/Mai.Client/TextAttachment.cs",
+    "apps/institution/src/Mai.Client/ThreadView.cs",
+    "apps/institution/src/Mai.Context/ContextHttp.cs",
+    "apps/institution/src/Mai.Context/ConversationWork.cs",
+    "apps/institution/src/Mai.Local/LocalFiles.cs",
+    "apps/institution/src/Mai.Local/LocalManagement.cs",
+    "apps/institution/src/Mai.Local/LocalOrganization.cs",
+    "apps/institution/src/Mai.Local/LocalReview.cs",
+    "apps/institution/tests/Mai.Tests/AgentRecovery.cs",
+    "apps/institution/tests/Mai.Tests/ContextHttpChecks.cs",
+    "apps/institution/tests/Mai.Tests/DirectorySchema.cs",
+    "apps/institution/tests/Mai.Tests/FirstAnswer.cs",
+    "apps/institution/tests/Mai.Tests/Fixture.cs",
+    "apps/institution/tests/Mai.Tests/LoopbackReply.cs",
+    "apps/institution/tests/Mai.Tests/Mai.Tests.csproj",
+    "apps/institution/tests/Mai.Tests/PastWorkChecks.cs",
+    "apps/institution/tests/Mai.Tests/Program.cs",
+    "apps/institution/tests/Mai.Tests/RosterPages.cs",
+    "docs/governance/handoffs/HO-20261230-institution-mai-121-131.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "compatibility",
+      "control-plane"
+    ],
+    "reason": "Vínculos de conta e conversa, autoridade sobre anexos, efeitos do worker, posse de execução, recuperação de missão e compatibilidade dos recibos."
+  },
+  "work_completed": [
+    "Diretório e missões paginados sob proposta inativa. Consulta exata de resposta tardia, primeira conversa e recuperação da primeira resposta em bancada.",
+    "Preservadas as correções de compilação e identidade do #1319. Program.cs mantém a expectativa oficial de estado vazio.",
+    "Adaptador local optativo, mensagens marcadas e retomada por histórico autorizado.",
+    "Recuperação humana de missão recusada e de saída parcial comprovada, com revisão independente. Bloqueio de efeitos incertos e revalidação de posse antes da gravação.",
+    "Prévia de PNG e audiência original de arquivos somente no adaptador de bancada. Preservação do recibo legado sem retroatribuir acesso.",
+    "Sala de participante local com pedido explícito e transação única para mensagem, execução e recibo de admissão. Texto comum não inicia esse worker. Sem rota nova ou ativação."
+  ],
+  "verification": [
+    {
+      "check": "Diretório e missões",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "f79601c9 em bancada SQLite/HTTP, 1104 integrantes, 1238 e 1239 missões, invalidação e revogação."
+    },
+    {
+      "check": "Resposta tardia",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "63bf2d5d em bancada, recuperação após 101 trabalhos intermediários com um envio e um recibo."
+    },
+    {
+      "check": "Primeira conversa",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "dc70d7cf em bancada 360 dp, perda de confirmação, revogação e retomada com uma sala e zero execuções."
+    },
+    {
+      "check": "Primeira resposta",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "4bb3a07f em bancada 360 dp com adaptador determinístico, interrupção, retomada, cancelamento, escopo revogado e recibo único."
+    },
+    {
+      "check": "Resposta local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "c031b798 com HTTP programado e SQLite. Recusa temporária, reinício, entrega única, interrupção, cancelamento e revogação."
+    },
+    {
+      "check": "Mensagens marcadas",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "f0416d77 em 360 dp. Reabertura, leitura autorizada, rascunho e revogação."
+    },
+    {
+      "check": "Recuperação de missão",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "77747e70 e f0f41c51 em 360 dp e SQLite. Recusa, revisão independente, efeito incerto, saída confirmada, retomada do mesmo checkpoint e resposta tardia."
+    },
+    {
+      "check": "Anexos locais",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "e051c10c em 360 dp e SQLite. PNG real, falha de consulta, retomada pela mesma chave, autoria, integridade, recusa a homônima e revogação."
+    },
+    {
+      "check": "Intenção explícita",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "84650ad2, Mai.Tests --explicit-reply em SQLite e 360 dp. Repetição concorrente, perda da confirmação, retomada, um recibo final, reversão e revogação. Worker determinístico de bancada."
+    },
+    {
+      "check": "Reconciliação",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Comparação de modos e blobs na árvore do merge #1319. Árvore anterior ao handoff df4262746c7af503c3bca7ead0d5dd6b5d70c0dc. Validação do schema, fontes e reconstrução local. Provas anteriores não repetidas."
+    },
+    {
+      "check": "Combinação 121–131",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O CI do #1319 cobre apenas a base. Nenhum CI disparado."
+    }
+  ],
+  "known_issues": [
+    "Sem prova física ou provedor real. Perfil inativo. DirectoryV2, abertura de conversa e recuperação estendida dependem de contrato e provisionamento. Esquema de diretório restrito à bancada.",
+    "Recebimento binário e recuperação humana demonstrados somente em bancada. Sem transporte remoto de anexos ou voz. Sem inferência real. Resultado incerto exige reconciliação."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Aplicar uma única vez sobre b2ec3f95 com conferência de modos e blobs. Não reaplicar incrementais. Distribuição e decisões ficam separadas.",
+    "Decidir contratos em separado antes de qualquer provisionamento. O aceite do código não concede acesso a dados, execução, ferramentas ou orçamento."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "apps/institution/docs/OPERACAO.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/eco/README.md",
+    "docs/eco/17-Contratos.md",
+    "docs/governance/responses/DEC-0077.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0052 Aceito preservado. Propostas não registram contrato ou serviço ativo."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Bancada sintética e compilação local sem prova física ou publicação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "institution-mai-121-131",
+      "status": "product-specific",
+      "rationale": "Reutiliza comandos e worker da Instituição, adaptador de chat, autoridade de Mensagens e armazenamento de anexos da bancada. Sem serviço novo."
+    }
+  ],
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "cost": "Reconciliação local com cache existente, sem provedor, publicação ou CI."
+}

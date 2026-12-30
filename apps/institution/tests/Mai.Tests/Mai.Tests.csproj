@@ -27,6 +27,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="../../src/Institution.Server/FinalReceiptHandler.cs" Link="FinalReceiptHandler.cs" />
     <Compile Include="../../src/Institution.Server/ContextQuery.cs" Link="ContextQuery.cs" />
+    <Compile Include="../../src/Institution.Server/DirectoryPages.cs" Link="DirectoryPages.cs" />
     <Compile Include="../../src/Institution.Server/AgentEvidence.cs" Link="ServerAgentEvidence.cs" />
     <Compile Include="../../src/Institution.Server/ContextHttpHandler.cs" Link="ContextHttpHandler.cs" />
   </ItemGroup>

@@ -7,6 +7,8 @@ namespace Mai.Context;
 // discoverable from chat, a catalog or a response. No production profile is defined.
 internal sealed record ContextHttpProfile(ContextPolicy Policy, Uri Target, string Issuer, string Instance)
 {
+    // Proposed transport only. No active profile opts in.
+    internal bool DirectoryV2 {get;init;}
     internal bool Valid()
     {
         static bool Id(string? value) => value is { Length: > 0 and <= 256 } &&
@@ -30,8 +32,18 @@ internal sealed record ContextRequest(string ConversationId)
     public string? GuidanceMission {get;init;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string? ResultMission {get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? DirectoryCursorV2 {get;init;}
 }
-internal sealed record ContextResult(ConversationWork Data);
+internal sealed record ContextResult(ConversationWork Data)
+{
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public DirectoryPageV2? DirectoryV2 {get;init;}
+}
+internal sealed record DirectoryPageV2(string Stamp,bool Missions,int Start,string? Next)
+{
+    internal const int Size=100;
+}
 
 // No principal or grant is accepted from the body. The fingerprint is an
 // equality check against the authenticated viewer, never proof of identity.

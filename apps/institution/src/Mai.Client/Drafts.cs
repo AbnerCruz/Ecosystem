@@ -12,7 +12,7 @@ public interface IPrivateDraftStore
 }
 
 internal sealed record Citation(string Author, string Body);
-internal sealed record Draft(string Text, Citation? Citation, string? Attempt,int Start=0,int End=0,PdfPart? Pdf=null,string? Audience=null,TextInsertion? Insertion=null);
+internal sealed record Draft(string Text, Citation? Citation, string? Attempt,int Start=0,int End=0,PdfPart? Pdf=null,string? Audience=null,TextInsertion? Insertion=null, ReplyTarget? Request=null);
 internal sealed record Reading(string Message,long Sequence,long Seen,bool Tail,double Top=0);
 
 internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBinding account, Guid session)
@@ -22,7 +22,7 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
         string[]? Viewed=null,Dictionary<string,WorkPlan>? Plans=null,
         Dictionary<string,Dictionary<string,ReviewDraft>>? Reviews=null,Dictionary<string,MissionLocation>? Locations=null,
         Dictionary<string,Dictionary<string,TextAttachment>>? MissionFiles=null,
-        MissionIntent[]? PendingMissions=null,string? OrganizationName=null,WorkPlan? SoloPlan=null);
+        MissionIntent[]? PendingMissions=null,string? OrganizationName=null,WorkPlan? SoloPlan=null,Star[]? Stars=null);
 
     private Dictionary<string,Dictionary<string,ReviewDraft>> _reviews=new();
     internal Dictionary<string,ReviewDraft> Reviews(string room)=>new(_reviews.GetValueOrDefault(room)??[]);
@@ -90,15 +90,19 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
         catch(Exception e) when(e is not OutOfMemoryException) { OrganizationName=prior; return false; }
     }
 
+    internal bool UnsavedRoom {get;private set;}
     internal Creation? PendingRoom {get; private set;}
     internal void StoreCreation(Creation? plan)
     {
-        if (_items==null || plan is { Valid:false } || PendingRoom!=null && plan!=null && PendingRoom!=plan)
+        var receipt=plan is {Room:not null} && PendingRoom is {Room:null} && (plan with {Room=null})==PendingRoom;
+        if (_items==null || plan is { Valid:false } || plan?.Room!=null && PendingRoom==null ||
+            PendingRoom!=null && plan!=null && PendingRoom!=plan && !receipt)
             throw new InvalidOperationException();
         var last=PendingRoom;
         PendingRoom=plan;
-        try { Write(_items,Bookmarks,_positions,_pins); }
-        catch { PendingRoom=last; throw; }
+        try { Write(_items,Bookmarks,_positions,_pins); UnsavedRoom=false; }
+        // Never retry creation in this process once the service has returned an ID.
+        catch { if(receipt) UnsavedRoom=true; else PendingRoom=last; throw; }
     }
     private HashSet<string> _pins=new(StringComparer.Ordinal);
     internal bool Pinned(string room)=>_pins.Contains(room);
@@ -176,6 +180,7 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
                     throw new InvalidDataException();
                 items = saved.Items;
                 Bookmarks = saved.Bookmarks ?? [];
+                _stars=(saved.Stars??[]).Where(s=>s is { Sequence:>0,Room:{Length:>0},Message:{Length:>0} }).ToHashSet();
                 _pins=new(saved.Pins ?? [],StringComparer.Ordinal);
                 _positions = saved.Positions ?? new(StringComparer.Ordinal);
             }
@@ -198,7 +203,8 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
         if(lostFiles) _missionFiles=_missionFiles.Where(pair=>membership.Contains(pair.Key)).ToDictionary();
         var lostIntents=!partial && _pendingMissions.Any(m=>!membership.Contains(m.Room));
         if(lostIntents) _pendingMissions=_pendingMissions.Where(m=>membership.Contains(m.Room)).ToArray();
-        if (lostIntents || lostFiles || lostLocations || lostReviews || plans.Count!=_plans.Count || pins.Count!=_pins.Count || allowed.Count!=items.Count || retained.Length!=Bookmarks.Length || positions.Count!=_positions.Count)
+        var lostStars=!partial && _stars.RemoveWhere(s=>!membership.Contains(s.Room))>0;
+        if (lostStars || lostIntents || lostFiles || lostLocations || lostReviews || plans.Count!=_plans.Count || pins.Count!=_pins.Count || allowed.Count!=items.Count || retained.Length!=Bookmarks.Length || positions.Count!=_positions.Count)
             Write(allowed,retained,positions,pins,plans);
         _plans=plans;
         _pins=pins;
@@ -243,32 +249,40 @@ internal sealed partial class DraftBook(IPrivateDraftStore store, MessagesBindin
         foreach (var id in _snippets.Keys.Where(id=>!ids.Contains(id)).ToArray()) _snippets.Remove(id);
     }
 
-    internal void Track(string room, IEnumerable<Line> lines, Dictionary<string,List<MessagesInbox.Work>> live)
+    internal bool Track(string room, IEnumerable<Line> lines, Dictionary<string,List<MessagesInbox.Work>> live)
     {
-        if (_items==null) return;
+        if (_items==null) return false;
+        bool resolved=false;
         var anchors=Bookmarks.ToDictionary(b=>b.Message);
-        foreach (var line in lines.Where(l=>l.Mine && live.ContainsKey(l.Id)))
+        foreach (var line in lines.Where(l=>l.Mine))
         {
+            // A confirmed send can leave the recent window before the first successful poll.
+            // Bind only to the exact own row. Its timestamp proves no execution.
+            if (anchors.TryGetValue(line.Id,out var prior) && (prior.Room!=room || prior.Sequence!=line.Sequence))
+                throw new InvalidDataException();
+            if (prior==null && !live.ContainsKey(line.Id)) continue;
+            resolved |= prior is {At.Length:0} && line.At.Length>0;
             anchors[line.Id]=new(room,line.Id,line.Sequence,line.At);
+            if (!live.ContainsKey(line.Id)) continue;
             _snippets[line.Id]=SharedConversation.Excerpt(line.Body);
         }
         // v1 is only a window. Absence cannot invalidate an older verified
         // pointer. Keep no old snippet, state, grant or executable action.
         var visible=live.Keys.Where(anchors.ContainsKey).Select(id=>anchors[id]).ToArray();
-        var next=visible.Concat(Bookmarks.Where(b=>!live.ContainsKey(b.Message) &&
-            (b.At.Length!=0 || b.Room!=room))).ToArray();
+        var next=visible.Concat(anchors.Values.Where(b=>!live.ContainsKey(b.Message))).ToArray();
         // A resume, even inside the same room, invalidates the previous
         // pause marker. Only reconcile after a successful live read.
         RetainVisible(visible.SelectMany(b=>live[b.Message].Select(w=>Request.Fingerprint(b.Room,b.Message,w))));
         ForgetMissing(visible);
-        if (Bookmarks.SequenceEqual(next)) return;
+        if (Bookmarks.SequenceEqual(next)) return false;
         Write(_items,next,_positions,_pins);
         Bookmarks=next;
+        return resolved;
     }
 
     private void Write(Dictionary<string,Draft> entries,Bookmark[] bookmarks,Dictionary<string,Reading> positions,HashSet<string> pins,
         Dictionary<string,WorkPlan>? plans=null)
-        => store.WriteDrafts(_pendingMissions.Length==0 && _missionFiles.Count==0 && _locations.Count==0 && _reviews.Count==0 && entries.Count==0 && bookmarks.Length==0 && positions.Count==0 && pins.Count==0 && PendingRoom==null && OrganizationName==null && _soloPlan==null && (plans??_plans).Count==0 ? null :
+        => store.WriteDrafts(_stars.Count==0 && _pendingMissions.Length==0 && _missionFiles.Count==0 && _locations.Count==0 && _reviews.Count==0 && entries.Count==0 && bookmarks.Length==0 && positions.Count==0 && pins.Count==0 && PendingRoom==null && OrganizationName==null && _soloPlan==null && (plans??_plans).Count==0 ? null :
             JsonSerializer.Serialize(new Snapshot(account,session,entries,bookmarks,positions,pins.ToArray(),PendingRoom,bookmarks.Length>0 && _viewed.Count>0 ? _viewed.ToArray() : null,plans??_plans,_reviews.Count==0?null:_reviews,_locations.Count==0?null:_locations,
-                _missionFiles.Count==0?null:_missionFiles,_pendingMissions.Length==0?null:_pendingMissions,OrganizationName,_soloPlan)));
+                _missionFiles.Count==0?null:_missionFiles,_pendingMissions.Length==0?null:_pendingMissions,OrganizationName,_soloPlan,_stars.Count==0?null:_stars.ToArray())));
 }

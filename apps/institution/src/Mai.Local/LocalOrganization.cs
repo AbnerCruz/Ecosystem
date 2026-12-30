@@ -190,7 +190,10 @@ internal sealed partial class LocalOrganization : IMissionHistory
                         detail=plan.Summary+" · "+Person(plan.Owner)+" · "+plan.Deadline+"\n"+plan.Purpose;
                         break;
                     case "mission.created": label=row["subject_id"] as string==mission?"Missão criada":"Subtarefa criada"; detail=row["title"] as string??""; break;
-                    case "mission.assigned": label="Responsável definido"; detail=Person(row["assignee"]); break;
+                    case "mission.assigned":
+                        label=linked.Any(r=>r["type"] is "mai.mission.recovered")?"Missão assumida após falha":"Responsável definido";
+                        detail=Person(row["assignee"]);
+                        break;
                     case "mission.updated":
                         label="Missão alterada";
                         if(linked.FirstOrDefault(r=>r["type"] as string=="mai.mission.fields")?["fields"] is string fields)

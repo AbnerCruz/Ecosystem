@@ -14,8 +14,15 @@ internal sealed partial class Fixture
             Lookups++;
             var page=db.ReadOwnWorkV1(me,receiptWorker!,anchor.Room,x=>Check(x.Actor==me && !Revoked,"current"),
                 token,exact:(anchor.Message,anchor.Sequence));
-            return page.Items.SingleOrDefault() is {} row ? new PastStatus(anchor,row.State) : null;
+            return page.Items.SingleOrDefault() is {} row ? new PastStatus(anchor,row.State,new(Bound(me,"fixture"),room,row.Message,row.Execution,receiptWorker!.Agent)) : null;
         },token));
+    }
+
+    internal void MoveWorkWindow()
+    {
+        for(int i=1;i<=101;i++)
+            db.ExecuteMessages(me,"messages.send",new(){["conversation_id"]=requestRoom,["body"]="Outra consulta "+i},
+                Guid.NewGuid().ToString("N"),x=>Check(x.Actor==me && !Revoked,"participant"));
     }
 
     internal void HistoryWindow(string original)

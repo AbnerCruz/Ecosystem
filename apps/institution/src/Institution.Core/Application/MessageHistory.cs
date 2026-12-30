@@ -37,7 +37,7 @@ public sealed partial class Platform
             using var tx=c.BeginTransaction(deferred:true);
             var x=new Ctx(this,actor,c,tx);
             validate(x);
-            if(!CurrentWorker() || !DirectGrant(x,"executions.read",w.Organization) ||
+            if(!CurrentWorker() || LocalReply!=null && !CurrentDirectRoom(c,tx,w) || !DirectGrant(x,"executions.read",w.Organization) ||
                 Authz.Require(c,tx,Clock,actor,"executions.read",w.Organization) is not
                     {Action:"executions.read",RequiresApproval:false,ParentId:null} grant ||
                 grant.Scope!="org:"+w.Organization ||

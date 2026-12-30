@@ -11,6 +11,8 @@ public enum Auth { Grant, Owner, Self }
 
 public sealed class Ctx(Platform p, Actor actor, SqliteConnection c, SqliteTransaction? tx)
 {
+    internal AgentRunner.Lease? WorkerLease { get; init; }
+    internal bool ExplicitReply { get; init; }
     internal bool FromMessages { get; init; }
     public Platform P { get; } = p;
     public Actor Actor { get; } = actor;
@@ -193,7 +195,8 @@ public sealed partial class Platform
 
     private JsonNode? ExecuteCore(Actor actor, string name, JsonObject? args, string? idempotencyKey,
         AgentRunner.Lease? finalReplyLease, Action<Ctx>? validateMessages = null,
-        (Action<Ctx> Validate, string Signature, string Org)? contextual = null, JsonObject? agenda = null)
+        (Action<Ctx> Validate, string Signature, string Org)? contextual = null, JsonObject? agenda = null,
+        MessageWorkerProfile? replyRequest = null)
     {
         args ??= new JsonObject();
         if (!Commands.TryGetValue(name, out var def)) throw new DomainException("unknown_command", $"Unknown command '{name}'", 404);
@@ -266,8 +269,9 @@ public sealed partial class Platform
             {
                 Mode.Mutate => Db.Write((c, tx) =>
                 {
-                    var ctx = new Ctx(this, actor, c, tx) { FromMessages = validateMessages != null };
+                    var ctx = new Ctx(this, actor, c, tx) { FromMessages = validateMessages != null, ExplicitReply = replyRequest != null };
                     validateMessages?.Invoke(ctx);
+                    if (replyRequest!=null) RequireReplyRequest(ctx,replyRequest);
                     RequireDeliveryAuthority(c, tx, actor);
                     var receiptName = contextual?.Signature ?? name;
                     if (agenda != null)
@@ -320,15 +324,7 @@ public sealed partial class Platform
                     if (finalReplyLease is { } lease)
                     {
                         // This runs inside the same immediate transaction as delivery and receipt.
-                        if (actor.ExecutionId != lease.ExecutionId || Db.Scalar(c, tx, """
-                            SELECT 1 FROM jobs j JOIN executions e ON e.id=$execution
-                            WHERE j.id=$job AND json_extract(j.payload,'$.execution_id')=e.id
-                              AND j.state='leased' AND j.lease_owner=$worker AND j.fence=$fence AND j.lease_until>$now
-                              AND e.agent_id=$agent AND e.state IN ('running','acquired')
-                            """, ("$execution", lease.ExecutionId), ("$job", lease.JobId),
-                            ("$worker", lease.Worker), ("$fence", lease.Fence), ("$now", Ids.Ts(Clock.Now)),
-                            ("$agent", actor.PrincipalId)) == null)
-                            throw new FenceLostException();
+                        RequireWorkerLease(c, tx, actor, lease);
                         if (workerMission && Db.Scalar(c, tx,
                             "SELECT json_extract(checkpoint,'$.agenda') FROM executions WHERE id=$id",
                             ("$id", lease.ExecutionId)) is string storedPlan)
@@ -355,12 +351,15 @@ public sealed partial class Platform
                                 throw new DomainException("idempotency_conflict", "Key reused for another command", 409);
                             var saved = J.P((string)prior["result"]!);
                             if (workerMission) return saved is JsonObject mission ? VisibleMission(ctx, mission) : saved;
-                            return ConfirmLegacyMessageReceipt(ctx, clean, saved);
+                            var receipt=ConfirmLegacyMessageReceipt(ctx, clean, saved);
+                            if ((saved?["reply_execution"]!=null)!=ctx.ExplicitReply) throw MessageRetryConflict();
+                            return ctx.ExplicitReply ? ReplyReceipt(ctx,receipt,saved) : receipt;
                         }
                     }
                     // R49: consume the single-use approval in this same IMMEDIATE transaction before the effect.
                     if (approvalId != null) ConsumeApproval(c, tx, actor, name, clean, approvalId);
                     var r = def.Handler(ctx, clean);
+                    if (ctx.ExplicitReply) r=ReplyReceipt(ctx,r!.AsObject(),null);
                     if (agenda != null) AttachAgenda(ctx, r!["execution_id"]!.ToString(), agenda);
                     if (contextual != null) r = new JsonObject { ["id"] = r!["id"]!.ToString() };
                     if (cancelOwn) r!["id"] = J.Req(clean, "id");
@@ -370,7 +369,7 @@ public sealed partial class Platform
                     return r;
                 }),
                 Mode.Query => RunQuery(def, actor, clean, approvalId, needsApproval, validateMessages),
-                _ => RunExternal(def, actor, clean, approvalId, idempotencyKey),
+                _ => RunExternal(def, actor, clean, approvalId, idempotencyKey, finalReplyLease),
             };
         }
         catch (DomainException ex)
@@ -397,13 +396,26 @@ public sealed partial class Platform
         });
     }
 
-    private JsonNode? RunExternal(CommandDef def, Actor actor, JsonObject args, string? approvalId, string? idem)
+    private void RequireWorkerLease(SqliteConnection c, SqliteTransaction tx, Actor actor, AgentRunner.Lease lease)
+    {
+        if (actor.ExecutionId != lease.ExecutionId || Db.Scalar(c, tx, """
+            SELECT 1 FROM jobs j JOIN executions e ON e.id=$execution
+            WHERE j.id=$job AND json_extract(j.payload,'$.execution_id')=e.id
+              AND j.state='leased' AND j.lease_owner=$worker AND j.fence=$fence AND j.lease_until>$now
+              AND e.agent_id=$agent AND e.state IN ('running','acquired')
+            """, ("$execution", lease.ExecutionId), ("$job", lease.JobId),
+            ("$worker", lease.Worker), ("$fence", lease.Fence), ("$now", Ids.Ts(Clock.Now)),
+            ("$agent", actor.PrincipalId)) == null)
+            throw new FenceLostException();
+    }
+
+    private JsonNode? RunExternal(CommandDef def, Actor actor, JsonObject args, string? approvalId, string? idem, AgentRunner.Lease? lease)
     {
         // R49: mark the approval used (rowsAffected == 1) before any external side effect.
         if (approvalId != null)
             Db.Write((c, tx) => { ConsumeApproval(c, tx, actor, def.Name, args, approvalId); return 0; });
         using var c = Db.Open();
-        var r = def.Handler(new Ctx(this, actor, c, null), args);
+        var r = def.Handler(new Ctx(this, actor, c, null) { WorkerLease = lease }, args);
         Db.Write((wc, tx) =>
         {
             Journal.Audit(wc, tx, Clock, actor, def.Name, null, args, "ok");

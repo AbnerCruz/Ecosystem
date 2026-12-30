@@ -1,3 +1,4 @@
+using Institution.Core.Runtime;
 using System.Text;
 using System.Text.Json.Nodes;
 using Institution.Core.Execution;
@@ -117,6 +118,23 @@ public sealed partial class Platform
                 var art = Db.Write((c, tx) =>
                 {
                     RequireDeliveryAuthority(c, tx, x.Actor);
+                    if (x.Actor.ExecutionId is {} execution &&
+                        Db.Scalar(c,tx,"SELECT mission_id FROM executions WHERE id=$i",("$i",execution)) is string assigned)
+                    {
+                        RequireWorkerLease(c,tx,x.Actor,x.WorkerLease ?? throw new FenceLostException());
+                        Authz.EnsureActive(c,tx,x.Actor);
+                        if (mission==null && J.Opt(a,"organization_id") is string scope)
+                            Authz.Require(c,tx,Clock,x.Actor,"artifacts.create",scope);
+                        if (!CurrentAssignment(c,tx,execution) || mission!=null && assigned!=mission ||
+                            Db.Scalar(c,tx,"""
+                                SELECT 1 FROM executions e JOIN agents a ON a.id=e.agent_id
+                                JOIN missions m ON m.id=e.mission_id
+                                WHERE e.id=$i AND e.agent_id=$a AND e.state='running' AND m.state IN ('ready','in_progress')
+                                  AND ($org IS NULL OR m.organization_id=$org)
+                                  AND EXISTS(SELECT 1 FROM json_each(a.tools) t WHERE t.value IN ('artifacts.create','artifacts.*','*'))
+                                """,("$i",execution),("$a",x.Actor.PrincipalId),("$org",J.Opt(a,"organization_id")))==null)
+                            throw new DomainException("assignment_changed","Artifact authority ended",409);
+                    }
                     return StoreArtifact(c, tx, x.Actor, J.Req(a, "name"), bytes, J.Opt(a, "media_type") ?? GuessType(J.Req(a, "name")),
                         "principal:" + x.Actor.PrincipalId + (x.Actor.ExecutionId != null ? "/exec:" + x.Actor.ExecutionId : ""), mission, J.Opt(a, "organization_id"));
                 });

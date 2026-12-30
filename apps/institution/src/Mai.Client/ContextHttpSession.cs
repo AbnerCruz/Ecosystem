@@ -93,12 +93,52 @@ internal sealed class ContextHttpSession : IContextSession
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct, Ended);
         var token = cancel.Token;
         token.ThrowIfCancellationRequested();
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new ContextRequest(room){GuidanceMission=mission,ResultMission=resultId}, ContextJson.Strict.ContextRequest);
-        var result = JsonSerializer.Deserialize(await Post(bytes, null, token, candidates:true,profileId:profileId).ConfigureAwait(false),
-            ContextJson.Strict.ContextResult)?.Data ?? throw new InvalidDataException();
-        if (result.Viewer != Viewer || result.Room != room ||
-            result.Members.Any(m=>m.Agent?.Queries!=null && m.Id!=profileId)) throw new UnauthorizedAccessException();
-        return result;
+        string? cursor=profile.DirectoryV2 ? "":null;
+        var members=new List<VisibleMember>();
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        var missions=new List<VisibleMission>();
+        var missionIds=new HashSet<string>(StringComparer.Ordinal);
+        (string Org,string Name,string Stamp)? expected=null;
+        bool tasks=false;
+        while(true)
+        {
+            var bytes=JsonSerializer.SerializeToUtf8Bytes(new ContextRequest(room){
+                GuidanceMission=mission,ResultMission=resultId,DirectoryCursorV2=cursor},ContextJson.Strict.ContextRequest);
+            var reply=JsonSerializer.Deserialize(await Post(bytes,null,token,candidates:true,profileId:profileId).ConfigureAwait(false),
+                ContextJson.Strict.ContextResult) ?? throw new InvalidDataException();
+            var data=reply.Data;
+            if(data.Viewer!=Viewer || data.Room!=room || data.Members.Any(m=>m.Agent?.Queries!=null && m.Id!=profileId))
+                throw new UnauthorizedAccessException();
+            if(profile.DirectoryV2!=(reply.DirectoryV2!=null)) throw new InvalidDataException();
+            if(reply.DirectoryV2 is not {} page) return data;
+            expected??=(data.OrganizationId,data.Name,page.Stamp);
+            if(page.Stamp is not {Length:64} || expected!=(data.OrganizationId,data.Name,page.Stamp) ||
+                data.Complete!=(page.Next==null) || page.Next is "" || page.Next==cursor ||
+                data.Members.Length+data.Missions.Length>DirectoryPageV2.Size) throw new InvalidDataException();
+            if(page.Missions)
+            {
+                if(members.Count==0 || data.Members.Length!=0 || page.Start!=missions.Count ||
+                    data.Missions.Length==0 && !data.Complete || data.Missions.Any(m=>!missionIds.Add(m.Id)))
+                    throw new InvalidDataException();
+                tasks=true;
+                missions.AddRange(data.Missions);
+            }
+            else
+            {
+                if(tasks || data.Complete || data.Missions.Length!=0 || data.Members.Length==0 ||
+                    page.Start!=members.Count || data.Members.Any(m=>!seen.Add(m.Id))) throw new InvalidDataException();
+                members.AddRange(data.Members);
+            }
+            if(data.Complete)
+            {
+                // Only a fully assembled, scope-checked graph may reach searches, assignment or navigation.
+                var all=data with {Members=members.OrderBy(m=>m.Name,StringComparer.Ordinal)
+                    .ThenBy(m=>m.Id,StringComparer.Ordinal).ToArray(),Missions=missions.ToArray(),AssembledRoster=true};
+                all.Validate();
+                return all;
+            }
+            cursor=page.Next;
+        }
     }
 
     private async Task<byte[]> Post(byte[] bytes, Guid? key, CancellationToken token, bool candidates=false,string? profileId=null)

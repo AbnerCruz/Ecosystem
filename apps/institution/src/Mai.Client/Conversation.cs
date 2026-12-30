@@ -2,7 +2,16 @@ using System.Text.Json.Nodes;
 
 namespace Mai.Client;
 
-internal sealed record Outgoing(string Body,string RequestId);
+// Proposed scoped capability, absent in the Android host and Messages v1.
+// A restored target identifies an attempt. It never supplies authority.
+internal sealed record ReplyTarget(string Agent,string Name,long Revision);
+internal sealed record ReplyPort(MessagesBinding Account,string Room,ReplyTarget Target,CancellationToken Revoked,
+    Func<string,string,CancellationToken,Task<JsonNode>> Request);
+public sealed partial class MainView
+{
+    internal Func<MessagesBinding,string,CancellationToken,ReplyPort?>? ReplyRequests { get; init; }
+}
+internal sealed record Outgoing(string Body,string RequestId,ReplyTarget? Request=null);
 
 internal sealed record Line(string Id, long Sequence, string Sender, string Author, bool Agent, bool Mine, string Body, string At, Reference? Document,bool Plain=false);
 internal enum Direction { Latest, Older, Newer }
@@ -22,10 +31,14 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
     internal int Start,End;
     internal Line? Last;
     internal Citation? Quote;
-    private string Text=>Pdf==null ? Draft.Trim() : ("PDF · "+Pdf.Name+"\n\n"+Draft.Trim()).Trim();
+    // Only the original attempt may carry its legacy body. New filenames
+    // live exclusively behind the protected metadata read.
+    private string Text=>Pdf==null ? Draft.Trim() :
+        ((Pdf.Revision==null ? "PDF · "+Pdf.Name : PdfPart.Kind(Pdf.Name)=="PNG" ? "Imagem" : "PDF")
+         +"\n\n"+Draft.Trim()).Trim();
     private string Body => Quote == null ? Text : $"> {Quote.Author}: {Quote.Body}\n\n{Text}";
     internal bool FitsWith(string text) => text.Length<=100000 &&
-        text.Trim().Length+(Pdf==null ? 0 : 8+Pdf.Name.Length)+(Quote==null ? 0 : 6+Quote.Author.Length+Quote.Body.Length)<=100000;
+        text.Trim().Length+(Pdf==null ? 0 : Pdf.Revision==null ? 8+Pdf.Name.Length : 8)+(Quote==null ? 0 : 6+Quote.Author.Length+Quote.Body.Length)<=100000;
     internal bool Fits => FitsWith(Draft);
 
     internal void Restore(Draft saved)
@@ -44,14 +57,17 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
         // previously dispatched body must already fit the wire contract.
         if (Quote is { Author.Length: > 111 } or { Body.Length: > 111 } || saved.Attempt!=null && !Fits)
             throw new InvalidDataException();
-        if (saved.Attempt != null) Pending = new(Body,saved.Attempt);
+        if (saved.Request is {} request && (saved.Attempt==null || Pdf!=null || Quote!=null ||
+            request.Revision<1 || !MessagesInbox.KeyPart(request.Agent) || !Creation.Printable(request.Name,200)))
+            throw new InvalidDataException();
+        if (saved.Attempt != null) Pending = new(Body,saved.Attempt,saved.Request);
     }
 
     internal void Flush(Reading? reading=null)
     {
         ended.ThrowIfCancellationRequested();
         if (Draft.Length==0 && Pdf==null && Quote==null) Audience=null;
-        inbox.Drafts.Save(id, Draft.Length==0 && Quote==null && Pdf==null ? null : new Draft(Draft,Quote,Pending?.RequestId,Start,End,Pdf,Audience,Insertion),reading,_receipt);
+        inbox.Drafts.Save(id, Draft.Length==0 && Quote==null && Pdf==null ? null : new Draft(Draft,Quote,Pending?.RequestId,Start,End,Pdf,Audience,Insertion,Pending?.Request),reading,_receipt);
         _receipt=null;
     }
 
@@ -69,7 +85,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
         Seen = 0;
     }
 
-    internal async Task<long> SendAsync(CancellationToken ct,IConversationFiles? files)
+    internal async Task<long> SendAsync(CancellationToken ct,IConversationFiles? files,ReplyPort? port=null,ReplyTarget? request=null)
     {
         ended.ThrowIfCancellationRequested();
         // Participant v1 cannot condition delivery on a membership revision.
@@ -78,8 +94,8 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
         var text = Draft.Trim();
         if (text.Length == 0 && Pdf==null) throw new InvalidDataException();
         var body = Body;
-        if (!Fits || Pending != null && Pending.Body != body) throw new InvalidDataException();
-        var delivery = Pending ?? new Outgoing(body,Guid.NewGuid().ToString("N"));
+        if (!Fits || Pending != null && (Pending.Body != body || Pending.Request!=request)) throw new InvalidDataException();
+        var delivery = Pending ?? new Outgoing(body,Guid.NewGuid().ToString("N"),request);
         void PrepareSend()
         {
             // Commit the exact body and key before any bytes can leave the app.
@@ -92,13 +108,27 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
             catch { Pending = previous; throw; }
         }
         JsonNode? result;
-        if (Pdf is {} document)
+        if (request!=null)
+        {
+            if(Pdf!=null || port==null || port.Account!=inbox.BoundAccount || port.Room!=id || port.Target!=request ||
+                !port.Revoked.CanBeCanceled || port.Revoked.IsCancellationRequested) throw new InvalidOperationException();
+            using var life=CancellationTokenSource.CreateLinkedTokenSource(ct,ended,port.Revoked);
+            PrepareSend();
+            try { result=await port.Request(body,delivery.RequestId,life.Token); }
+            catch(UnauthorizedAccessException e) { throw new InvalidOperationException("Pedido indisponível.",e); }
+            life.Token.ThrowIfCancellationRequested();
+            if(result["reply_execution"]?.GetValue<string>() is not {} run || !MessagesInbox.KeyPart(run) ||
+                result["reply_agent"]?.GetValue<string>()!=request.Agent ||
+                result["reply_revision"]?.GetValue<long>()!=request.Revision) throw new InvalidDataException();
+        }
+        else if (Pdf is {} document)
         {
             if (files==null || !files.Supports(inbox.BoundAccount,id) || !document.Valid())
                 throw new InvalidOperationException();
             PrepareSend();
             try { result=await files.SendAsync(inbox.BoundAccount,id,body,document,delivery.RequestId,ct); }
-            catch (UnauthorizedAccessException e) { throw new InvalidOperationException("PDF indisponível.",e); }
+            catch (AudienceChanged) { Pending=null; Flush(); throw; }
+            catch (UnauthorizedAccessException e) { throw new InvalidOperationException("Arquivo indisponível.",e); }
             if (!files.Supports(inbox.BoundAccount,id)) throw new InvalidOperationException();
             if(result["file_sha256"]?.GetValue<string>()!=document.Hash) throw new InvalidDataException();
         }
@@ -112,7 +142,7 @@ internal sealed class SharedConversation(string id, SharedConversation.Command e
             throw new InvalidDataException();
         // The receipt predates the first execution read. It has no timestamp or
         // execution authority. Track will fill in the date from the real message.
-        if (inbox.CanReadWork && Pdf==null)
+        if (inbox.CanReadWork && Pdf==null && (port==null || request!=null))
             _receipt=new(id,receipt["id"]!.GetValue<string>(),sequence,"");
         // Never convert a valid service receipt into an unconfirmed send
         // because the device cannot clear its local journal. The view now

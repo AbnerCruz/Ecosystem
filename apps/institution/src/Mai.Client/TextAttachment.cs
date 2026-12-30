@@ -58,6 +58,7 @@ internal sealed record TextAttachment(string Name, string Body,PdfPart? File=nul
     {
         var types=new List<FilePickerFileType> {new("Texto ou Markdown") {
             Patterns=["*.txt","*.md"],MimeTypes=["text/plain","text/markdown","text/x-markdown"] }};
+        if (pdf) types.Add(new("Imagem PNG"){ Patterns=["*.png"],MimeTypes=["image/png"] });
         if (pdf) types.Add(new("PDF"){ Patterns=["*.pdf"],MimeTypes=["application/pdf"] });
         var selection=await storage.OpenFilePickerAsync(new FilePickerOpenOptions {
             Title="Escolher documento",AllowMultiple=false,FileTypeFilter=types});
@@ -67,10 +68,10 @@ internal sealed record TextAttachment(string Name, string Body,PdfPart? File=nul
             if (selection.Count!=1) return null;
             var file=selection[0];
             await using var input=await file.OpenReadAsync();
-            if (pdf && file.Name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase))
+            if (pdf && (PdfPart.Kind(file.Name)=="PNG" || file.Name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)))
             {
                 var part=await PdfPart.LoadAsync(file.Name,input,token);
-                return new(file.Name,$"PDF · {(part.Bytes.Length+1023)/1024} KB",part);
+                return new(file.Name,$"{PdfPart.Kind(part.Name)} · {(part.Bytes.Length+1023)/1024} KB",part);
             }
             return await ReadAsync(file.Name,input,token);
         }
@@ -110,7 +111,7 @@ internal sealed partial class ThreadView
     private void UpdateAttach()
     {
         _attach.IsVisible=CanPickFile || HasPersonalMissions;
-        var label=HasPersonalMissions ? "Adicionar ao rascunho" : CanAttachPdf ? "Anexar texto, Markdown ou PDF" : "Anexar texto ou Markdown";
+        var label=HasPersonalMissions ? "Adicionar ao rascunho" : CanAttachPdf ? "Anexar texto, Markdown, PNG ou PDF" : "Anexar texto ou Markdown";
         AutomationProperties.SetName(_attach,label);
         ToolTip.SetTip(_attach,label);
         _attach.IsEnabled=_state.Pdf==null && _ready && !_sending && !_choosing && !_confirmedUnsaved && _state.Pending==null;
@@ -120,6 +121,9 @@ internal sealed partial class ThreadView
     {
         _preview.IsVisible=false;
         _preview.Children.Clear();
+        _shownLink=null;
+        _photo?.Dispose();
+        _photo=null;
         _chat.IsVisible=true;
     }
 
@@ -145,6 +149,21 @@ internal sealed partial class ThreadView
             if (!_chat.IsVisible || _find.IsVisible || _sending || _state.Pending!=null || _confirmedUnsaved) return;
             var draft=_state.Draft;
             if (data.File!=null && (!CanAttachPdf || !data.File.Valid())) return;
+            if(data.File is {} chosen)
+            {
+                FileAudience scope;
+                try { scope=await _host.Files!.AudienceAsync(_inbox.BoundAccount,_room,token); }
+                catch(Exception ex) when(ex is not (OutOfMemoryException or OperationCanceledException))
+                {
+                    // Attachment authority can end while the chat session remains valid.
+                    if(!_disposed) Notice("Não foi possível conferir quem pode receber este arquivo.");
+                    return;
+                }
+                token.ThrowIfCancellationRequested();
+                if(!_host.InForeground || !_chat.IsVisible || _sending || _state.Draft!=draft || _state.Pending!=null) return;
+                recipients=recipients with { Participants=scope.Labels };
+                data=data with { File=chosen with { Revision=scope.Revision } };
+            }
             var candidate=data.File!=null ? draft : (draft.Length==0 ? "" : draft+"\n\n")+data.Name+"\n"+data.Body;
             if (!_state.FitsWith(candidate))
             {
@@ -157,14 +176,14 @@ internal sealed partial class ThreadView
             top.Margin=new(6,10);
             var body=new SelectableTextBlock {Name="PreviewText",Text=data.Body,FontSize=16,Foreground=Ink,
                 TextWrapping=TextWrapping.Wrap,Margin=new(18,10)};
-            var insert=ActionButton("InsertText",data.File==null ? "Adicionar como texto" : "Anexar PDF",true);
+            var insert=ActionButton("InsertText",data.File==null ? "Adicionar como texto" : "Anexar "+PdfPart.Kind(data.File.Name),true);
             insert.HorizontalAlignment=HorizontalAlignment.Stretch;
             insert.Click+=(_,_)=>{
                 if (_disposed || !_preview.IsVisible || _state.Pending!=null || _sending ||
                     _state.Draft!=draft || !_state.FitsWith(candidate)) return;
                 if (data.File!=null && !CanAttachPdf) return;
                 ClosePreview();
-                IncludeAudience(recipients);
+                IncludeAudience(data.File==null?recipients:_destination);
                 _state.Pdf=data.File;
                 _draft.Text=candidate;
                 if(data.File==null && _state.Draft==candidate)
@@ -179,6 +198,7 @@ internal sealed partial class ThreadView
                 var card=new StackPanel { Spacing=10,Margin=new(16,4,16,22),
                     Children={PdfCard(pdf.Name,pdf.Bytes.Length),Label("Conversa",14,Muted),
                               Destination(recipients,stale),insert} };
+                if(PdfPart.Kind(pdf.Name)=="PNG") card.Children.Insert(0,Picture(pdf));
                 card.MaxWidth=460;
                 card.VerticalAlignment=VerticalAlignment.Center;
                 _preview.Children.Add(Column("Auto,*",top,new ScrollViewer {Content=card}));
@@ -203,7 +223,7 @@ internal sealed partial class ThreadView
         }
         catch(Exception ex) when(ex is not OutOfMemoryException)
         {
-            if (!_disposed) Notice(CanAttachPdf ? "Escolha TXT ou MD de até 64 KB, ou PDF de até 512 KB." : "Escolha um TXT ou MD em UTF-8 de até 64 KB.");
+            if (!_disposed) Notice(CanAttachPdf ? "Escolha TXT ou MD de até 64 KB, ou PNG e PDF de até 512 KiB." : "Escolha um TXT ou MD em UTF-8 de até 64 KB.");
         }
         finally { _choosing=false; if (!_disposed) UpdateAttach(); }
     }
