@@ -27,12 +27,12 @@ internal sealed partial class Fixture
     private readonly LocalText localText=new();
     private string? firstProvider;
     private const string Endpoint="http://127.0.0.1:9999/v1";
-    internal void PrepareContact(string endpoint=Endpoint)
+    internal void PrepareContact(string endpoint=Endpoint,bool supportsTools=true)
     {
         PrepareOpening();
         string Add(string command,JsonObject args)=>db.Execute(owner,command,args)!["id"]!.ToString();
         firstProvider=Add("providers.create",new(){["name"]="Bancada",["base_url"]=endpoint,
-            ["default_model"]="fixture",["cost_policy"]="declared_free"});
+            ["default_model"]="fixture",["supports_tools"]=supportsTools,["cost_policy"]="declared_free"});
         workerId=Add("agents.create",new(){["name"]="Agenda",["home_org_id"]=openingOrg,["provider_id"]=firstProvider,
             ["tools"]=new JsonArray()});
         Add("memberships.add",new(){["principal_id"]=workerId,["organization_id"]=openingOrg,["role"]="Agenda"});
@@ -42,6 +42,14 @@ internal sealed partial class Fixture
         readGrant=Grant(me.PrincipalId,"artifacts.read");
         Grant(workerId,"artifacts.create");
         Add("resources.create_account",new(){["scope"]="agent:"+workerId,["amount"]="10000",["unit"]="tokens",["hard"]=true});
+    }
+
+    internal async Task FinishTextOnly(string prompt)
+    {
+        using var worker=new Worker(db,"direct-text");
+        await worker.DrainAsync();
+        Check(localText.Calls==1 && ReceiptCount==1 && StateOf(prompt)=="completed" && !Claim(),
+            "text-only first reply: "+StateOf(prompt)+", calls="+localText.Calls);
     }
 
     internal void ApproveLocal()

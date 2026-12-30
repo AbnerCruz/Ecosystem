@@ -1,0 +1,112 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261230-institution-mai-admissao-inativa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T04:39:58Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/institution-admissao-inativa",
+  "base_commit": "ecbc8734f4779b3dce3d183a67fb2b1b4c8cb127",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/institution-account-unsigned.yml.example",
+    "apps/institution/src/Mai.Android/MaiUnsigned.targets",
+    "apps/institution/tools/mai_package.py",
+    "apps/institution/tools/mai_runner.py",
+    "apps/institution/tools/test_mai_package.py",
+    "docs/governance/handoffs/HO-20261230-institution-mai-admissao-inativa.json",
+    "tools/mai-distribution/first_channel.py",
+    "tools/mai-distribution/test_first_channel.py"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "architecture",
+      "distribution",
+      "security"
+    ],
+    "reason": "Troca a recusa incondicional do alvo de pacote por uma admissão fechada sem controlador. Exige revisão do vínculo entre fonte, autorização externa, recibo e transporte. Exemplo de workflow inativo e conferência offline. Não altera integrador, política, estágio, chaves ou catálogo."
+  },
+  "work_completed": [
+    "Sete arquivos inativos originais do lote pós-#1319, agora conciliados sem alteração de bytes sobre o merge do #1321. A correção de abertura tem registro distinto neste lote. A edição Account permanece inativa. A validação de versão e identidade precede a admissão. Sem autoridade, o comando devolve erro e o MSBuild mantém MAI006. O alvo de recusa de assinatura MAI008 permanece idêntico.",
+    "O modelo .yml.example não é executável pelo GitHub. A ativação posterior exige definição revisada, fonte integrada, leitor independente, prova de primeira emissão ou predecessor publicado, reserva durável e vínculo do cliente efetivo. O recibo isolado não é autorização. A conferência de canal não grava perfil.",
+    "ADR-0006 Aceito sustenta distribuição independente. ADR-0052 Aceito mantém o produto institution e seu runtime. ADR-0015 Aceito e ADD-0035 regem a integração. Nenhum desses registros aprova a nova identidade ou o contrato de emissão. DEC-0071 trata do beta histórico. Dispensa de G2 para implementação na #1107 sem declarar o gate aprovado."
+  ],
+  "verification": [
+    {
+      "check": "Conferência da árvore integrada e do delta",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Base ecbc8734f4779b3dce3d183a67fb2b1b4c8cb127, árvore 3b5772a76a55ec43f4c1740fb0512b6452b2f2d9. Os dez blobs e modos do lote anterior permanecem idênticos. A árvore de código c3ce1d563ac8fe65c944abeab6030209161ad1be preserva os dois blobs do #1321. A seleção automática de release está vazia."
+    },
+    {
+      "check": "Entrada Account sem autoridade — evidência anterior",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Prova anterior sobre b2ec3f95, sem repetir. Os alvos e adaptadores correspondem aos mesmos blobs. No projeto Android real em cópia parcial isolada, dotnet msbuild -t:PackageUnsignedMaiAccount com valores sintéticos chegou ao adaptador final. Exec retornou 1, OnError negou MAI006. Zero APK/AAB. Comparação XML confirmou MAI001–005, ordem, MAI007 e MAI008 preservados."
+    },
+    {
+      "check": "CI e estado combinado da integração",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardam a via oficial. Nenhum job remoto disparado nesta preparação."
+    }
+  ],
+  "known_issues": [
+    "Sem emissão, assinatura, teste em aparelho ou validação de execução hospedada. Ausentes o controlador operacional e a prova real de custódia, o perfil efetivo e a publicação.",
+    "O CI existente pode produzir o APK beta antigo. Não é uma edição Conta Abi. O exemplo não cria workflow ativo."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar a fronteira de admissão e executar as verificações normais na combinação atual. Manter ativação, registro de canal e publicação separados."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "apps/institution/CONTA-ABI.md",
+    "docs/eco/README.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/communication.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0038-fundacao-eco.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/distribution/automatic-releases.json",
+    "docs/adr/0006-product-shell-context-distribuicao-independente.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0006 e ADR-0052 aceitos. O mecanismo operacional é proposta sem autoridade ativa."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova local cobre recusa e integridade, sem inferir emissão ou execução em dispositivo."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "Nenhuma dependência do Hub foi criada para a edição Account."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-admissao-de-pacote",
+      "status": "product-specific",
+      "rationale": "Contrato específico da edição Conta Abi do produto institution, sem compartilhamento de chaves, tickets ou concessões."
+    }
+  ],
+  "cost": "Preparação local sem novos serviços ou jobs. Conferir bloqueio de excedente pago antes de enviar."
+}

@@ -39,6 +39,7 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        if(args.FirstOrDefault()=="--review-return") { using var lab=new Fixture(solo:true); lab.ReviewJourney().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--loopback-reply") { using var lab=new Fixture(solo:true,cancellation:true); lab.CheckLoopbackReply().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--receipt-http") { using var lab=new Fixture(cancellation:true); lab.ReceiptHttp().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--evidence-scope") { using var lab=new Fixture(); lab.CheckEvidenceScope().GetAwaiter().GetResult(); return; }
@@ -53,8 +54,45 @@ public static class Program
 
     private static async Task<bool> Journey(string? scenario)
     {
+        if (scenario=="--private-start")
+        {
+            var opens=0;
+            var visits=0;
+            Task<Uri> Browser(Uri _, CancellationToken token)
+            {
+                visits++;
+                throw new InvalidOperationException();
+            }
+            var shell=new Window { Width=360,Height=704,CanResize=false };
+            using var failed=new MainView("fixture", () => {
+                opens++;
+                throw new SessionException("no_private_storage");
+            },Browser);
+            shell.Content=failed;
+            shell.Show();
+            for(int i=0;i<6;i++){AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(8);}
+            failed.SetActive(false);
+            failed.SetActive(true);
+            Check(failed.IsLoaded && failed.GetLogicalDescendants().OfType<TextBlock>().Any(t =>
+                t.IsEffectivelyVisible && t.Text=="Armazenamento protegido indisponível. Feche e reabra a Mai.") &&
+                !failed.GetLogicalDescendants().OfType<Button>().Any(b=>b.IsEffectivelyVisible) &&
+                opens==1 && visits==0,"protected store failure contained");
+            if(Environment.GetEnvironmentVariable("MAI_FRAMES") is {} dir)
+            {
+                using var image=shell.CaptureRenderedFrame();
+                image!.Save(Path.Combine(dir,"352-storage.png"),PngBitmapEncoderOptions.Default);
+            }
+            using var reopened=new MainView("fixture",()=>new Device(),Browser);
+            shell.Content=reopened;
+            for(int i=0;i<6;i++){AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(8);}
+            Check(reopened.GetLogicalDescendants().OfType<Button>().Count(b=>b.IsEffectivelyVisible && b.Name=="Connect")==1 &&
+                visits==0,"reopened with private store, explicit login only");
+            shell.Close();
+            Console.WriteLine("PASS 360dp private storage unavailable, resume without login, reopen with clean store, one explicit login action, no browser");
+            return true;
+        }
         bool personal=scenario is "--mine" or "--refine";
-        using var lab=new Fixture(solo:scenario is "--explicit-reply" or "--first-answer" or "--first-room" or "--solo-plan" or "--solo-export",empty:personal || scenario is "--start-draft" or "--start" or "--versions",cancellation:scenario is "--explicit-reply" or "--first-answer" or "--late-answer" or "--work-history" or "--first-status" or "--reply-session" or "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
+        using var lab=new Fixture(solo:scenario is "--s2-start" or "--explicit-reply" or "--first-answer" or "--first-room" or "--solo-plan" or "--solo-export",empty:personal || scenario is "--start-draft" or "--start" or "--versions",cancellation:scenario is "--s2-start" or "--explicit-reply" or "--first-answer" or "--late-answer" or "--work-history" or "--first-status" or "--reply-session" or "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
         if(personal) lab.AllowOwnDraft();
         string myImage="";
         var store=new Device();
@@ -75,17 +113,17 @@ public static class Program
         FinalReplyFactory? replies=null;
         if(scenario=="--work-history") lab.Invite();
         if(scenario=="--late-answer") { lab.Invite(answers:true); store.Journal=copyPath; }
-        if(scenario is "--explicit-reply" or "--first-answer")
+        if(scenario is "--s2-start" or "--explicit-reply" or "--first-answer")
         {
             store.Journal=copyPath;
-            lab.PrepareContact();
+            lab.PrepareContact(supportsTools:scenario!="--s2-start");
             replies=(binding,end)=>lab.Receipts is {} receipts ? new(binding,receipts,end) : null;
         }
         if(scenario=="--private-image") { store.Journal=copyPath; await lab.SeedImage(Samples("343-incerta")); lab.LinkOffline=true; }
         if(scenario=="--first-room") { store.Journal=copyPath; lab.PrepareOpening(); }
         MainView Open()=>new(lab.Instance,store,lab.Browser,lab) {
             RoomOpeningV1=true,
-            ReplyRequests=scenario is "--explicit-reply" or "--first-answer"?lab.RequestPort:null,
+            ReplyRequests=scenario is "--s2-start" or "--explicit-reply" or "--first-answer"?lab.RequestPort:null,
             PastWork=scenario is "--work-history" or "--late-answer"?lab.HistoryPort():null,
             Management=scenario is "--paged-work" or "--agent-evidence" or "--handover" or "--context-tools" or "--management-host" or "--candidates" or "--team-choice" or "--assign-human" or "--progress-status" or "--approval-status" or "--agent-directory" or "--agent-state" or "--cycle-status" or "--agent-options" or "--agent-workload" or "--rename-open" or "--guidance" or "--result-review" ? (b,end)=>selected?.Invoke(b,end) : scenario is "--open-mission" or "--resume-open"?lab.CreationBoard:scenario is "--work-status" or "--mission-file"?lab.ReadOnlyBoard:(_,ended)=>{ sessionEnd=ended; return adapterReady?lab.Board:null; },
             FinalReplies=replies ?? (lab.Receipts is {} receipts ? (binding,ended)=>new(binding,receipts,ended) : null),
@@ -190,9 +228,19 @@ public static class Program
             return true;
         }
         await Wait(()=>Has("Connect"),"first access");
-        if(scenario is "--explicit-reply" or "--first-answer")
+        if(scenario is "--s2-start" or "--explicit-reply" or "--first-answer")
         {
             window.Width=360; window.Height=704;
+            if(scenario=="--s2-start")
+            {
+                lab.BindingUnavailable=true;
+                Tap("Connect"); await Wait(()=>Has("LeaveWaiting"),"unverified first session");
+                Check(store.Load()==null && !Has("Conversation") && lab.Visits==1,"no token persisted before binding");
+                await Shot("353-pending");
+                Tap("LeaveWaiting"); await Wait(()=>Has("Connect"),"abandon initial login");
+                Check(lab.Visits==1 && store.Load()==null && !Has("Reconnect"),"no automatic browser");
+                lab.BindingUnavailable=false;
+            }
             Tap("Connect"); await Wait(()=>Has("EmptyNewRoom") && Get<Button>("Reload").IsEnabled,"empty");
             Tap("EmptyNewRoom"); await Wait(()=>Has("PickPerson"),"agent contact");
             Tap("PickPerson"); Tap("CreateRoom");
@@ -201,6 +249,40 @@ public static class Program
             {
                 Get<TextBox>("Draft").Text=body; Tap(Has("AskReply")?"AskReply":"Send");
                 await Wait(()=>Body(body) && Get<TextBox>("Draft").IsEnabled,"submitted");
+            }
+            if(scenario=="--s2-start")
+            {
+                const string promptS2="Qual o primeiro compromisso?";
+                lab.ApproveLocal();
+                Get<TextBox>("Draft").Text=promptS2;
+                await Wait(()=>Has("AskReply") && Get<Button>("AskReply").IsEnabled,"explicit text request");
+                Tap("AskReply");
+                await Wait(()=>Body(promptS2) && Has("OrderDetails"),"submitted once");
+                await Task.Run(()=>lab.FinishTextOnly(promptS2));
+                view.SetActive(false); view.SetActive(true);
+                await Wait(()=>Has("DirectReply") && Body("Café na praça às 8h."),"receipt");
+                await Shot("354-text-only");
+                Get<TextBox>("Draft").Text="Rascunho particular";
+                view.SetActive(false); view.Dispose();
+                lab.Offline=true;
+                view=Open(); window.Content=view;
+                await Wait(()=>Has("LeaveWaiting"),"offline restore");
+                Tap("LeaveWaiting"); await Wait(()=>Has("KeepWaiting"),"warn about data loss");
+                Check(store.ReadDrafts()!=null && !Has("Draft") && !Has("Conversation") && lab.Visits==2,"private until binding");
+                await Shot("355-exit");
+                Tap("KeepWaiting");
+                Check(store.Load()!=null && store.ReadDrafts()!=null && Has("Reconnect"),"preserve on cancel");
+                lab.Offline=false; Tap("Reconnect");
+                await Wait(()=>Has("Conversation"),"restore without new login");
+                Tap("Conversation"); await Wait(()=>Has("Draft") && Get<TextBox>("Draft").Text=="Rascunho particular","same room draft");
+                view.SetActive(false); view.Dispose(); lab.Offline=true;
+                view=Open(); window.Content=view;
+                await Wait(()=>Has("LeaveWaiting"),"offline again");
+                Tap("LeaveWaiting"); Tap("ConfirmWaitingExit");
+                await Wait(()=>Has("Connect"),"offline exit");
+                Check(store.Load()==null && store.ReadDrafts()==null && lab.Visits==2 && lab.Keys.Count==1 && lab.Queued==0,"exit without replay");
+                Console.WriteLine("PASS S2 360dp: initial 503, cancel, explicit login, text-only SQLite reply + one receipt, offline reopen, cancel logout, draft restored, confirmed offline exit, no replay");
+                view.Dispose(); window.Close(); return true;
             }
             if(scenario=="--explicit-reply")
             {

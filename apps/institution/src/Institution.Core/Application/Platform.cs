@@ -196,7 +196,7 @@ public sealed partial class Platform
     private JsonNode? ExecuteCore(Actor actor, string name, JsonObject? args, string? idempotencyKey,
         AgentRunner.Lease? finalReplyLease, Action<Ctx>? validateMessages = null,
         (Action<Ctx> Validate, string Signature, string Org)? contextual = null, JsonObject? agenda = null,
-        MessageWorkerProfile? replyRequest = null)
+        MessageWorkerProfile? replyRequest = null, ReviewReturn? reviewReturn = null)
     {
         args ??= new JsonObject();
         if (!Commands.TryGetValue(name, out var def)) throw new DomainException("unknown_command", $"Unknown command '{name}'", 404);
@@ -358,7 +358,11 @@ public sealed partial class Platform
                     }
                     // R49: consume the single-use approval in this same IMMEDIATE transaction before the effect.
                     if (approvalId != null) ConsumeApproval(c, tx, actor, name, clean, approvalId);
+                    var delivery = workerMission && name=="missions.submit" && LocalMissions!=null
+                        ? CheckReturnSubmission(ctx,actor.ExecutionId!,clean) : null;
                     var r = def.Handler(ctx, clean);
+                    if(reviewReturn!=null) AttachReturn(ctx,reviewReturn);
+                    if(delivery!=null) DeliverReturn(ctx,delivery,r!.AsObject());
                     if (ctx.ExplicitReply) r=ReplyReceipt(ctx,r!.AsObject(),null);
                     if (agenda != null) AttachAgenda(ctx, r!["execution_id"]!.ToString(), agenda);
                     if (contextual != null) r = new JsonObject { ["id"] = r!["id"]!.ToString() };

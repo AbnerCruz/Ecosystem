@@ -39,14 +39,19 @@ public sealed partial class MainView : UserControl, IDisposable
         : this(instance,store,browser,null) { }
 
     internal MainView(string? instance, IRefreshTokenStore store, Func<Uri,CancellationToken,Task<Uri>> browser,
-        HttpMessageHandler? transport)
+        HttpMessageHandler? transport) : this(instance, () => store, browser, transport) { }
+
+    internal MainView(string? instance, Func<IRefreshTokenStore> openStore,
+        Func<Uri,CancellationToken,Task<Uri>> browser, HttpMessageHandler? transport = null)
     {
         if (OperatingSystem.IsAndroid()) TopLevel.SetAutoSafeAreaPadding(this,false);
         Background = Brushes.White;
         Foreground = Ink;
         if (instance != null)
         {
-            try { _identity = new Identity(instance,store,browser,transport); }
+            try { _identity = new Identity(instance,openStore(),browser,transport); }
+            catch (SessionException e) when (e.Code == "no_private_storage")
+            { Content = Welcome("Armazenamento protegido indisponível. Feche e reabra a Mai.",null); }
             catch (Exception e) when (e is not OutOfMemoryException)
             { Content = Welcome("Não foi possível abrir a sessão protegida.",null); }
         }
@@ -110,8 +115,43 @@ public sealed partial class MainView : UserControl, IDisposable
             enter.HorizontalAlignment=HorizontalAlignment.Stretch;
             enter.Click += async (_,_) => await ConnectAsync(!_reconnecting);
             stack.Children.Add(enter);
+            if(_reconnecting)
+            {
+                var leave=ActionButton("LeaveWaiting",_identity!.BoundSession?"Sair neste aparelho":"Cancelar entrada");
+                leave.MinHeight=48;
+                leave.Click+=async (_,_)=>{
+                    if(!InForeground || _busy || !_reconnecting || !leave.IsEffectivelyVisible) return;
+                    _timer.Stop();
+                    _reconnecting=false;
+                    bool loss;
+                    try { loss=_identity.HasLocalWork(); }
+                    catch(Exception e) when(e is not OutOfMemoryException) { loss=true; }
+                    if(!loss) { await ExitAsync(true); return; }
+                    var confirm=ActionButton("ConfirmWaitingExit","Apagar e sair");
+                    var keep=ActionButton("KeepWaiting","Continuar tentando",true);
+                    confirm.MinHeight=keep.MinHeight=48;
+                    var review=new ScrollViewer { Name="WaitingExit", Content=new StackPanel {
+                        Margin=new(24),Spacing=16,VerticalAlignment=VerticalAlignment.Center,Children={
+                            Label("Sair neste aparelho?",23,bold:true),
+                            Label("Sair pode apagar rascunhos e outros dados locais. Para conferi-los, aguarde a conexão.",16,wrap:true),
+                            keep,confirm } } };
+                    keep.Click+=(_,_)=>{ if(InForeground && Content==review) Back(); };
+                    confirm.Click+=async (_,_)=>{ if(InForeground && Content==review) await ExitAsync(true); };
+                    Content=review;
+                };
+                stack.Children.Add(leave);
+            }
         }
         return new ScrollViewer { Content=stack };
+    }
+
+    private void ShowWaiting()
+    {
+        _reconnecting=true;
+        var standby=Welcome(_identity!.BoundSession ? "Aguardando conexão. A Mai tentará novamente." :
+            "Aguardando conexão para confirmar sua conta. Se fechar a Mai, será preciso entrar de novo.","Tentar agora");
+        standby.Name="WaitingForConnection";
+        Content=standby;
     }
 
     private async Task ConnectAsync(bool interactive)
@@ -148,9 +188,7 @@ public sealed partial class MainView : UserControl, IDisposable
                 if (Content is Control { Name:"WaitingForConnection" } retry) retry.IsEnabled=true;
                 else
                 {
-                    var standby=Welcome("Aguardando conexão. A Mai tentará novamente.","Tentar agora");
-                    standby.Name="WaitingForConnection";
-                    Content=standby;
+                    ShowWaiting();
                 }
                 Arm(false);
                 return;
@@ -256,7 +294,9 @@ public sealed partial class MainView : UserControl, IDisposable
 
     internal async Task ExitAsync(bool requested)
     {
-        if (_disposed || _identity == null || _inbox == null) return;
+        if (_disposed || _identity == null || (_inbox == null &&
+            (!requested || _busy || Content is not Control { Name:"WaitingForConnection" or "WaitingExit" }))) return;
+        _reconnecting=false;
         _generation++;
         _timer.Stop();
         StopSummaries();
@@ -269,7 +309,7 @@ public sealed partial class MainView : UserControl, IDisposable
         AutomationProperties.SetName(_search,_search.PlaceholderText);
         _rows.Children.Clear();
         _exitReview=null;
-        _inbox.Dispose();
+        _inbox?.Dispose();
         _inbox=null;
         _search.Text="";
         _notice.IsVisible=false;
@@ -307,6 +347,12 @@ public sealed partial class MainView : UserControl, IDisposable
 
     public bool Back()
     {
+        if(!_disposed && !_busy && Content is Control { Name:"WaitingExit" })
+        {
+            ShowWaiting();
+            Arm(false);
+            return true;
+        }
         if (_disposed || _inbox == null) return false;
         if (Content == _home)
         {

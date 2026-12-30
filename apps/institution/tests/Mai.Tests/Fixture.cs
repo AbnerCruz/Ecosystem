@@ -170,7 +170,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
     internal bool CreationEnabled, HideContact, DropCreation, LargeRoster;
     internal readonly List<string> RoomKeys=[];
     internal int Rooms=>db.Execute(me,"conversations.list",new())!.AsArray().Count;
-    internal bool Alter, Offline, RosterUnavailable;
+    internal bool Alter, Offline, RosterUnavailable, BindingUnavailable;
     internal int FileReads;
     internal TaskCompletionSource? HoldFile, HoldOrders;
     internal bool DroppedRoom, WaitingForOrders, DenyRoom;
@@ -579,6 +579,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         if(path=="/api/v1/openapi.json") return Json(new {info=new {version="1"},paths=caps.ToDictionary(
             c=>"/api/v1/commands/"+c.name,c=>new {post=new {operationId=c.name.Replace('.','_')}})});
         if (req.Headers.Authorization?.Scheme!="Bearer" || Revoked) return new(HttpStatusCode.Unauthorized);
+        if(path=="/api/v1/whoami" && BindingUnavailable) return new(HttpStatusCode.ServiceUnavailable);
         if(path=="/api/v1/whoami") return Json(new {data=new {origin="https://"+MaiProfile.Host+"/",iss=MaiProfile.Issuer,
             sub=WrongSubject?"other":"fixture",client_id=MaiProfile.Client,aud=MaiProfile.Audience,instance_id=Instance,
             you=me.PrincipalId,is_owner=false}});

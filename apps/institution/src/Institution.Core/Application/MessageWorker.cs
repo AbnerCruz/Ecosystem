@@ -194,13 +194,15 @@ public sealed partial class Platform
         var matches = MessageWorker is { } w
             ? row["id"] as string == w.Provider && model == w.Model && row["base_url"] as string == w.BaseUrl
             : LocalMissions is { } m && row["id"] as string == m.Provider && model == m.Model && row["base_url"] as string == m.BaseUrl;
-        return matches && LocalProviderAllowed(row);
+        // A bound direct reply has an empty tool catalog and rejects tool calls.
+        // The mission and legacy delivery paths still need tool support.
+        return matches && LocalProviderAllowed(row, textOnly: MessageWorker!=null && LocalReply!=null);
     }
 
-    private static bool LocalProviderAllowed(Dictionary<string, object?> row) =>
+    private static bool LocalProviderAllowed(Dictionary<string, object?> row, bool textOnly=false) =>
             row["kind"] as string == "openai-chat" &&
             row["cost_policy"] as string == "declared_free" && row["secret_ref"] == null &&
-            row["state"] as string == "active" && (long)row["supports_tools"]! == 1;
+            row["state"] as string == "active" && (textOnly || (long)row["supports_tools"]! == 1);
 
     internal string? BeforeWorkerCall(SqliteConnection c, SqliteTransaction tx, string execution, long version)
     {
