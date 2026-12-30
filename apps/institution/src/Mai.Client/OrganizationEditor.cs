@@ -83,7 +83,8 @@ internal sealed partial class ThreadView
         var error=Label("",15,Error,wrap:true);
         Func<OrgChange,OrgChange>? readDelivery=null;
         error.Name="OrgProblem";
-        error.IsVisible=false;
+        error.IsVisible=_draftsChanged && edit.Op is (OrgOp.Accept or OrgOp.Return or OrgOp.Submit);
+        if(error.IsVisible) error.Text="Rascunho não salvo. Mantenha a revisão aberta e tente guardar novamente ao voltar.";
         AutomationProperties.SetLiveSetting(error,AutomationLiveSetting.Assertive);
         form.Children.Add(Label(data.Name,15,Muted,true,true));
 
@@ -522,12 +523,17 @@ internal sealed partial class ThreadView
                     OrgOp.RemoveResource=>"Estimativa retirada.",
                     OrgOp.CancelMission=>"Missão cancelada.",
                     OrgOp.Replan=>"Novo plano salvo. Missão anterior cancelada.",
+                    OrgOp.RemoveTools=>"Ferramentas removidas. Instruções preservadas.",
                     OrgOp.Team=>"Equipe definida.",
                     OrgOp.Submit=>"Entrega enviada para revisão.",
                     OrgOp.Return=>"Ajuste solicitado.",
                     OrgOp.Accept=>$"Entrega {controls.Deliveries.Single(d=>d.Mission==edit.Target).Round} aceita. Missão concluída.",
                     _=>"Alteração salva."
                 };
+            }
+            catch(UnauthorizedAccessException) when(edit.Op==OrgOp.RemoveTools)
+            {
+                if(_orgSave==pending) _orgNotice="Remoção não autorizada.";
             }
             catch(OrgConflict ex)
             {

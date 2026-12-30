@@ -8,14 +8,14 @@ public sealed class LocalMissionCostTests : IDisposable
 {
     private readonly Inst lab = new();
     private readonly LocalMissionProfile profile;
-    private readonly string agent, mission, execution;
+    private readonly string agent, mission, execution, org;
 
     public LocalMissionCostTests()
     {
         profile = new(lab.ProviderId, "http://127.0.0.1:9999/v1", "scripted-1", 256);
         lab.Do("providers.update", new() { ["id"] = profile.Provider, ["base_url"] = profile.BaseUrl });
         lab.P.BindLocalMissions(profile);
-        var org = lab.Org("Equipe");
+        org = lab.Org("Equipe");
         agent = lab.Agent("Redação", org, "missions.submit");
         mission = lab.Id("missions.create", new()
         {
@@ -98,6 +98,54 @@ public sealed class LocalMissionCostTests : IDisposable
         Assert.StartsWith("provider_no_credits", lab.Exec(execution)["wait_reason"]!.ToString());
         Assert.Equal("10000", lab.Do("resources.list", new())![0]!["available"]!.ToString());
         Assert.Empty(lab.Do("resources.usage", new() { ["execution_id"] = execution })!.AsArray());
+    }
+
+    [Theory]
+    [InlineData("suspend-org")]
+    [InlineData("zero-instance")]
+    [InlineData("new-org-limit")]
+    [InlineData("other-team")]
+    public async Task DispatchRechecksApplicableTokenAccounts(string change)
+    {
+        Budget();
+        var scope = change switch
+        {
+            "zero-instance" => "instance",
+            "other-team" => "org:" + lab.Org("Outra equipe"),
+            _ => "org:" + org
+        };
+        string Limit(string amount) => lab.Id("resources.create_account", new()
+            { ["scope"] = scope, ["unit"] = "tokens", ["amount"] = amount, ["hard"] = true });
+        var account = change is "new-org-limit" or "other-team" ? null : Limit("10000");
+        var lease = Assert.IsType<AgentRunner.Lease>(lab.W.TryClaim());
+        bool changed = false;
+        void Adjust(long seq)
+        {
+            lab.P.EventAppended -= Adjust;
+            Assert.All(lab.Do("resources.list", new())!.AsArray(), row => Assert.True(Platform.Dec(row!["reserved"]!.ToString()) > 0));
+            if (account == null) Limit("0");
+            else if (change == "suspend-org") lab.Do("resources.adjust", new() { ["id"] = account, ["state"] = "suspended" });
+            else lab.Do("resources.adjust", new() { ["id"] = account, ["delta"] = "-10000" });
+            changed = true;
+        }
+        lab.P.EventAppended += Adjust;
+        // Stop even the positive control at adapter selection, before any inference.
+        var stop = new InvalidOperationException("Reached adapter selection after budget change");
+        lab.P.ModelAdapterFactory = _ => throw stop;
+        var step = new AgentRunner(lab.P).RunStepAsync(lease, default);
+        if (change == "other-team")
+            Assert.Same(stop, await Assert.ThrowsAsync<InvalidOperationException>(() => step));
+        else
+        {
+            await step;
+            Assert.Equal("waiting", lab.Exec(execution)["state"]!.ToString());
+            Assert.Equal("budget_unavailable", lab.Exec(execution)["wait_reason"]!.ToString());
+            Assert.Equal("blocked", Mission()["state"]!.ToString());
+        }
+        Assert.True(changed);
+        Assert.All(lab.Do("resources.list", new())!.AsArray(), row => Assert.Equal("0", row!["reserved"]!.ToString()));
+        Assert.Empty(lab.Do("resources.usage", new() { ["execution_id"] = execution })!.AsArray());
+        Assert.Empty(lab.Model.Calls);
     }
 
     public void Dispose() => lab.Dispose();

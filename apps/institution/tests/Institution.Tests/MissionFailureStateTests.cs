@@ -112,6 +112,7 @@ public class MissionFailureStateTests
     {
         using var t = new Inst();
         t.Do("providers.update", new() { ["id"] = t.ProviderId, ["cost_policy"] = "priced", ["currency"] = "USD", ["price_in_per_mtok"] = "1", ["price_out_per_mtok"] = "2" });
+        t.Do("resources.create_account", new() { ["scope"] = "instance", ["unit"] = "USD", ["amount"] = "1" });
         var org = t.Org("Equipe");
         var ag = t.Agent("A", org);
         t.Do("agents.update", new() { ["id"] = ag, ["activation"] = new JsonObject { ["on_mission"] = false } });
@@ -188,6 +189,7 @@ public class MissionFailureStateTests
         if (kind == "blocked")
         {
             t.Do("providers.update", new() { ["id"] = t.ProviderId, ["cost_policy"] = "priced", ["currency"] = "USD", ["price_in_per_mtok"] = "1", ["price_out_per_mtok"] = "2" });
+            t.Do("resources.create_account", new() { ["scope"] = "instance", ["unit"] = "USD", ["amount"] = "1" });
             acc = t.Id("resources.create_account", new() { ["scope"] = "agent:" + a1, ["unit"] = "tokens", ["amount"] = "5000" });
             t.Model.Then(Text("warm"));
             var warm = t.Do("executions.start", new() { ["agent_id"] = a1, ["prompt"] = "warm" })!["execution_id"]!.ToString();
@@ -226,8 +228,8 @@ public class MissionFailureStateTests
         }
         else
         {
-            Assert.Equal("queued", t.Exec(e)["state"]!.ToString()); // resumed, not cancelled
-            Assert.Equal("in_progress", Mission(t, mid)["state"]!.ToString());
+            Assert.Equal(kind == "blocked" ? "queued" : "waiting", t.Exec(e)["state"]!.ToString());
+            Assert.Equal(kind == "blocked" ? "in_progress" : "waiting_approval", Mission(t, mid)["state"]!.ToString());
             if (kind == "blocked")
             {
                 t.Model.Then(Text("depois do crédito"));

@@ -167,25 +167,90 @@ public sealed partial class MainView : UserControl, IDisposable
         await RefreshAsync();
     }
 
-    private void Account()
+    private Button SoloPlan(bool fromAccount)
+    {
+        var inbox=_inbox!;
+        var button=ActionButton("SoloPlan",inbox.Drafts.Plan(null)==null?"Criar plano pessoal":"Abrir plano pessoal",
+            !fromAccount && !_startRoom.IsVisible);
+        button.IsVisible=_rosterReady;
+        button.MinHeight=48;
+        button.Click+=(_,_)=>{
+            if(!InForeground || inbox!=_inbox || inbox.Ended.IsCancellationRequested ||
+                !_rosterReady || !button.IsEffectivelyVisible) return;
+            _timer.Stop();
+            StopSummaries();
+            _generation++;
+            Planner? page=null;
+            bool Current()=>InForeground && Content==page && _inbox==inbox && !inbox.Ended.IsCancellationRequested;
+            page=new Planner(inbox.Drafts,null,Current,()=>{
+                if(!Current()) return;
+                if(fromAccount) Account();
+                else { Content=_home; Render(); _=RefreshAsync(); }
+            }) { SaveTarget=SaveTarget, SessionEnded=inbox.Ended };
+            Content=page;
+            page.Start();
+        };
+        return button;
+    }
+
+    private bool OwnSession()
+    {
+        try { return _identity?.CurrentSession==true; }
+        catch(Exception e) when(e is not OutOfMemoryException) { return false; }
+    }
+
+    private ScrollViewer? _exitReview;
+
+    private void Account(bool confirming=false)
     {
         if (_inbox == null || _disposed) return;
+        if(!OwnSession()) { _=ExitAsync(false); return; }
         _timer.Stop();
         StopSummaries();
         _generation++;
         var back = Icon("Back","Voltar",BackPath);
         back.Click += (_,_) => Back();
-        var logout = ActionButton("Logout","Sair neste aparelho");
-        logout.Foreground = Error;
-        var note = Label(_inbox.Drafts.HasPlans ? "Sair apaga os planos e rascunhos deste aparelho. Para salvar planos e textos, abra Cópias pessoais nos dados de cada conversa." : "Sair apaga os rascunhos. Para salvar o texto de uma mensagem, abra Cópias pessoais nos dados da conversa.",14,Muted,wrap:true);
-        if(_inbox.Drafts.HasPendingMissions)
-            note.Text+=" Sair também apaga a opção de retomar a criação de missões. Confira se elas já existem antes de criar novamente.";
-        if (!_rosterReady) note.Text="Sair apaga rascunhos, planos locais e a opção de retomar a criação de missões. Para conferir esses dados, volte e aguarde as conversas carregarem.";
-        note.IsVisible = !_rosterReady || _inbox.Drafts.HasPlans || _inbox.Drafts.HasStoredDrafts || _entries.Any(e => _inbox.Open(e).HasDraft) || _inbox.Drafts.PendingRoom!=null;
-        logout.Click += async (_,_) => await ExitAsync(true);
-        Content = new ScrollViewer { Content=new StackPanel { Margin=new(16),Spacing=16,Children={
-            Row("Auto,*",back,Label("Conta Abi",23,bold:true)),
-            Label("Mensagens",17,bold:true), note, logout } } };
+        var inbox=_inbox;
+        string? loss;
+        try { loss=inbox.Drafts.ExitWarning(_entries.Any(e=>inbox.Open(e).HasDraft)); }
+        catch(Exception e) when(e is not OutOfMemoryException)
+        { loss="Não foi possível conferir os dados locais. Sair pode apagar conteúdo não salvo."; }
+        confirming &= loss!=null;
+        var logout=ActionButton(confirming?"ConfirmLogout":"Logout",confirming?"Apagar e sair":"Sair neste aparelho");
+        logout.Foreground=Error;
+        logout.MinHeight=48;
+        var page=new ScrollViewer();
+        var body=new StackPanel { Margin=new(16),Spacing=16 };
+        body.Children.Add(Row("Auto,*",back,Label(confirming?"Sair da conta?":"Conta Abi",23,bold:true)));
+        if(!confirming) body.Children.Add(SoloPlan(true));
+        if(loss!=null)
+        {
+            body.Children.Add(Label(loss,16,wrap:true));
+            if(inbox.Drafts.HasPendingMissions)
+                body.Children.Add(Label("Confira se a missão já existe antes de criá-la de novo.",14,Muted,wrap:true));
+        }
+        if(confirming)
+        {
+            var keep=ActionButton("KeepSession","Voltar sem sair",true);
+            keep.MinHeight=48;
+            keep.Click+=(_,_)=>Back();
+            body.Children.Add(Label(inbox.Drafts.Plan(null)!=null ?
+                "Para guardar uma cópia, volte e abra o plano pessoal." :
+                inbox.Drafts.HasMissionFiles ? "Para salvar um anexo, volte e abra a missão." :
+                inbox.Drafts.HasPlans || _entries.Any(e=>inbox.Open(e).HasDraft) ?
+                    "Para salvar planos e textos, abra Cópias pessoais nos dados da conversa." :
+                    "Volte para conferir seus dados antes de sair.",14,Muted,wrap:true));
+            body.Children.Add(keep);
+        }
+        logout.Click+=async (_,_)=>{
+            if(!InForeground || Content!=page || _inbox!=inbox || inbox.Ended.IsCancellationRequested) return;
+            if(!confirming && loss!=null) { Account(true); return; }
+            await ExitAsync(true);
+        };
+        body.Children.Add(logout);
+        page.Content=body;
+        _exitReview=confirming?page:null;
+        Content=page;
     }
 
     internal async Task ExitAsync(bool requested)
@@ -202,6 +267,7 @@ public sealed partial class MainView : UserControl, IDisposable
         _search.PlaceholderText="Buscar conversas e pessoas";
         AutomationProperties.SetName(_search,_search.PlaceholderText);
         _rows.Children.Clear();
+        _exitReview=null;
         _inbox.Dispose();
         _inbox=null;
         _search.Text="";
@@ -209,6 +275,13 @@ public sealed partial class MainView : UserControl, IDisposable
         _busy=true;
         Content=Welcome("Encerrando sessão…",null);
         string? reason = requested ? null : "O acesso a Mensagens foi encerrado.";
+        if(!OwnSession())
+        {
+            _identity.Dispose();
+            Content=Welcome("A sessão neste aparelho mudou ou está indisponível. Reabra a Mai.",null);
+            _busy=false;
+            return;
+        }
         try { await _identity.SignOutAsync(); }
         catch (SessionException e) when (e.Code=="remote_revocation_unconfirmed")
         { reason="Você saiu neste aparelho. O servidor não confirmou a revogação."; }
@@ -245,6 +318,8 @@ public sealed partial class MainView : UserControl, IDisposable
             _search.Text="";
             return true;
         }
+        if(Content==_exitReview && _exitReview!=null) { Account(); return true; }
+        if(Content is Planner personal) { personal.Back(); return true; }
         CloseCreation();
         if (_thread?.DismissOverlay()==true) return true;
         _generation++;
@@ -264,7 +339,9 @@ public sealed partial class MainView : UserControl, IDisposable
     public void SetActive(bool active)
     {
         _active=active;
+        if(active && _inbox!=null && !OwnSession()) { _=ExitAsync(false); return; }
         if(active) _thread?.ResumePicker();
+        if(active && Content is Planner plan) plan.ResumePicker();
         if (!active) { StopSummaries(); _timer.Stop(); _thread?.Suspend(); }
         else if (_reconnecting) _ = ConnectAsync(false);
         else if (_thread != null) _ = _thread.UpdateAsync();
@@ -404,6 +481,7 @@ public sealed partial class MainView : UserControl, IDisposable
             {
                 var total=unseen[entry.Id].Count();
                 var notice=total>1 ? "Pedidos atualizados" :
+                    fresh.Run.State is "completed" or "succeeded" ? Request.Status(fresh.Run.State) :
                     "Pedido "+Request.Status(fresh.Run.State).ToLowerInvariant();
                 var update=Label(notice,13,total==1 && fresh.Run.State=="failed" ? Error : Accent,true);
                 update.Name="OrderNotice";
@@ -426,14 +504,21 @@ public sealed partial class MainView : UserControl, IDisposable
             empty.Margin=new(20,30);
             _rows.Children.Add(empty);
             if(_entries.Count==0 && !_startRoom.IsVisible && !_draftsOnly && string.IsNullOrWhiteSpace(_search.Text))
-                _rows.Children.Add(Label("Esta conta ainda não pode criar conversas ou organizações aqui.",15,Muted,wrap:true));
+                empty.Text="Sem conversas por enquanto. Você pode planejar seu trabalho neste aparelho.";
             if(_entries.Count==0 && !_draftsOnly && string.IsNullOrWhiteSpace(_search.Text) && _startRoom.IsVisible)
             {
-                var start=ActionButton("EmptyNewRoom",_inbox.OffersCreation?"Nova conversa":"Criar organização",true);
+                var resume=_inbox.Drafts.OrganizationName!=null && _inbox.Drafts.PendingRoom==null && CreationFor(_inbox)!=null;
+                var start=ActionButton("EmptyNewRoom",resume?"Retomar organização":_inbox.OffersCreation?"Nova conversa":"Criar organização",true);
                 start.Margin=new(20,0);
                 start.MinHeight=48;
-                start.Click+=async (_,_)=>await NewRoomAsync();
+                start.Click+=async (_,_)=>await NewRoomAsync(resume);
                 _rows.Children.Add(start);
+            }
+            if(_entries.Count==0 && !_draftsOnly && string.IsNullOrWhiteSpace(_search.Text))
+            {
+                var personal=SoloPlan(false);
+                personal.Margin=new(20,8);
+                _rows.Children.Add(personal);
             }
         }
     }

@@ -22,9 +22,14 @@ internal interface IFinalReplies
     Task<FinalReceipt?> LocateAsync(QueueTarget target,CancellationToken token);
 }
 
+// Only the reviewed host may resolve an independently authorized receipt source.
+// The factory returns the current session, never a login or an HTTP credential.
+internal sealed record FinalReplySession(MessagesBinding Account,IFinalReplies Source,CancellationToken Revoked);
+internal delegate FinalReplySession? FinalReplyFactory(MessagesBinding account,CancellationToken ended);
+
 public sealed partial class MainView
 {
-    internal IFinalReplies? FinalReplies {get;init;}
+    internal FinalReplyFactory? FinalReplies {get;init;}
 }
 
 internal sealed partial class ThreadView
@@ -110,16 +115,49 @@ internal sealed partial class ThreadView
         actions.Children.Add(locate);
     }
 
-    private sealed record Answer(FinalReceipt Receipt,Line Reply);
+    private CancellationTokenRegistration _answerEnd;
+    private sealed record Answer(FinalReceipt Receipt,Line Reply,CancellationToken Revoked);
+
+    private FinalReplySession? ReplySession(QueueTarget target)
+    {
+        if(_inbox.Ended.IsCancellationRequested || !_inbox.CanReadWork ||
+            target.Binding!=_inbox.BoundAccount || !_inbox.Entries.Any(e=>e.Id==target.Room)) return null;
+        var session=_host.FinalReplies?.Invoke(target.Binding,_inbox.Ended);
+        return session!=null && session.Account==target.Binding && session.Revoked.CanBeCanceled &&
+            !session.Revoked.IsCancellationRequested && session.Source.Supports(target) ? session : null;
+    }
+
+    private async Task<FinalReceipt?> LocateReceipt(QueueTarget target,CancellationToken token,
+        FinalReplySession expected)
+    {
+        try
+        {
+            var session=ReplySession(target);
+            if(session!=expected || session==null) throw new UnauthorizedAccessException();
+            using var life=CancellationTokenSource.CreateLinkedTokenSource(token,_inbox.Ended,session.Revoked);
+            life.CancelAfter(TimeSpan.FromSeconds(10));
+            var found=await session.Source.LocateAsync(target,life.Token).WaitAsync(life.Token);
+            if(session.Revoked.IsCancellationRequested || ReplySession(target)!=session)
+                throw new UnauthorizedAccessException();
+            return found;
+        }
+        catch(Exception e) when(e is UnauthorizedAccessException or HttpRequestException {StatusCode:HttpStatusCode.Unauthorized})
+        {
+            // Loss of receipt authority does not revoke the independent chat session.
+            throw new HttpRequestException("Receipt unavailable",null,HttpStatusCode.Forbidden);
+        }
+    }
     private QueueTarget Address(Line prompt,MessagesInbox.Work run) =>
         new(_inbox.BoundAccount,_room,prompt.Id,run.ExecutionId,run.AgentId);
 
     private async Task<Answer?> ReadFinalAsync(Lookup query,CancellationToken token)
     {
         var target=Address(query.Prompt,query.Work);
-        if (_host.FinalReplies is not {} source || !source.Supports(target))
-            throw new HttpRequestException("Receipt unavailable",null,HttpStatusCode.Forbidden);
-        var receipt=await source.LocateAsync(target,token);
+        FinalReplySession? session;
+        try { session=ReplySession(target); }
+        catch(Exception e) when(e is not OutOfMemoryException) { throw new HttpRequestException("Receipt unavailable",e); }
+        if(session==null) throw new HttpRequestException("Receipt unavailable",null,HttpStatusCode.Forbidden);
+        var receipt=await LocateReceipt(target,token,session);
         if (receipt==null) return null;
         if (receipt.Target!=target || receipt.Sequence<=query.Prompt.Sequence || receipt.Sequence>=int.MaxValue ||
             receipt.PromptHash!=FinalReceipt.Hash(query.Prompt.Body)) throw new InvalidDataException();
@@ -131,9 +169,9 @@ internal sealed partial class ThreadView
             reply.Id!=receipt.Message || reply.Sender!=target.Agent || reply.Sequence!=receipt.Sequence ||
             FinalReceipt.Hash(reply.Body)!=receipt.ReplyHash) throw new InvalidDataException();
         await RequireCurrentAsync(query,token);
-        if (await source.LocateAsync(target,token)!=receipt)
+        if (await LocateReceipt(target,token,session)!=receipt)
             throw new HttpRequestException("Receipt withdrawn",null,HttpStatusCode.Forbidden);
         token.ThrowIfCancellationRequested();
-        return new(receipt,reply);
+        return new(receipt,reply,session.Revoked);
     }
 }

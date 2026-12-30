@@ -22,7 +22,7 @@ internal sealed record Request(MessagesInbox.Entry Entry,Bookmark Anchor,Message
     internal static string Status(string state) => state switch
     {
         "paused"=>"Pausado", "queued"=>"Na fila", "acquired"=>"Em preparação", "running"=>"Em execução", "waiting"=>"Aguardando",
-        "cancelled"=>"Cancelado", "completed" or "succeeded"=>"Concluído", "failed"=>"Falhou", _=>"Estado indisponível"
+        "cancelled"=>"Cancelado", "completed" or "succeeded"=>"Processamento concluído", "failed"=>"Falhou", _=>"Estado indisponível"
     };
 }
 
@@ -52,7 +52,7 @@ public sealed partial class MainView
     private void ShowFilters()
     {
         if (_inbox==null) return;
-        _orders.IsVisible=_requests.Length>0 || _ordersOnly;
+        _orders.IsVisible=_ordersOnly || _inbox.CanReadWork && _entries.Count>0;
         _unsent.IsVisible=_draftsOnly || _entries.Any(room=>_inbox.Open(room).HasDraft);
         _filters.IsVisible=_orders.IsVisible || _unsent.IsVisible;
         _unsent.Background=_draftsOnly ? Tint : Brushes.Transparent;
@@ -65,7 +65,7 @@ public sealed partial class MainView
                 VerticalAlignment=VerticalAlignment.Center });
         _orders.Background=_ordersOnly ? Tint : Brushes.Transparent;
         _all.Background=_ordersOnly || _draftsOnly ? Brushes.Transparent : Tint;
-        AutomationProperties.SetName(_orders,"Pedidos"+(count>0 ? $", {count} em andamento" : "")+(updates switch
+        AutomationProperties.SetName(_orders,"Pedidos"+(count>0 ? $", {count} em aberto" : "")+(updates switch
             {0=>"",1=>", uma atualização não vista",_=>$", {updates} atualizações não vistas"})+(_ordersOnly ? ", selecionado":""));
         AutomationProperties.SetName(_all,"Todas as conversas"+(_ordersOnly || _draftsOnly ? "":", selecionado"));
     }
@@ -118,7 +118,10 @@ public sealed partial class MainView
         }
         if (_rows.Children.Count==0)
         {
-            var empty=Label(_requests.Length==0 ? "Nenhum pedido disponível." : "Nenhum resultado.",16,Muted,wrap:true);
+            var discover=_requests.Length==0 && _inbox.CanReadWork && drafts.Bookmarks.Length==0;
+            var empty=Label(discover ? "Toque em Todas e abra a conversa do pedido para conferir o andamento." :
+                _requests.Length==0 ? "Não foi possível confirmar pedidos recentes neste aparelho." : "Nenhum resultado.",16,Muted,wrap:true);
+            empty.Name=discover?"DiscoverRequests":"RequestStatus";
             empty.Margin=new(20,30);
             _rows.Children.Add(empty);
         }

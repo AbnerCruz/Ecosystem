@@ -8,7 +8,7 @@ using static Mai.Client.Elements;
 namespace Mai.Client;
 
 // Private to the signed-in session. Nothing typed here enters a chat automatically.
-internal sealed class Planner(DraftBook drafts,string room,Func<bool> current,Action close) : ContentControl
+internal sealed partial class Planner(DraftBook drafts,string? room,Func<bool> current,Action close) : ContentControl
 {
     private WorkPlan Plan=>drafts.Plan(room) ?? throw new PlanError("Reabra o plano.");
     private Action _back=()=>{};
@@ -80,12 +80,12 @@ internal sealed class Planner(DraftBook drafts,string room,Func<bool> current,Ac
         return box;
     }
 
-    private Button ActionRow(string name,string caption,Action action,bool primary=false)
+    private Button ActionRow(string name,string caption,Action? action,bool primary=false)
     {
         var b=ActionButton(name,caption,primary);
         b.HorizontalAlignment=HorizontalAlignment.Stretch;
         var generation=_generation;
-        b.Click+=(_,_)=>{
+        if(action!=null) b.Click+=(_,_)=>{
             if (_generation!=generation || !current() || !b.IsEffectivelyVisible) return;
             try { action(); }
             catch(Exception e) when(e is not OutOfMemoryException)
@@ -111,9 +111,11 @@ internal sealed class Planner(DraftBook drafts,string room,Func<bool> current,Ac
     private void Organization(bool first)
     {
         var old=drafts.Plan(room);
-        Page(first?"Plano pessoal":"Organização",first?close:Home);
-        if (first) _body.Children.Add(Label("Só neste aparelho. Não é enviado à conversa e será apagado ao sair da conta.",15,Muted,wrap:true));
-        var name=Field("PlanName","Nome da organização",80,old?.Name??"");
+        Page(first?"Plano pessoal":room==null?"Editar plano":"Organização",first?close:Home);
+        if (first) _body.Children.Add(Label(room==null?
+            "Só neste aparelho. Não cria uma organização nem envia mensagens. Sair da conta apaga o plano.":
+            "Só neste aparelho. Não é enviado à conversa e será apagado ao sair da conta.",15,Muted,wrap:true));
+        var name=Field("PlanName",room==null?"Nome do plano":"Nome da organização",80,old?.Name??"");
         ActionRow("SavePlan",first?"Criar plano":"Salvar",()=>{
             var next=WorkPlan.Create(name.Text??"");
             drafts.CommitPlan(room,old,old==null?next:old with {Name=next.Name});
@@ -142,9 +144,11 @@ internal sealed class Planner(DraftBook drafts,string room,Func<bool> current,Ac
         var plan=Plan;
         _trail.Clear();
         Page("Plano pessoal",close);
-        Card("Organization",plan.Name,plan.FromFile?"Restaurado de arquivo · Só neste aparelho":"Organização · Só neste aparelho",()=>Organization(false));
-        Card("Team","Equipe",plan.Team.Length==0?"Definir pessoas e agentes":
+        Card("Organization",plan.Name,room==null?"Só neste aparelho · Sem execução automática":plan.FromFile?"Restaurado de arquivo · Só neste aparelho":"Organização · Só neste aparelho",()=>Organization(false));
+        Card("Team",room==null && plan.Team.Length==0?"Equipe (opcional)":"Equipe",plan.Team.Length==0?"Definir pessoas e agentes":
             string.Join(" · ",plan.Team.Take(3).Select(p=>p.Current.Name))+(plan.Team.Length>3?"…":""),Team);
+        if(room==null && (SaveTarget!=null || TopLevel.GetTopLevel(this)?.StorageProvider.CanSave==true))
+            ActionRow("PlanExport","Exportar plano",()=>Export(plan));
         _body.Children.Add(Label("Missões",19,bold:true));
         ActionRow("NewMission","Nova missão",()=>EditMission(null),true);
         foreach(var m in plan.Missions.OrderBy(m=>m.Closed).ThenByDescending(m=>m.State==Step.Review))

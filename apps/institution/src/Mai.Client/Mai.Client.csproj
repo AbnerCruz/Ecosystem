@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Mai.Context/ConversationWork.cs" Link="ConversationWork.cs" />
+    <Compile Include="../Mai.Context/ReceiptV1.cs" Link="ReceiptV1.cs" />
     <Compile Include="../Mai.Context/ContextHttp.cs" Link="ContextHttp.cs" />
   </ItemGroup>
 </Project>

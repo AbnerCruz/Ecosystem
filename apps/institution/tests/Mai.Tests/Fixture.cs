@@ -35,11 +35,31 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         MaiProfile.Issuer,MaiProfile.Client,MaiProfile.Audience,subject,Instance,who.PrincipalId);
     private Mai.Local.LocalFiles? files;
     private Mai.Local.LocalFiles Files=>files??=new(db,me,chat,b=>b==Bound(me,"fixture") && !Revoked);
-    internal bool LoseFileReceipt;
+    internal bool LoseFileReceipt,FileOffline;
+    internal readonly List<string> PdfKeys=[];
+    internal Action AlterPdf()
+    {
+        var bytes=db.Db.Read(c=>(byte[])Db.Scalar(c,null,"SELECT bytes FROM mai_local_files")!);
+        db.Db.Write((c,t)=>Db.Exec(c,t,"UPDATE mai_local_files SET bytes=zeroblob(length(bytes))"));
+        return ()=>db.Db.Write((c,t)=>Db.Exec(c,t,"UPDATE mai_local_files SET bytes=$bytes",("$bytes",bytes)));
+    }
+
+    internal async Task CheckWrongPdfAccount()
+    {
+        var wrong=Bound(peer,"recipient");
+        try
+        {
+            await Files.SendAsync(wrong,chat,"PDF · Mapa.pdf",await PdfPart.LoadAsync("Mapa.pdf",
+                new MemoryStream(PdfSample()),default),PdfKeys[0],default);
+            throw new Exception("foreign receipt");
+        }
+        catch(UnauthorizedAccessException) {}
+    }
     internal int FileCount=>db.Db.Read(c=>Convert.ToInt32(Db.Scalar(c,null,"SELECT COUNT(*) FROM mai_local_files")));
-    public bool Supports(Mai.Client.MessagesBinding b,string room)=>Files.Supports(b,room);
+    public bool Supports(Mai.Client.MessagesBinding b,string room)=>!FileOffline && Files.Supports(b,room);
     public async Task<JsonNode> SendAsync(Mai.Client.MessagesBinding b,string room,string body,PdfPart pdf,string key,CancellationToken ct)
     {
+        PdfKeys.Add(key);
         var result=await Files.SendAsync(b,room,body,pdf,key,ct);
         if (LoseFileReceipt) { LoseFileReceipt=false; throw new IOException("receipt"); }
         return result;
@@ -123,7 +143,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
             db.Execute(owner,"grants.create",new(){["subject_id"]=me.PrincipalId,["action"]=action,["scope"]="instance"});
     }
     internal void ReloadStart()=>Board=new Mai.Local.LocalStart(db,me,Bound(me,"fixture"),()=>!Revoked);
-    internal Fixture(bool cancellation=false,bool control=false,bool empty=false)
+    internal Fixture(bool cancellation=false,bool control=false,bool empty=false,bool solo=false)
     {
         this.control=control;
         db=new Platform(new PlatformOptions{DataDir=dir,AllowOwnMessageCancellation=cancellation},
@@ -143,6 +163,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
             var id=Room(title,other);
             db.Execute(other,"messages.send",new(){["conversation_id"]=id,["body"]=body});
         }
+        if(solo) { chat=""; lia=peer; return; }
         if(empty)
         {
             chat="";
@@ -175,6 +196,8 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         internal int Calls;
         internal bool FreeText;
         internal string? TrainRequest;
+        internal string[]? MissionIds;
+        internal string Document="Ficha conferida";
         public Task<ModelReply> CompleteAsync(string model,JsonArray messages,JsonArray? tools,int maxTokens,CancellationToken ct)
         {
             if (FreeText)
@@ -194,6 +217,19 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
                 })
             },100,20,null,"tool_calls","fixture",1);
             Calls++;
+            if(MissionIds is {} ids)
+            {
+                var mission=ids.Single(id=>messages.Any(m=>m?["role"]?.ToString()=="user" &&
+                    m["content"]!.ToString().Contains("Mission "+id+":")));
+                var results=messages.Where(m=>m?["role"]?.ToString()=="tool").ToArray();
+                return Task.FromResult(results.Length switch {
+                    0=>Tool("artifacts__create",new(){["mission_id"]=mission,["name"]="Ficha.txt",["content"]=Document}),
+                    1=>Tool("messages__send",new(){["conversation_id"]=room,["body"]="Ficha pronta para revisão."}),
+                    2=>Tool("missions__submit",new(){["id"]=mission,["result"]="Ficha conferida",
+                        ["evidence"]=new JsonArray(JsonNode.Parse(results[0]!["content"]!.ToString())!["id"]!.DeepClone())}),
+                    _=>new ModelReply(new JsonObject {["role"]="assistant",["content"]=""},100,20,null,"stop","fixture",1)
+                });
+            }
             var train=TrainRequest!=null && messages.Any(m=>m?["role"]?.ToString()=="user" &&
                 m["content"]!.ToString().StartsWith("Activation: message:"+TrainRequest+".",StringComparison.Ordinal));
             return Task.FromResult(messages.Count(m=>m?["role"]?.ToString()=="tool") switch
@@ -210,14 +246,15 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         }
     }
     private Itinerary? script;
+    private MessageWorkerProfile? receiptWorker;
     internal IFinalReplies? Receipts {get;private set;}
     internal bool ForgeAnswer;
-    internal async Task DeliverAnswersAsync()
+    internal async Task DeliverAnswersAsync(int expected=2)
     {
         using var worker=new Worker(db,"test_free_text");
         await worker.DrainAsync(8);
-        Check(script?.Calls==2 && ExecutionCount("completed")==2,"two real completed executions");
-        Check(ReceiptCount==2,"both transactional receipts");
+        Check(script?.Calls==expected && ExecutionCount("completed")==expected,"two real completed executions");
+        Check(ReceiptCount==expected,"transactional receipts");
     }
     internal int ReceiptCount=>db.Db.Read(c=>Convert.ToInt32(Db.Scalar(c,null,
         "SELECT COUNT(*) FROM idempotency WHERE principal_id=$p AND key LIKE '%:final' AND command='messages.send'",("$p",workerId))));
@@ -304,6 +341,8 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
                 provider,endpoint,"fixture",12,256,db.Clock.Now.AddMinutes(5));
             db.BindMessageWorker(policy,()=>!Revoked);
             Id("resources.create_account",new(){["scope"]="agent:"+agent,["amount"]="10000",["unit"]="tokens",["hard"]=true});
+            if(db.Options.AllowOwnMessageCancellation) cancelGrant=Grant(me.PrincipalId,"executions.cancel");
+            receiptWorker=policy;
             Receipts=new Mai.Local.LocalReplies(db,me,Bound(me,"fixture"),policy,()=>!Revoked);
             script=new Itinerary(org,room) {FreeText=true};
             db.ModelAdapterFactory=_=>script;
@@ -317,6 +356,7 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
             var profile=new MessageWorkerProfile(new string('a',64),me.PrincipalId,1,room,org,agent,
                 provider,endpoint,"fixture",12,256,db.Clock.Now.AddMinutes(5));
             db.BindMessageWorker(profile,()=>!Revoked);
+            receiptWorker=profile;
             if(control)
             {
                 pauseGrant=Grant(me.PrincipalId,"executions.pause");
@@ -330,6 +370,15 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         }
         script=new Itinerary(org,room);
         db.ModelAdapterFactory=_=>script;
+    }
+    internal async Task ExistingRequestAsync()
+    {
+        var provider=db.Db.Read(c=>(string)Db.Scalar(c,null,"SELECT provider_id FROM agents WHERE id=$a",("$a",workerId))!);
+        db.Execute(owner,"providers.update",new(){["id"]=provider,["state"]="disabled"});
+        db.Execute(me,"messages.send",new(){["conversation_id"]=requestRoom,["body"]="Organize as fotos da viagem."});
+        using var w=new Worker(db,"request_wait");
+        await w.DrainAsync();
+        Check(ExecutionCount("waiting")==1 && script?.Calls==0,"existing request waiting without dispatch");
     }
     internal Task DeliverAsync() => DeliverManyAsync(1);
     internal async Task DeliverManyAsync(int deliveries)
@@ -363,6 +412,19 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
     internal void WithdrawCancel()=>db.Execute(owner,"grants.revoke",new(){["id"]=cancelGrant});
 
     // Check committed effects independently of both the UI and the HTTP response.
+    internal bool LoseWorkRead;
+    internal int LostReads;
+    internal (string Run,string Message,long Sequence) SentWork(string body)=>db.Db.Read(c=>{
+        var row=Db.Rows(c,null,"""
+            SELECT e.id AS run,m.id AS msg,m.seq FROM messages m
+            JOIN executions e ON e.trigger='message:'||m.id
+            JOIN idempotency i ON i.principal_id=m.sender_id AND i.command='messages.send'
+                AND json_extract(i.result,'$.id')=m.id AND json_extract(i.result,'$.seq')=m.seq
+                AND json_extract(i.result,'$.conversation_id')=m.conversation_id
+            WHERE m.sender_id=$p AND m.conversation_id=$r AND m.body=$body
+            """,("$p",me.PrincipalId),("$r",requestRoom),("$body",body)).Single();
+        return ((string)row["run"]!,(string)row["msg"]!,(long)row["seq"]!);
+    });
     internal int Queued => ExecutionCount("queued");
     internal int Cancelled => ExecutionCount("cancelled");
     private int ExecutionCount(string state)=>db.Db.Read(c=>Convert.ToInt32(Db.Scalar(c,null,
@@ -373,6 +435,17 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         SELECT e.state FROM executions e JOIN messages m ON e.trigger='message:'||m.id
         WHERE m.conversation_id=$room AND m.sender_id=$me AND m.body=$body
         """,("$room",requestRoom),("$me",me.PrincipalId),("$body",body)).SingleOrDefault()?["state"] as string);
+
+    internal TaskCompletionSource<bool>? HoldSend;
+    internal string? PostedBody;
+    internal void JoinNamesake()
+    {
+        var other=db.Execute(owner,"principals.create_human",new(){["name"]="Clara"})!["id"]!.ToString();
+        db.Execute(owner,"conversations.add_participant",new(){["conversation_id"]=chat,["principal_id"]=other});
+        Check(other!=peer.PrincipalId && db.Db.Read(c=>Db.Scalar(c,null,
+            "SELECT count(*) FROM participants pp JOIN principals p ON p.id=pp.principal_id WHERE pp.conversation_id=$c AND p.name='Clara'",
+            ("$c",chat))) is 2L,"two distinct participants with the same display name");
+    }
 
     internal void AddParticipant() => db.Execute(owner,"conversations.add_participant",
         new(){["conversation_id"]=chat,["principal_id"]=lia.PrincipalId});
@@ -462,6 +535,11 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
             WaitingForOrders=true;
             await HoldOrders.Task.WaitAsync(ct);
         }
+        if(command=="messages.send" && HoldSend is {} barrier)
+        {
+            PostedBody=args2!["body"]!.ToString();
+            await barrier.Task.WaitAsync(ct);
+        }
         if(command=="executions.cancel") CancelKeys.Add(key??"");
         if(command=="executions.list" && FailReconciliation && CancelKeys.Count>0)
         {
@@ -471,6 +549,11 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         JsonNode? result;
         try { result=db.ExecuteMessages(me,command,args2!,key,x=>Check(!Revoked && x.Actor==me,"grant"),deliveries:true); }
         catch (DomainException e) { return new((HttpStatusCode)e.Status); }
+        if(command=="executions.list" && LoseWorkRead && result is JsonArray {Count:>0})
+        {
+            LostReads++;
+            throw new HttpRequestException("lost work response");
+        }
         if (command=="conversations.list" && DroppedRoom)
         {
             var list=result!.AsArray();

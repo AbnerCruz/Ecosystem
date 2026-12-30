@@ -5,6 +5,15 @@
     <ApplicationId>com.abicruz.mai</ApplicationId>
     <ApplicationTitle>Mai</ApplicationTitle>
     <MaiVersionPrefix>institution-account-v</MaiVersionPrefix>
+    <!-- No registered release. Only reviewed issuance may supply this pair. -->
+    <Version Condition="'$(MaiAccountVersionName)' != ''">$(MaiAccountVersionName)</Version>
+    <ApplicationDisplayVersion Condition="'$(MaiAccountVersionName)' != ''">$(MaiAccountVersionName)</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(MaiAccountVersionCode)' != ''">$(MaiAccountVersionCode)</ApplicationVersion>
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidBuildApplicationPackage>false</AndroidBuildApplicationPackage>
+    <AndroidCreatePackagePerAbi>false</AndroidCreatePackagePerAbi>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidUseSharedRuntime>false</AndroidUseSharedRuntime>
     <DefineConstants>$(DefineConstants);MAI_ACCOUNT_EDITION</DefineConstants>
   </PropertyGroup>
 </Project>

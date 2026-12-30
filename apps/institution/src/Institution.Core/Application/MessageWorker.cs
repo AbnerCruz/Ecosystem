@@ -86,10 +86,13 @@ public sealed partial class Platform
         var matches = MessageWorker is { } w
             ? row["id"] as string == w.Provider && model == w.Model && row["base_url"] as string == w.BaseUrl
             : LocalMissions is { } m && row["id"] as string == m.Provider && model == m.Model && row["base_url"] as string == m.BaseUrl;
-        return matches && row["kind"] as string == "openai-chat" &&
+        return matches && LocalProviderAllowed(row);
+    }
+
+    private static bool LocalProviderAllowed(Dictionary<string, object?> row) =>
+            row["kind"] as string == "openai-chat" &&
             row["cost_policy"] as string == "declared_free" && row["secret_ref"] == null &&
             row["state"] as string == "active" && (long)row["supports_tools"]! == 1;
-    }
 
     internal string? BeforeWorkerCall(SqliteConnection c, SqliteTransaction tx, string execution, long version)
     {

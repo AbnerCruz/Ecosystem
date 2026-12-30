@@ -193,7 +193,7 @@ public sealed partial class Platform
 
     private JsonNode? ExecuteCore(Actor actor, string name, JsonObject? args, string? idempotencyKey,
         AgentRunner.Lease? finalReplyLease, Action<Ctx>? validateMessages = null,
-        (Action<Ctx> Validate, string Signature, string Org)? contextual = null)
+        (Action<Ctx> Validate, string Signature, string Org)? contextual = null, JsonObject? agenda = null)
     {
         args ??= new JsonObject();
         if (!Commands.TryGetValue(name, out var def)) throw new DomainException("unknown_command", $"Unknown command '{name}'", 404);
@@ -211,13 +211,16 @@ public sealed partial class Platform
 
         // Participant retries must check the live authority before reading even a prior receipt.
         var cancelOwn = validateMessages != null && name == "executions.cancel";
-        if (idempotencyKey != null && !isMessage && !workerMission && !cancelOwn && contextual == null)
+        if (idempotencyKey != null && !isMessage && !workerMission && !cancelOwn && contextual == null && agenda == null)
         {
             var prior = Db.Read(c => Db.Row(c, null, "SELECT command, result FROM idempotency WHERE key=$k AND principal_id=$p", ("$k", idempotencyKey), ("$p", actor.PrincipalId)));
             if (prior != null)
             {
                 if ((string)prior["command"]! != name) throw new DomainException("idempotency_conflict", "Key reused for another command", 409);
-                return J.P((string)prior["result"]!);
+                var saved = J.P((string)prior["result"]!);
+                if (name.StartsWith("missions.", StringComparison.Ordinal) && saved is JsonObject mission)
+                    return Db.Read(c => VisibleMission(new Ctx(this, actor, c, null), mission));
+                return saved;
             }
         }
 
@@ -266,6 +269,24 @@ public sealed partial class Platform
                     var ctx = new Ctx(this, actor, c, tx) { FromMessages = validateMessages != null };
                     validateMessages?.Invoke(ctx);
                     RequireDeliveryAuthority(c, tx, actor);
+                    var receiptName = contextual?.Signature ?? name;
+                    if (agenda != null)
+                    {
+                        receiptName = "agenda:" + Ids.Sha256(J.Canonical(agenda));
+                        var existing = Db.Row(c, tx, "SELECT command,result FROM idempotency WHERE key=$k AND principal_id=$p",
+                            ("$k", idempotencyKey), ("$p", actor.PrincipalId));
+                        if (existing != null)
+                        {
+                            if (existing["command"] as string != receiptName)
+                                throw new DomainException("idempotency_conflict", "Different mission agenda", 409);
+                            var prior = J.O((string)existing["result"]!);
+                            var stored = Db.Scalar(c, tx, "SELECT json_extract(checkpoint,'$.agenda') FROM executions WHERE id=$id",
+                                ("$id", J.Req(prior, "execution_id"))) as string;
+                            if (stored == null || !AgendaCurrent(c, tx, J.O(stored), J.Req(agenda, "agent")))
+                                throw new DomainException("agenda_unavailable", "Mission planning unavailable", 403);
+                            return prior;
+                        }
+                    }
                     if (contextual is { } operation)
                     {
                         operation.Validate(ctx);
@@ -308,6 +329,15 @@ public sealed partial class Platform
                             ("$worker", lease.Worker), ("$fence", lease.Fence), ("$now", Ids.Ts(Clock.Now)),
                             ("$agent", actor.PrincipalId)) == null)
                             throw new FenceLostException();
+                        if (workerMission && Db.Scalar(c, tx,
+                            "SELECT json_extract(checkpoint,'$.agenda') FROM executions WHERE id=$id",
+                            ("$id", lease.ExecutionId)) is string storedPlan)
+                        {
+                            var plan = J.O(storedPlan);
+                            if (name != "missions.create" || !AgendaCurrent(c, tx, plan, actor.PrincipalId) ||
+                                !JsonNode.DeepEquals(clean, NextMission(plan)))
+                                throw new DomainException("agenda_changed", "Mission intent unavailable", 403);
+                        }
                         if (!isMessage && Db.Scalar(c, tx,
                             "SELECT 1 FROM executions WHERE id=$i AND mission_id IS NOT NULL",
                             ("$i", lease.ExecutionId)) != null &&
@@ -324,17 +354,19 @@ public sealed partial class Platform
                             if ((string)prior["command"]! != name)
                                 throw new DomainException("idempotency_conflict", "Key reused for another command", 409);
                             var saved = J.P((string)prior["result"]!);
-                            return workerMission ? saved : ConfirmLegacyMessageReceipt(ctx, clean, saved);
+                            if (workerMission) return saved is JsonObject mission ? VisibleMission(ctx, mission) : saved;
+                            return ConfirmLegacyMessageReceipt(ctx, clean, saved);
                         }
                     }
                     // R49: consume the single-use approval in this same IMMEDIATE transaction before the effect.
                     if (approvalId != null) ConsumeApproval(c, tx, actor, name, clean, approvalId);
                     var r = def.Handler(ctx, clean);
+                    if (agenda != null) AttachAgenda(ctx, r!["execution_id"]!.ToString(), agenda);
                     if (contextual != null) r = new JsonObject { ["id"] = r!["id"]!.ToString() };
                     if (cancelOwn) r!["id"] = J.Req(clean, "id");
                     Journal.Audit(c, tx, Clock, actor, name, def.Target?.Invoke(c, tx, clean), auditArgs, "ok");
                     if (idempotencyKey != null) Db.Exec(c, tx, "INSERT INTO idempotency(key,principal_id,command,result,at) VALUES($k,$p,$c,$r,$a)",
-                        ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", contextual?.Signature ?? name), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
+                        ("$k", idempotencyKey), ("$p", actor.PrincipalId), ("$c", receiptName), ("$r", J.S(r)), ("$a", Ids.Ts(Clock.Now)));
                     return r;
                 }),
                 Mode.Query => RunQuery(def, actor, clean, approvalId, needsApproval, validateMessages),
@@ -395,8 +427,8 @@ public sealed partial class Platform
         var now = Ids.Ts(Clock.Now);
         var a = Db.Row(c, tx, "SELECT * FROM approvals WHERE id=$i", ("$i", approvalId));
         if (a == null) throw new DomainException("approval_invalid", "Unknown approval", 403);
-        if ((string)a["requester_id"]! != actor.PrincipalId || (string)a["action"]! != action || (string)a["params_hash"]! != hash)
-            throw new DomainException("approval_mismatch", "Approval is bound to another identity, action or parameters", 403);
+        if (a["execution_id"] as string != actor.ExecutionId || (string)a["requester_id"]! != actor.PrincipalId || (string)a["action"]! != action || (string)a["params_hash"]! != hash)
+            throw new DomainException("approval_mismatch", "Approval is bound to another execution, identity, action or parameters", 403);
         if (a["used_at"] != null || (string)a["state"]! == "used")
             throw new DomainException("approval_replayed", "Approval already used", 403);
         if ((string)a["state"]! == "expired")
@@ -407,13 +439,20 @@ public sealed partial class Platform
             throw new DomainException("approval_expired", "Approval expired", 403);
 
         // R49: consume only when still approved and unused; NULL expires_at means no deadline (SQLite NULL > now is false).
+        // Automatic requests carry the grant scope. Explicit requests may narrow it to the target.
+        var def = Commands[action];
+        var target = def.Target?.Invoke(c, tx, args);
+        var scope = target == null ? "instance" : "org:" + target;
+        var grant = def.Auth == Auth.Grant ? Authz.Require(c, tx, Clock, actor, action, target) : null;
+        if (a["scope"] as string != scope && a["scope"] as string != grant?.Scope)
+            throw new DomainException("approval_mismatch", "Approval scope changed", 403);
         var n = Db.Exec(c, tx, """
             UPDATE approvals SET used_at=$n, state='used'
             WHERE id=$i AND state='approved' AND used_at IS NULL
               AND (expires_at IS NULL OR expires_at > $now)
-              AND requester_id=$r AND action=$a AND params_hash=$h
+              AND requester_id=$r AND action=$a AND params_hash=$h AND execution_id IS $ex
             """,
-            ("$n", now), ("$i", approvalId), ("$r", actor.PrincipalId), ("$a", action), ("$h", hash), ("$now", now));
+            ("$n", now), ("$i", approvalId), ("$ex", actor.ExecutionId), ("$r", actor.PrincipalId), ("$a", action), ("$h", hash), ("$now", now));
         if (n != 1)
             throw new DomainException("approval_replayed", "Approval already used", 403);
     }
@@ -429,20 +468,25 @@ public sealed partial class Platform
     /// <summary>Creates (or reuses a pending) approval request bound to exact action+params+identity.</summary>
     public string RequestApproval(Actor actor, string action, string scope, JsonObject args, string reason)
     {
-        var hash = Ids.Sha256(action + "\n" + J.Canonical(args));
-        var id = Db.Write((c, tx) =>
-        {
-            var existing = Db.Scalar(c, tx, "SELECT id FROM approvals WHERE requester_id=$r AND params_hash=$h AND state='pending'", ("$r", actor.PrincipalId), ("$h", hash)) as string;
-            if (existing != null) return existing;
-            var aid = Ids.New("apr");
-            Db.Exec(c, tx, "INSERT INTO approvals(id,requester_id,action,scope,params_hash,params,reason,execution_id,expires_at,created_at) VALUES($i,$r,$a,$s,$h,$p,$re,$e,$x,$n)",
-                ("$i", aid), ("$r", actor.PrincipalId), ("$a", action), ("$s", scope), ("$h", hash), ("$p", Journal.Redact(args)), ("$re", reason), ("$e", actor.ExecutionId),
-                ("$x", Ids.Ts(Clock.Now.AddDays(7))), ("$n", Ids.Ts(Clock.Now)));
-            Journal.Event(c, tx, Clock, "approval.requested", actor, aid, null, new JsonObject { ["action"] = action, ["reason"] = reason, ["execution_id"] = actor.ExecutionId });
-            return aid;
-        });
+        var id = Db.Write((c, tx) => RequestApproval(c, tx, actor, action, scope, args, reason));
         NotifyEvents();
         return id;
+    }
+
+    internal string RequestApproval(SqliteConnection c, SqliteTransaction tx, Actor actor, string action, string scope, JsonObject args, string reason)
+    {
+        var hash = Ids.Sha256(action + "\n" + J.Canonical(args));
+        var existing = Db.Scalar(c, tx, """
+            SELECT id FROM approvals WHERE requester_id=$r AND params_hash=$h AND state='pending'
+              AND execution_id IS $e AND scope=$s AND (expires_at IS NULL OR expires_at>$n)
+            """, ("$r", actor.PrincipalId), ("$h", hash), ("$e", actor.ExecutionId), ("$s", scope), ("$n", Ids.Ts(Clock.Now))) as string;
+        if (existing != null) return existing;
+        var aid = Ids.New("apr");
+        Db.Exec(c, tx, "INSERT INTO approvals(id,requester_id,action,scope,params_hash,params,reason,execution_id,expires_at,created_at) VALUES($i,$r,$a,$s,$h,$p,$re,$e,$x,$n)",
+            ("$i", aid), ("$r", actor.PrincipalId), ("$a", action), ("$s", scope), ("$h", hash), ("$p", Journal.Redact(args)), ("$re", reason), ("$e", actor.ExecutionId),
+            ("$x", Ids.Ts(Clock.Now.AddDays(7))), ("$n", Ids.Ts(Clock.Now)));
+        Journal.Event(c, tx, Clock, "approval.requested", actor, aid, null, new JsonObject { ["action"] = action, ["reason"] = reason, ["execution_id"] = actor.ExecutionId });
+        return aid;
     }
 }
 

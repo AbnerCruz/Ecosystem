@@ -77,6 +77,18 @@ public static class Journal
 {
     public static long Event(SqliteConnection c, SqliteTransaction tx, IClock clock, string type, Actor? actor, string? subjectId, string? orgId, JsonNode payload)
     {
+        // A worker transition has no caller supplied by a command. Recover
+        // causality from the execution, without impersonating the current user.
+        if (actor == null && subjectId != null && type.StartsWith("execution.", StringComparison.Ordinal) &&
+            Db.Row(c, tx, """
+                SELECT e.agent_id,e.correlation_id,e.depth,a.home_org_id FROM executions e
+                JOIN agents a ON a.id=e.agent_id WHERE e.id=$id
+                """, ("$id", subjectId)) is {} run)
+        {
+            actor = new Actor((string)run["agent_id"]!, false, "agent", subjectId,
+                (string)run["correlation_id"]!, checked((int)(long)run["depth"]!));
+            orgId = run["home_org_id"] as string;
+        }
         Db.Exec(c, tx, "INSERT INTO events(id,type,subject_id,organization_id,actor_id,correlation_id,causation_depth,payload,at) VALUES($i,$t,$s,$o,$a,$c,$d,$p,$at)",
             ("$i", Ids.New("evt")), ("$t", type), ("$s", subjectId), ("$o", orgId), ("$a", actor?.PrincipalId), ("$c", actor?.CorrelationId), ("$d", actor?.Depth ?? 0),
             ("$p", J.S(payload)), ("$at", Ids.Ts(clock.Now)));

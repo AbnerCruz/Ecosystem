@@ -71,7 +71,7 @@ public sealed class ConversationEventScopeTests
         using var lab = new Inst();
         var org = lab.Org("Equipe");
         var inside = lab.Agent("Participante", org);
-        var outside = lab.Agent("Fora da conversa");
+        var outside = lab.Agent("Fora da conversa", org);
         var author = lab.As(lab.Id("principals.create_human", new() { ["name"] = "Autora" }));
         var scheduler = lab.As(lab.Id("principals.create_human", new() { ["name"] = "Agendador" }));
         lab.Grant(scheduler.PrincipalId, "triggers.create", "org:" + org);

@@ -37,28 +37,59 @@ internal sealed partial class ThreadView
         return container;
     }
 
+    // Adding another excerpt cannot confirm a different audience for the first.
+    // A mixed or unknown destination requires explicit review, even after restart.
+    private void IncludeAudience(MessagesInbox.Entry room)
+    {
+        var stamp=AudienceOf(room);
+        if (_state.Audience==null && _state.Quote==null && _state.Pdf==null)
+            _state.Audience=stamp;
+        else if (_state.Audience!=stamp)
+            _state.Audience=string.Empty;
+    }
+
     private async Task<bool> CheckAudienceAsync(CancellationToken token)
     {
-        if (_state.Audience==null && _state.Pdf==null) return true;
+        if (_state.Audience==null && _state.Pdf==null && _state.Quote==null) return true;
         var current=await ReadAudienceAsync(token);
         if (!_host.InForeground || !_chat.IsVisible) return false;
         var stamp=AudienceOf(current);
-        if (_state.Audience==stamp) return true;
+        var quote=_state.Quote;
+        var legacy=quote!=null && _state.Pending!=null;
+        if (quote==null && _state.Audience==stamp) return true;
 
         var back=Icon("CloseAudience","Voltar sem confirmar",BackPath);
         back.Click+=(_,_)=>ClosePreview();
-        var action=ActionButton("ConfirmAudience","Confirmar e voltar ao rascunho",true);
+        var action=ActionButton("ConfirmAudience",legacy ? "Encerrar tentativa sem reenviar" :
+            quote!=null ? "Retirar citação e voltar" : "Confirmar e voltar ao rascunho",true);
         action.HorizontalAlignment=HorizontalAlignment.Stretch;
         var head=Row("Auto,*",back,Label("Confira o destino",20,bold:true));
         head.Margin=new(6,10);
         var content=new StackPanel {Margin=new(18,8),Spacing=16,Children={
-            Label("O destino precisa ser confirmado de novo. Confira os participantes atuais.",16,wrap:true),
-            Destination(current),action}};
+            Label(legacy ? "O envio anterior pode ter chegado. Confira o histórico. Encerrar retira a citação e mantém o texto no rascunho." :
+                quote!=null ? "A citação é só para o rascunho. Retire-a antes de enviar sua resposta." :
+                "Confira os participantes antes de continuar.",16,wrap:true),
+            Destination(current),Label("Nomes iguais podem ser de pessoas diferentes. O grupo pode mudar até o envio.",14,Muted,wrap:true),action}};
         action.Click+=(_,_)=>{
-            if (_disposed || !_preview.IsVisible || _sending || _destination!=current) return;
-            _state.Audience=stamp;
+            if (_disposed || !_host.InForeground || !_preview.IsVisible || _sending || _destination!=current || _state.Quote!=quote) return;
+            var pending=_state.Pending;
+            var prior=_state.Audience;
+            if (legacy) _state.Pending=null;
+            _state.Quote=null;
+            // Removing a local reference never consents to a changed audience.
+            _state.Audience=quote==null ? stamp : prior??string.Empty;
             ClosePreview();
-            Flush();
+            if (!Flush())
+            {
+                _state.Pending=pending;
+                _state.Quote=quote;
+                _state.Audience=prior;
+            }
+            else
+            {
+                if (quote!=null) ClearHighlight();
+                Notice();
+            }
             ControlsState();
         };
         _preview.Children.Add(Column("Auto,*",head,new ScrollViewer {Content=content}));

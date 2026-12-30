@@ -43,7 +43,7 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
         {
             running.RemoveAll(t => t.IsCompleted);
             if ((p.Clock.Now - lastTick).TotalSeconds >= 5) { try { Tick(); } catch (Exception ex) { Console.Error.WriteLine("scheduler tick: " + ex.Message); } lastTick = p.Clock.Now; }
-            var max = p.MessageWorker != null ? 1 : int.TryParse(p.Setting("runs.max_concurrent"), out var m) ? Math.Clamp(m, 1, 8) : p.Options.MaxConcurrentRuns;
+            var max = p.MessageWorker != null ? 1 : Platform.RunLimit(p.Setting("runs.max_concurrent"), p.Options.MaxConcurrentRuns);
             while (running.Count < max && p.Setting("dispatch.paused") != "true" && TryClaim() is { } lease)
                 running.Add(Task.Run(() => RunLeased(lease, stop), CancellationToken.None));
             try { await _signal.WaitAsync(TimeSpan.FromSeconds(2), stop); } catch (OperationCanceledException) { break; }
@@ -152,7 +152,7 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
             {
                 if ((long)e["causation_depth"]! >= p.Options.MaxChainDepth) continue;
                 Fire(t, $"trigger:{t["id"]}:evt:{e["seq"]}", new JsonObject { ["prompt"] = (string)t["prompt"]!, ["event"] = new JsonObject { ["type"] = (string)e["type"]!, ["subject_id"] = e["subject_id"] as string, ["payload"] = J.P(e["payload"] as string) } },
-                    null, (int)(long)e["causation_depth"]!, e["correlation_id"] as string);
+                    null, checked((int)(long)e["causation_depth"]! + 1), e["correlation_id"] as string);
             }
         if (events.Count > 0 || p.Setting("triggers.event_cursor") == null)
         {
@@ -174,7 +174,35 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
                 Authz.Require(c, tx, p.Clock, actor, "triggers.fire", Platform.OrgOf(c, tx, "agents", agent, "home_org_id"));
                 // A grant to schedule an agent is not a grant to observe another conversation.
                 // Check the current message authority in this same transaction, including for wildcard rules.
-                if (!CanObserveConversationEvent(c, tx, actor, agent, input["event"] as JsonObject))
+                if (input["event"] is JsonObject source)
+                    RequireEventAuthority(c, tx, p.Clock, (string)t["id"]!, agent, source, dedupe);
+                // Only an explicitly paired fallback shares the direct obligation.
+                // The message transaction committed its receipt and direct job together.
+                if (input["event"] is JsonObject message && message["type"]?.ToString() == "message.created" &&
+                    Db.Scalar(c, tx, """
+                        SELECT 1 FROM agents a JOIN jobs j ON j.dedupe_key=$key
+                        WHERE a.id=$a AND json_extract(a.activation,'$.message_fallback_trigger')=$rule
+                        """, ("$key", $"msg:{message["subject_id"]}:{agent}"), ("$a", agent), ("$rule", t["id"])) != null)
+                    return false;
+                // Lifecycle notifications (including those without an actor) can
+                // recursively schedule their own observer. Follow only persisted
+                // event inputs, never a prompt, counter or shared global flag.
+                if (input["event"] is JsonObject ev && ev["type"]?.ToString().StartsWith("execution.", StringComparison.Ordinal) == true &&
+                    Db.Scalar(c, tx, """
+                        WITH RECURSIVE lineage(id) AS (
+                            SELECT $source
+                            UNION
+                            SELECT json_extract(e.checkpoint,'$.input.event.subject_id')
+                            FROM lineage l JOIN executions e ON e.id=l.id
+                            WHERE e.trigger LIKE 'trigger:event:%'
+                              AND json_extract(e.checkpoint,'$.input.event.type') LIKE 'execution.%'
+                            UNION
+                            SELECT json_extract(e.checkpoint,'$.spawned_by')
+                            FROM lineage l JOIN executions e ON e.id=l.id
+                            WHERE json_type(e.checkpoint,'$.spawned_by')='text'
+                        )
+                        SELECT 1 FROM lineage l JOIN executions e ON e.id=l.id WHERE e.trigger=$rule LIMIT 1
+                        """, ("$source", ev["subject_id"]?.ToString()), ("$rule", $"trigger:event:{t["id"]}")) != null)
                     return false;
                 var trig = new Ctx(p, actor with { Kind = "service" }, c, tx);
                 p.EnqueueRun(trig, agent, null, $"trigger:{t["kind"]}:{t["id"]}", input, dedupe);
@@ -192,37 +220,50 @@ public sealed class Worker(Platform p, string? workerId = null) : IDisposable
     // A queued event is not a permanent grant. Resolve the originating rule and
     // its creator from the database, never from values inside the event payload.
     internal static void RequireEventAuthority(SqliteConnection c, SqliteTransaction tx, IClock clock,
-        string ruleId, string agent, JsonObject? ev)
+        string ruleId, string agent, JsonObject? ev, string? dedupe)
     {
+        var prefix = $"trigger:{ruleId}:evt:";
+        if (ev == null || dedupe == null || !dedupe.StartsWith(prefix, StringComparison.Ordinal) ||
+            !long.TryParse(dedupe.AsSpan(prefix.Length), out var seq) || dedupe != prefix + seq)
+            throw new DomainException("forbidden", "Missing event binding", 403);
         var row = Db.Row(c, tx, """
-            SELECT p.id, p.is_owner, p.kind FROM triggers t JOIN principals p ON p.id=t.created_by
-            WHERE t.id=$r AND t.agent_id=$a AND t.kind='event'
-            """, ("$r", ruleId), ("$a", agent));
-        if (row == null || ev is null)
+            SELECT p.id,p.is_owner,p.kind,t.spec,v.organization_id,v.type,v.subject_id,v.payload
+            FROM triggers t JOIN principals p ON p.id=t.created_by AND p.state='active'
+            JOIN events v ON v.seq=$seq
+            WHERE t.id=$r AND t.agent_id=$a AND t.kind='event' AND t.enabled=1
+            """, ("$r", ruleId), ("$a", agent), ("$seq", seq));
+        if (row == null || !Authz.ActionMatches((string)row["spec"]!, (string)row["type"]!) ||
+            row["type"] as string != ev["type"]?.ToString() || row["subject_id"] as string != ev["subject_id"]?.ToString() ||
+            !JsonNode.DeepEquals(J.P((string)row["payload"]!), ev["payload"]))
             throw new DomainException("forbidden", "Missing event authority", 403);
         var creator = new Actor((string)row["id"]!, (long)row["is_owner"]! == 1, (string)row["kind"]!);
         Authz.Require(c, tx, clock, creator, "triggers.fire", Platform.OrgOf(c, tx, "agents", agent, "home_org_id"));
-        if (!CanObserveConversationEvent(c, tx, creator, agent, ev))
+        if (!CanObserveConversationEvent(c, tx, creator, agent, ev, row["organization_id"] as string))
             throw new DomainException("forbidden", "Conversation event is no longer authorized", 403);
     }
 
-    private static bool CanObserveConversationEvent(SqliteConnection c, SqliteTransaction tx, Actor creator, string agent, JsonObject? ev)
+    private static bool CanObserveConversationEvent(SqliteConnection c, SqliteTransaction tx, Actor creator, string agent, JsonObject ev, string? org)
     {
-        var type = ev?["type"]?.GetValue<string>();
-        if (type is not ("conversation.created" or "message.created" or "execution.queued")) return true;
-        var subject = ev?["subject_id"]?.GetValue<string>();
-        if (type == "execution.queued")
+        var type = ev["type"]!.GetValue<string>();
+        var subject = ev["subject_id"]?.GetValue<string>();
+        var home = Platform.OrgOf(c, tx, "agents", agent, "home_org_id");
+        if (org != null && org != home) return false;
+        if (type.StartsWith("execution.", StringComparison.Ordinal))
         {
             // Default message activation also emits a queue event containing the message id.
             // Resolve the server-written trigger and refuse inconsistent event projections.
-            var trigger = Db.Scalar(c, tx, "SELECT trigger FROM executions WHERE id=$s", ("$s", subject)) as string;
-            if (trigger is null || ev?["payload"] is not JsonObject payload ||
-                payload["trigger"] is not JsonValue value || !value.TryGetValue<string>(out var projected) ||
-                projected != trigger) return false;
+            var trigger = Db.Scalar(c, tx, """
+                SELECT e.trigger FROM executions e JOIN agents a ON a.id=e.agent_id
+                WHERE e.id=$s AND a.home_org_id IS $home AND (e.mission_id IS NULL OR EXISTS
+                    (SELECT 1 FROM missions m WHERE m.id=e.mission_id AND m.organization_id=$home))
+                """, ("$s", subject), ("$home", home)) as string;
+            if (trigger == null || (type == "execution.queued" && ev["payload"]?["trigger"]?.ToString() != trigger)) return false;
             const string prefix = "message:";
-            if (!trigger.StartsWith(prefix, StringComparison.Ordinal)) return true;
+            if (!trigger.StartsWith(prefix, StringComparison.Ordinal)) return home != null || creator.IsOwner;
             subject = trigger[prefix.Length..];
         }
+        else if (type is not ("conversation.created" or "message.created"))
+            return org != null || (home == null && creator.IsOwner && type.StartsWith("custom.", StringComparison.Ordinal));
         // Resolve the actual conversation from its canonical rows, rather than trusting an event payload.
         var conversation = type == "conversation.created"
             ? Db.Scalar(c, tx, "SELECT id FROM conversations WHERE id=$s", ("$s", subject)) as string

@@ -103,17 +103,17 @@ public class AtomicApprovalTests
         var mid = t.Id("missions.create", new() { ["title"] = "Espera", ["organization_id"] = h, ["assignee_id"] = ag });
         var exe = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "pede", ["mission_id"] = mid })!["execution_id"]!.ToString();
 
+        var actor = t.P.ActorFor(ag, exe);
+        var apr = t.P.RequestApproval(actor, "organizations.create", "org:" + h, new() { ["name"] = "X", ["parent_id"] = h }, "prazo");
         t.P.Db.Write((c, tx) =>
         {
             Db.Exec(c, tx, "UPDATE executions SET state='waiting', wait_reason=$r, updated_at=$n WHERE id=$i",
-                ("$r", "approval: waiting"), ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
+                ("$r", "approval: waiting for decision on " + apr), ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
             Db.Exec(c, tx, "UPDATE jobs SET state='waiting', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE json_extract(payload,'$.execution_id')=$i",
                 ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
             return 0;
         });
 
-        var actor = t.P.ActorFor(ag, exe);
-        var apr = t.P.RequestApproval(actor, "organizations.create", "org:" + h, new() { ["name"] = "X", ["parent_id"] = h }, "prazo");
         t.Clock.Advance(TimeSpan.FromDays(8));
 
         Assert.Equal(1, t.P.ExpireDueApprovals());
@@ -210,17 +210,17 @@ public class AtomicApprovalTests
         var mid = t.Id("missions.create", new() { ["title"] = "Tick", ["organization_id"] = h, ["assignee_id"] = ag });
         var exe = t.Do("executions.start", new() { ["agent_id"] = ag, ["prompt"] = "pede", ["mission_id"] = mid })!["execution_id"]!.ToString();
 
+        var actor = t.P.ActorFor(ag, exe);
+        var apr = t.P.RequestApproval(actor, "organizations.create", "org:" + h, new() { ["name"] = "X", ["parent_id"] = h }, "tick");
         t.P.Db.Write((c, tx) =>
         {
             Db.Exec(c, tx, "UPDATE executions SET state='waiting', wait_reason=$r, updated_at=$n WHERE id=$i",
-                ("$r", "approval: waiting"), ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
+                ("$r", "approval: waiting for decision on " + apr), ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
             Db.Exec(c, tx, "UPDATE jobs SET state='waiting', lease_owner=NULL, lease_until=NULL, updated_at=$n WHERE json_extract(payload,'$.execution_id')=$i",
                 ("$n", Ids.Ts(t.Clock.Now)), ("$i", exe));
             return 0;
         });
 
-        var actor = t.P.ActorFor(ag, exe);
-        var apr = t.P.RequestApproval(actor, "organizations.create", "org:" + h, new() { ["name"] = "X", ["parent_id"] = h }, "tick");
         t.Clock.Advance(TimeSpan.FromDays(8));
         t.W.Tick();
 
