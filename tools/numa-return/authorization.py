@@ -12,6 +12,7 @@ OWNER = 64279184
 BOT = 41898282
 ENV = "numa-account-promotion"
 PARENT = "release-reconcile.yml"
+CHECKS = ("consistency.yml", "integrate.yml")
 BUILD = "numa-account-unsigned.yml"
 PROMOTE = "numa-account-promote.yml"
 NEXT = "docs/distribution/numa-next.json"
@@ -22,6 +23,37 @@ require = n.require
 
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+
+
+# DEC-0087. Exact canonical closure shared with custody.
+# Never read a replacement pin from inputs, the environment or an artifact.
+INTERRUPTION_PIN = "8479d88746fd2ecdd8d7ba28cc5cbc7643680413e43a903b2ce92d35df6fbc05"
+OLD_SOURCE = "0232133225f2bc13f67f140fb18eaafb846ec36b"
+OLD_INTENT = "edd727e2397e42bf3151a320a6f1a3b3424afdad1d1cc2378dd33631b30dd9cb"
+OLD_CERTS = {"77928284ce52800df81d3b76cdca1c1520ec6ce20f36df1ad0c483f12075f2a5",
+             "90c6d1ff75db26f2727d8335c2996ed357310303a9e47deba346b6b464d9d59c"}
+PREDECESSOR = dict(package=n.PACKAGE, signer_sha256=n.CERT, versionName="2.0.2",
+                   versionCode="2000086",
+                   signed_sha256="2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe")
+
+
+def successor(prior):
+    code = prior["versionCode"]
+    require(code != "2000087", "interrupted code is not a published predecessor")
+    if code != "2000086":
+        return str(int(code)+1)
+    require(prior == PREDECESSOR and isinstance(INTERRUPTION_PIN, str)
+            and n.pull.HEX.fullmatch(INTERRUPTION_PIN), "interruption not admitted")
+    return "2000088"
+
+
+def recovery_identity(i, transfer):
+    if i["previous"]["versionCode"] != "2000086":
+        return
+    require(i["versionCode"] == successor(i["previous"]) and i["versionName"] == "2.0.3"
+            and i["base"] != OLD_SOURCE and n.seal(i) != OLD_INTENT
+            and OLD_CERTS.isdisjoint({transfer, i["return_cert_sha256"]}),
+            "recovery identity or reused recipient")
 
 
 def intent(i, prior):
@@ -37,12 +69,13 @@ def intent(i, prior):
             and prior["package"] == n.PACKAGE and prior["signer_sha256"] == n.CERT
             and n.pull.HEX.fullmatch(prior["signed_sha256"])
             and re.fullmatch("[1-9][0-9]{0,9}", prior["versionCode"])
-            and i["versionCode"] == str(int(prior["versionCode"])+1)
+            and i["versionCode"] == successor(prior)
             and int(i["versionCode"]) <= 2100000000 and n.version(i["versionName"]) > n.version(prior["versionName"]),
             "wrong predecessor")
     cert = base64.b64decode(i["transfer_certificate"],validate=True)
     transfer = hashlib.sha256(cert).hexdigest()
     require(0 < len(cert) <= 4096 and len({transfer,i["return_cert_sha256"],n.CERT}) == 3, "certificate roles")
+    recovery_identity(i, transfer)
     return transfer
 
 
@@ -72,15 +105,35 @@ def runs(api, name, sha):
 
 
 def checks(api, sha):
-    for name in ("consistency.yml","integrate.yml"):
+    for name in CHECKS:
         rows = runs(api,name,sha)
         require(rows and all(r["conclusion"] == "success" for r in rows), "checks incomplete")
         require(any(r["actor"]["id"] == BOT and r["event"]=="workflow_dispatch" for r in rows), "official checks")
 
 
+def origin(api, parent, sha):
+    # Only the pinned coordinator sets this title, from the GitHub event ID.
+    # Resolve the upstream run again in both the receiver and custody.
+    if parent["event"] == "schedule":
+        return None
+    require(parent["event"] == "workflow_run" and parent["actor"]["id"] ==
+            parent["triggering_actor"]["id"] == BOT, "wrong coordinator event")
+    match = re.fullmatch(r"Numa after ([1-9][0-9]{0,19})", parent["display_title"])
+    require(match, "missing upstream ID")
+    r = api("runs/"+match[1])
+    name = r["path"].split("/")[-1]
+    require(name in (*CHECKS, BUILD) and str(r["id"]) == match[1], "wrong upstream")
+    workflow(r, name, sha)
+    require(r["actor"]["id"] == r["triggering_actor"]["id"] == BOT
+            and r["event"] == "workflow_dispatch"
+            and (r["status"], r["conclusion"]) == ("completed", "success"), "untrusted completion")
+    return r
+
+
 def child(api, name, sha, i, completed):
     r, = runs(api,name,sha)
     workflow(r,name,sha)
+    require(r["id"] != 52428737121, "interrupted run")
     require(r["actor"]["id"] == r["triggering_actor"]["id"] == BOT and r["event"] == "workflow_dispatch"
             and (r["status"],r["conclusion"]) == (("completed","success") if completed else ("in_progress",None)),
             "wrong initiator or state")
@@ -88,8 +141,15 @@ def child(api, name, sha, i, completed):
     require(match and match[2] == n.seal(i),"intent not bound")
     parent = api("runs/"+match[1])
     workflow(parent,PARENT,sha)
-    require(str(parent["id"]) == match[1] and parent["event"] == "schedule" and parent["conclusion"] == "success",
+    require(str(parent["id"]) == match[1] and parent["conclusion"] == "success",
             "coordinator not verified")
+    upstream = origin(api, parent, sha)
+    if upstream:
+        if name == BUILD:
+            require(upstream["path"].split("/")[-1] in CHECKS, "wrong build trigger")
+        else:
+            require(name == PROMOTE and upstream["id"] == child(api, BUILD, sha, i, True)["id"],
+                    "different triggering build")
     artifact, = api("runs/"+match[1]+"/artifacts")["artifacts"]
     require(artifact["name"] == f'numa-dispatch-{r["id"]}-{n.seal(i)}' and artifact["expired"] is False,
             "dispatch receipt missing")
@@ -106,6 +166,12 @@ def build(api,sha,i,prior):
     receipt, = [b["name"] for b in rows["artifacts"] if b["name"].startswith("numa-hashes-")]
     match = re.fullmatch("numa-hashes-([a-f0-9]{64})-([a-f0-9]{64})",receipt)
     require(match and re.fullmatch("sha256:[a-f0-9]{64}",a["digest"]) and 0<a["size_in_bytes"]<=n.pull.LIMIT,"bad build")
+    if prior == PREDECESSOR:
+        require(sha != OLD_SOURCE and r["id"] != 52351165837 and a["id"] != 18074265926
+                and a["digest"][7:] != "ce8190be12c4de260a707d94a66b4fed3b07c7b321b6a077552e60cf43aff7e6"
+                and match[1] != "68778a514f3e9f0cb159cf6538fc509f75b5026bd2176211a33ba83fe301de5f"
+                and match[2] != "d21439c7b08f269d7af0cb218bcbfa10e0bda6d3d9b6616ecf0d0ac516488d4f",
+                "interrupted build")
     return dict(source=sha, package=n.PACKAGE, signer_sha256=n.CERT, versionName=i["versionName"],
                 versionCode=i["versionCode"], identityProfileSha256=n.IDENTITY, syncProfileSha256=n.SYNC,
                 run_id=r["id"],attempt=1,artifact_id=a["id"],zip_sha256=a["digest"][7:],

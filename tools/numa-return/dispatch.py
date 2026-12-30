@@ -1,4 +1,4 @@
-"""Scheduled coordinator. No publishing token or signing credentials."""
+"""Completion-driven coordinator with scheduled recovery. No publishing token or signing credentials."""
 import json
 import os
 from pathlib import Path
@@ -6,27 +6,59 @@ import sys
 import urllib.request
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import authorization as a
+import promotion
 from authorization import n,require
 
 
-def plan(get,sha,run,admission):
+def active_parent(api,sha,run,trigger):
+    # Only repeat the GET. An intermediate state never authorizes dispatch.
+    for attempt in range(3):
+        parent = api("runs/"+str(run))
+        a.workflow(parent,a.PARENT,sha)
+        require(parent["id"] == run, "parent id mismatch")
+        require(parent["conclusion"] is None, "parent already concluded")
+        upstream = a.origin(api,parent,sha)
+        require(trigger == (str(upstream["id"]) if upstream else ""), "wrong triggering event")
+        if parent["status"] == "in_progress":
+            return upstream
+        require(parent["status"] in ("queued","requested","pending"), "parent state rejected")
+        if attempt < 2:
+            n.time.sleep(attempt+1)
+    raise ValueError("parent not active")
+
+
+def plan(get,sha,run,admission,lookup,trigger):
     api = lambda p: get("/actions/"+p)
-    parent = api("runs/"+str(run))
-    a.workflow(parent,a.PARENT,sha)
-    require(parent["event"] == "schedule" and parent["status"]=="in_progress" and parent["id"]==run,"parent")
+    upstream = active_parent(api,sha,run,trigger)
     i = a.source(get,sha)
     require(admission == n.seal(i), "intent not admitted")
     a.environment(get,i)
-    a.checks(api,sha)
     inputs = {"coordinator":str(run),"intent":admission}
     if a.runs(api,a.PROMOTE,sha):
         return None
-    if not a.runs(api,a.BUILD,sha):
+    builds = a.runs(api,a.BUILD,sha)
+    from_build = upstream and upstream["path"] == ".github/workflows/"+a.BUILD
+    if upstream and not from_build:
+        # The two post-integration checks may finish in either order.
+        if builds or any(not any(r["event"] == "workflow_dispatch" and r["actor"]["id"] == a.BOT
+                                 and r["status"] == "completed" for r in a.runs(api,name,sha))
+                         for name in a.CHECKS):
+            return None
+    a.checks(api,sha)
+    release, target = lookup(n.PREFIX+i["versionName"],i["previous"])
+    if release and not release["draft"] and target == sha:
+        return None
+    require(release is None and target is None, "release or tag collision")
+    if not builds:
+        require(not from_build, "missing triggering build")
         return a.BUILD, dict(inputs,source_sha=sha,identity_sha256=n.IDENTITY,sync_sha256=n.SYNC,
                              transfer_certificate_der_b64=i["transfer_certificate"],
                              transfer_certificate_sha256=a.intent(i,i["previous"]),
                              version_name=i["versionName"],version_code=i["versionCode"])
-    a.build(api,sha,i,i["previous"])
+    if not upstream and len(builds) == 1 and builds[0]["status"] != "completed":
+        return None
+    fields = a.build(api,sha,i,i["previous"])
+    require(not upstream or fields["run_id"] == upstream["id"], "different triggering build")
     return a.PROMOTE,dict(inputs,main_sha=sha)
 
 
@@ -39,7 +71,8 @@ def main():
         return
     require(os.environ["DEFINITION"] == n.sign.digest(Path("../../.github/workflows/"+a.PROMOTE))
             and os.environ["ENVIRONMENT_ID"]==str(i["environment_id"]),"not admitted")
-    selection = plan(get,sha,int(os.environ["GITHUB_RUN_ID"]),n.seal(i))
+    selection = plan(get,sha,int(os.environ["GITHUB_RUN_ID"]),n.seal(i),
+                     promotion.GitHub(token).lookup,os.environ["COMPLETED_RUN"])
     if not selection:
         return
     name,inputs = selection

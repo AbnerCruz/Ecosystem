@@ -34,3 +34,7 @@ A decisão humana recai sobre o APK final antes da publicação. O proprietário
 ## Alternativas rejeitadas
 
 Aprovar PR próprio, desativar proteção, usar outro login do mesmo titular ou aceitar aprovação simulada não atendem ao requisito. Um dispatch humano inicial não permite revisar os bytes ainda inexistentes. Um disparo por agenda pode ser atribuído ao próprio titular. Exigir comprovação da identidade da execução que solicita o deployment.
+
+## Exceção pontual ao item 1
+
+Conforme [DEC-0087](../governance/responses/DEC-0087.md), reservar definitivamente o código 2000087 interrompido. Exclusivamente para a reemissão 2.0.3, o sucessor do recibo fixado 2.0.2/2000086 é 2000088 após conciliação comprovada. As demais transições continuam unitárias. Os demais controles da decisão permanecem integrais.

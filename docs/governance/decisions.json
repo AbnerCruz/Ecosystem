@@ -3048,6 +3048,37 @@
       "decidedAt": "2026-12-26",
       "record": "docs/governance/responses/DEC-0086.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0087",
+      "status": "decided",
+      "component": "urbe",
+      "blocking": true,
+      "title": "Reemissão única do Numa Conta Abi 2.0.3",
+      "context": "2000087 iniciou sem conclusão comprovada. O predecessor publicado permanece 2000086.",
+      "question": "Encerrar a tentativa preservando o histórico e reemitir a mesma 2.0.3 como 2000088, sem custo, mantendo chave e aprovação final?",
+      "alternatives": [
+        {
+          "option": "A — Reemitir sem custo",
+          "consequences": "Pular exclusivamente o código interrompido após conciliação, com nova intenção e aprovação final."
+        },
+        {
+          "option": "B — Manter suspenso",
+          "consequences": "Manter a publicação anterior sem nova emissão."
+        }
+      ],
+      "consequences": "Preservar 2000087 como interrompida, resultado de assinatura indeterminado. Permitir apenas 2000086 para 2000088 neste caso.",
+      "manifestCompatibility": "NN-008/009/011/014/016/018. Exceção restrita ao incremento de código no ADR-0063.",
+      "raisedBy": "codex",
+      "raisedAt": "2026-12-29",
+      "related": [
+        "docs/adr/0063-numa-autorizacao-por-versao.md",
+        "docs/governance/responses/DEC-0083.md"
+      ],
+      "decision": "A — Reemitir sem custo",
+      "decidedAt": "2026-12-29",
+      "record": "docs/governance/responses/DEC-0087.md",
+      "consequencesApplied": false
     }
   ]
 }

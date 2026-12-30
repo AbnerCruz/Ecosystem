@@ -1,0 +1,57 @@
+"""DEC-0087. Admission only. Synthetic Actions metadata, no APK or delivery."""
+import base64
+import unittest
+from unittest.mock import patch
+import test_single
+from test_single import a, n, dispatch
+
+
+class Reissue(unittest.TestCase):
+    def setUp(self):
+        self.f = f = test_single.Flow()
+        f.setUp()
+        f.previous = a.PREDECESSOR
+        f.i.update(previous=f.previous, versionCode="2000088", versionName="2.0.3")
+        f.digest = f.env["INTENT"] = n.seal(f.i)
+        f.api["/contents/"+a.NEXT+"?ref="+f.sha]["content"] = base64.b64encode(a.canonical(f.i)).decode()
+        for rid, upstream in ((5,9),(7,6)):
+            f.api[f"/actions/runs/{rid}"].update(event="workflow_run",display_title=f"Numa after {upstream}")
+            f.api[f"/actions/runs/{rid}/artifacts"]["artifacts"][0]["name"]=f"numa-dispatch-{rid+1}-{f.digest}"
+            f.api[f"/actions/runs/{rid+1}"]["display_title"]=f"Numa {rid} {f.digest}"
+
+    def test_new_chain_bound_to_final_approval(self):
+        f=self.f
+        parent=f.api["/actions/runs/5"]
+        with patch.dict(parent,status="in_progress",conclusion=None), patch.dict(f.rows):
+            del f.rows[a.BUILD], f.rows[a.PROMOTE]
+            name,args=dispatch.plan(f.get,f.sha,5,f.digest,lambda *_:(None,None),"9")
+            self.assertEqual((name,args["version_code"]),(a.BUILD,"2000088"))
+        _,fields,read=f.admit()
+        self.assertFalse(read["allow_publication"])
+        report=dict(receipt_sha256="7"*64,validation=n.seal(read),
+                    evidence=a.artifact(fields,f.previous,"8"*64,"a"*64))
+        with self.assertRaises(ValueError):
+            f.admit(report)
+        f.api["/actions/runs/8/approvals"]=[f.review]
+        self.assertTrue(f.admit(report)[2]["allow_publication"])
+        with patch.dict(report,validation="0"*64), self.assertRaises(ValueError):
+            f.admit(report)
+
+    def test_no_other_gap_or_replay(self):
+        f=self.f
+        for delta in (dict(versionCode="2000087"),dict(versionCode="2000089"),
+                      dict(base=a.OLD_SOURCE),dict(versionName="2.0.4"),
+                      dict(previous=dict(f.previous,signed_sha256="0"*64)),
+                      dict(return_cert_sha256=next(iter(a.OLD_CERTS)))):
+            req=dict(f.i,**delta)
+            with self.subTest(keys=list(delta)),self.assertRaises(ValueError):
+                a.intent(req,req["previous"])
+        with self.assertRaises(ValueError):
+            a.successor(dict(versionCode="2000087"))
+        self.assertEqual(a.successor(dict(versionCode="2000088")),"2000089")
+        artifacts=f.api["/actions/runs/6/artifacts"]["artifacts"]
+        for row,delta in ((artifacts[0],dict(id=18074265926)),
+                          (artifacts[1],dict(name="numa-hashes-68778a514f3e9f0cb159cf6538fc509f75b5026bd2176211a33ba83fe301de5f-"+"b"*64)),
+                          (f.rows[a.PROMOTE],dict(id=52428737121))):
+            with patch.dict(row,delta), self.assertRaises(ValueError):
+                f.admit()

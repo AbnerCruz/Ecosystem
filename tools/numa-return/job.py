@@ -44,13 +44,22 @@ def review(env, token):
     return raw
 
 
+class NoEnvelope(ValueError):
+    """Only valid empty 404 responses were observed."""
+
+
+class WindowClosed(ValueError):
+    """Insufficient ticket lifetime for another request."""
+
+
 def fetch(host,ticket,cap,accept):
     n.require(re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,250}[a-z0-9]", host) and "." in host
               and ticket["commitment"] == hashlib.sha256(cap.encode("ascii")).hexdigest(),"bad destination")
     headers = {"Authorization":"Bearer "+cap,"X-Numa-Ticket":n.seal(ticket)}
     # Only a definite empty 404 can mean not ready. Never retry a failed or partial body.
     for attempt in range(36):
-        n.require(ticket["expires"] > time.time()+20,"delivery window closed")
+        if not ticket["expires"] > time.time()+20:
+            raise WindowClosed("delivery window closed")
         conn = http.client.HTTPSConnection(host,443,timeout=15,context=ssl.create_default_context())
         try:
             conn.request("GET","/numa/return",headers=headers)
@@ -62,7 +71,7 @@ def fetch(host,ticket,cap,accept):
         finally:
             conn.close()
         time.sleep(15)
-    raise ValueError("no envelope")
+    raise NoEnvelope("no envelope")
 
 
 def reviewed_inputs(env, token, policy):

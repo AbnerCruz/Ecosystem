@@ -64,26 +64,40 @@ class Barriers(unittest.TestCase):
             observe(args, self.lab, CASE)
         self.assertFalse(self.actions)
 
-    def test_every_kit_pin_and_both_original_probes(self):
+    def test_actual_receiver_and_dispatch_pins(self):
         workflow = (ROOT/".github/workflows/numa-account-promote.yml").read_text()
-        self.assertEqual(2, workflow.count("if [[ $file == observer.py ]]; then dir=numa-lab; fi"))
+        # DEC-0084 separates the lab from the artifact-only receiver.
+        receiver = "approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py"
+        dispatcher = "approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py"
         lists = re.findall(r'files=\((.+)\)', workflow)
         pins = re.findall(r'pin=([0-9a-f]{64})\n', workflow)
-        self.assertEqual((4,4), (len(lists),len(pins)))
-        for listing, pin in zip(lists,pins):
+        self.assertEqual(lists, [receiver]*4)
+        self.assertEqual(len(pins), 4)
+        self.assertEqual(workflow.count('sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"'), 4)
+        coordinator = (ROOT/".github/workflows/release-reconcile.yml").read_text()
+        expression = r"sha256sum ([a-z. ]+) \| sha256sum \| grep -Fxq '([a-f0-9]{64})  -'"
+        entry, = re.findall(expression, coordinator)
+        self.assertEqual(entry[0], dispatcher)
+        for listing, pin in [*zip(lists, pins), entry]:
             names = listing.split()
-            self.assertEqual(names.count("observer.py"), 1)
-            self.assertEqual(names.count("devices.py"), 1)
             def seal(change):
                 h = hashlib.sha256()
                 for f in names:
-                    path = OBSERVER if f=="observer.py" else Path(__file__).with_name(f)
+                    path = Path(__file__).with_name(f)
                     data = path.read_bytes() + (b"!" if change==f else b"")
                     h.update(f"{hashlib.sha256(data).hexdigest()}  {f}\n".encode())
                 return h.hexdigest()
             self.assertEqual(pin, seal(None))
-            self.assertNotEqual(pin, seal("observer.py"))
-            self.assertNotEqual(pin, seal("devices.py"))
+            for name in names:
+                self.assertNotEqual(pin, seal(name))
+
+    def test_isolated_lab_and_both_original_probes(self):
+        # Test fixtures only. Neither hash authorizes a deployment.
+        for path, expected in (
+            (OBSERVER, "6eb6d221baca9e38247f91a958082d6ac64063d16404ed0c5c8137edd158cefb"),
+            (Path(__file__).with_name("devices.py"), "319305416aea64a88d06cf7ade53a66ebd1f194157eb865247caf0ab52d5ae95"),
+        ):
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected)
         receiver = Path(__file__).with_name("devices.py").read_text()
         for p in (PROBE, PROBE.with_name("probe-abihub-transition.py")):
             self.assertIn(hashlib.sha256(p.read_bytes()).hexdigest(), receiver)

@@ -1,5 +1,10 @@
 name: release-reconcile
+run-name: ${{ github.event_name == 'workflow_run' && format('Numa after {0}', github.event.workflow_run.id) || 'release-reconcile' }}
 on:
+  workflow_run:
+    workflows: [consistency, integrate, numa-account-unsigned]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths: ['docs/distribution/release-queue/**']
@@ -10,10 +15,12 @@ permissions:
   contents: read
   actions: write
 concurrency:
-  group: release-reconcile
+  # A notification must not replace a pending retry for other products.
+  group: ${{ github.event_name == 'workflow_run' && format('numa-notify-{0}', github.run_id) || 'release-reconcile' }}
   cancel-in-progress: false
 jobs:
   retry:
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,10 +33,19 @@ jobs:
 
   numa:
     if: >-
-      github.event_name == 'schedule' && github.repository_id == '1398477796' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1 &&
+        github.event.workflow_run.actor.id == 41898282 && github.actor_id == '41898282' &&
+        github.event.workflow_run.head_repository.id == 1398477796 &&
+        github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha == github.sha)) &&
+      github.repository_id == '1398477796' && github.workflow_sha == github.sha &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
       vars.NUMA_APPROVED_RETURN_HOST != '' &&
       vars.NUMA_ADMITTED_DEFINITION != '' && vars.NUMA_ENVIRONMENT_ID != ''
+    concurrency:
+      group: numa-account-dispatch
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -44,13 +60,14 @@ jobs:
       - id: dispatch
         working-directory: tools/numa-return
         env:
+          COMPLETED_RUN: ${{ github.event.workflow_run.id }}
           DEFINITION: ${{ vars.NUMA_ADMITTED_DEFINITION }}
           ENVIRONMENT_ID: ${{ vars.NUMA_ENVIRONMENT_ID }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test -f ../../docs/distribution/numa-next.json || exit 0
-          sha256sum approval.py authorization.py dispatch.py numa.py pull.py sign.py | sha256sum | grep -Fxq '9c42cf409c886d1a7e84e2c55743a7d807e8c3555844c882b2f5560301679bab  -'
+          sha256sum approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py | sha256sum | grep -Fxq 'aad4dec02eba0ac1c24f0fbbe815f4ff28b29883bd2a1a5d80989016f69aafe3  -'
           python3 -ISB dispatch.py
       - if: steps.dispatch.outputs.receipt != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

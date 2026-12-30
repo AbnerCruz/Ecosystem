@@ -66,9 +66,9 @@ class Flow(unittest.TestCase):
                 del self.rows[a.PROMOTE]
                 if parent==5:
                     del self.rows[a.BUILD]
-                name,inputs=dispatch.plan(self.get,self.sha,parent,self.digest)
+                name,inputs=dispatch.plan(self.get,self.sha,parent,self.digest,lambda *_:(None,None),"")
                 self.assertEqual((name,inputs["coordinator"]),(expected,str(parent)))
-            self.assertIsNone(dispatch.plan(self.get,self.sha,parent,self.digest))
+            self.assertIsNone(dispatch.plan(self.get,self.sha,parent,self.digest,lambda *_:(None,None),""))
             self.api[f"/actions/runs/{parent}"].update(status="completed",conclusion="success")
 
     def test_exact_click(self):
