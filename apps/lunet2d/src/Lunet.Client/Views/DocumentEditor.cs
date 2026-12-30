@@ -16,7 +16,7 @@ namespace Lunet.Client.Views;
 /// highlighting — LUNET-537 D1) and typed with the Lunet keyboard; notes use a text field with the system keyboard.
 /// Saving is verified: the text is read back after writing.
 /// </summary>
-public sealed class DocumentEditor : UserControl
+public sealed partial class DocumentEditor : UserControl
 {
     private readonly LunetShell _shell;
     private readonly WorkspaceTab _tab;
@@ -65,6 +65,7 @@ public sealed class DocumentEditor : UserControl
             code.TextChanged += () =>
             {
                 _analysis?.Cancel();
+                DismissHover();
                 _analysisDelay.Stop();
                 _analysisDelay.Start();
                 if (KeyboardVisible) _keyboard?.TextChanged();
@@ -79,6 +80,7 @@ public sealed class DocumentEditor : UserControl
             code.DocumentEditing += OnCodeEditing;
             _shell.Debug.Changed += OnDebugChanged;
             _shell.Breakpoints.Changed += OnBreakpointStoreChanged;
+            HookHover(code);
         }
     }
 
@@ -430,6 +432,7 @@ public sealed class DocumentEditor : UserControl
 
     private void ApplyDocument(string? path, string? disk, AutosaveJournal.Draft? draft)
     {
+        CloseHover();
         OpenPath = path;
         _saved = disk;
         _recoveryBase = null;
@@ -829,6 +832,15 @@ public sealed class DocumentEditor : UserControl
             var add = LunetUi.Button("Novo arquivo", ButtonKind.Secondary, LunetIcons.Plus, () => { _fileMenu = false; Rebuild(); _shell.WorkspaceView.BeginFileCreation(); });
             add.Name = "NewCodeFile";
             Add(add);
+            if (OpenPath?.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var info = LunetUi.Button("Info do símbolo", ButtonKind.Secondary, LunetIcons.Inspector, () => { _fileMenu = false; Rebuild(); _ = ShowSymbolInfoAsync(); });
+                info.Name = "ShowSymbolInfo";
+                info.MinHeight = LunetTokens.MinTouch;
+                info.MinWidth = LunetTokens.MinTouch;
+                AutomationProperties.SetName(info, "Info do símbolo");
+                Add(info);
+            }
         }
         var manifest = _shell.Workspace.Project?.Manifest;
         if (OpenPath is { } open && open != Lunet.Core.ProjectStore.ManifestFileName && open != manifest?.EntryPoint)
@@ -1480,6 +1492,7 @@ public sealed class DocumentEditor : UserControl
             return;
         }
         _completionAnchor = anchor;
+        CloseHover();
         EnsureFrame();
         HookCompletionKeys(code);
         _completion.Open(items.Take(40).ToArray(), ApplyCompletion, () => { _completionAnchor = -1; }, keep);
@@ -1547,6 +1560,16 @@ public sealed class DocumentEditor : UserControl
         {
             if (IsCompletionOpen) OnCompletionContextChanged();
         };
+        code.Editor.Document.Changing += OnCompletionEdit;
+    }
+
+    /// <summary>An edit that starts before or after the current word closes the list.</summary>
+    private void OnCompletionEdit(object? sender, AvaloniaEdit.Document.DocumentChangeEventArgs e)
+    {
+        if (!IsCompletionOpen || _completionAnchor < 0 || sender is not AvaloniaEdit.Document.TextDocument doc) return;
+        var end = Math.Min(_completionAnchor, doc.TextLength);
+        while (end < doc.TextLength && (char.IsLetterOrDigit(doc.GetCharAt(end)) || doc.GetCharAt(end) == '_')) end++;
+        if (e.Offset < _completionAnchor || e.Offset + e.RemovalLength > end) CloseCompletion();
     }
 
     private void OnCompletionKeyDown(object? sender, KeyEventArgs e)
@@ -1613,7 +1636,7 @@ public sealed class DocumentEditor : UserControl
         _frame.Children.Add(_side);
         _frame.Children.Add(_chrome);
         if (_surface.View.Parent is Panel old) old.Children.Remove(_surface.View);
-        _documentHost = new Panel { Children = { _surface.View, _empty, _completion } };
+        _documentHost = new Panel { Children = { _surface.View, _empty, _completion, _hoverPopup } };
         _frame.Children.Add(_documentHost);
         Content = _frame;
     }

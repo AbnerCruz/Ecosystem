@@ -927,6 +927,12 @@ public sealed class LunetShell : UserControl
             _ = _workspaceView.Code.SuggestCodeAsync();
             e.Handled = true;
         }
+        else if (e.Key == Key.I && e.KeyModifiers == KeyModifiers.Control
+            && State.Level == ShellLevel.Workspace && State.Tab == WorkspaceTab.Code)
+        {
+            _ = _workspaceView.Code.ShowSymbolInfoAsync();
+            e.Handled = true;
+        }
         else if (e.Key == Key.F9 && e.KeyModifiers == KeyModifiers.None && State.Level == ShellLevel.Workspace
             && _workspaceView.CodeVisible && _workspaceView.Code.CanToggleBreakpoint)
         {
@@ -935,11 +941,11 @@ public sealed class LunetShell : UserControl
         }
     }
 
-    /// <summary>Back closes completions, then the Lunet keyboard (like the system keyboard), then panels, then the workspace.</summary>
+    /// <summary>Back closes hover, then completions, then the Lunet keyboard (like the system keyboard), then panels, then the workspace.</summary>
     private bool BeforeBack() => (State.Level == ShellLevel.Home && _home.CloseSheet())
         || (State.Level == ShellLevel.Workspace && _workspaceView.CloseStudio())
         || State.ReduceAi() || ClosePreview() || _workspaceView.CancelFileCreation()
-        || _workspaceView.Code.CloseCompletion() || _workspaceView.Code.HideKeyboard()
+        || _workspaceView.Code.CloseHover() || _workspaceView.Code.CloseCompletion() || _workspaceView.Code.HideKeyboard()
         || CancelCompilation() || State.Back(TrySaveAll);
 
     private bool CancelCompilation()

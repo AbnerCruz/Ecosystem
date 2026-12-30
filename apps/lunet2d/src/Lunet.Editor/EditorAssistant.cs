@@ -60,6 +60,22 @@ public sealed class EditorAssistant
             return a.GetCompletions(path, caret);
         });
 
+    /// <summary>
+    /// Símbolo sob <paramref name="position"/> (hover / «Info do símbolo»), fora da thread de UI. Com
+    /// <paramref name="atCaret"/>, o cursor logo depois do identificador também vale.
+    /// </summary>
+    public Task<HoverInfo?> HoverAtAsync(string path, string text, int position, long revision, CancellationToken token, bool atCaret = false) =>
+        RunAsync(a =>
+        {
+            token.ThrowIfCancellationRequested();
+            UpdateSnapshot(path, text, revision);
+            token.ThrowIfCancellationRequested();
+            var info = a.GetHoverAt(path, position, token);
+            if (info is null && atCaret && position > 0) info = a.GetHoverAt(path, position - 1, token);
+            token.ThrowIfCancellationRequested();
+            return info;
+        });
+
     public void UpdateSnapshot(string path, string text, long revision)
     {
         if (_revisions.TryGetValue(path, out var latest) && latest >= revision) return;
