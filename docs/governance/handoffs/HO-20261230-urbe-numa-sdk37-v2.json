@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261230-urbe-numa-sdk37-v2",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-30T16:11:05Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/numa-sdk37-v2",
+  "base_commit": "ecbc8734f4779b3dce3d183a67fb2b1b4c8cb127",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    ".github/workflows/release-reconcile.yml",
+    "docs/governance/handoffs/HO-20261230-urbe-numa-sdk37-v2.json",
+    "tools/numa-return/sign.py"
+  ],
+  "work_completed": [
+    "Aceitar a grafia V2 Signer: do Build Tools 37 exclusivamente na verificação v2 para API 24 a 27. Manter validação padrão, v3, quantidade de signatários, certificado, código de saída do SDK, alinhamento e estabilidade dos bytes.",
+    "Atualizar apenas os hashes dos conjuntos de arquivos consumidos pela promoção e pela reconciliação. Manter gatilhos, permissões, aprovação, política de publicação e intenção inalterados."
+  ],
+  "verification": [
+    {
+      "check": "Verificação offline de 2.0.2 com SDK 37.0.0",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Prova local preservada com Numa-signed.apk público, SHA-256 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. O relatório v2 autêntico foi recusado pelo parser da base. inspect revisado passou nas três faixas e no alinhamento. Recusados rótulo indevido, certificado divergente, duplicação, contagem incorreta e esquema ausente."
+    },
+    {
+      "check": "Barriers.test_actual_receiver_and_dispatch_pins",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Conferidos os quatro conjuntos da promoção e o do reconciliador no estado local revisto. Nenhuma execução de promoção nem assinatura."
+    }
+  ],
+  "known_issues": [
+    "A reprodução com 2.0.2 não comprova o resultado das tentativas interrompidas 2000087 e 2000088. Não reutilizar códigos, tickets ou marcadores."
+  ],
+  "blockers": [
+    "Coordenar a revisão do verificador da custódia e dos hashes externos antes da troca. Não integrar durante uma emissão ativa."
+  ],
+  "next_actions": [
+    "Conciliar as tentativas sem apagar registros. A reemissão exige decisão própria, novo pedido autorizado e aprovação final dos bytes."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "tools/numa-return/README.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/adr/0064-numa-validacao-artefato.md",
+    "docs/governance/responses/DEC-0087.md",
+    "docs/adr/0015-integrador-automatico.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Uma correção no parser de assinatura, sem novo canal ou autoridade de publicação."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Inalterados os escopos, a custódia e a exigência de aprovação do titular."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "distribution",
+      "security"
+    ],
+    "reason": "Parser de relatório de assinatura e hashes de integridade de dois workflows existentes, sem mudar política de integração ou identidade."
+  }
+}
