@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Hub.Core;
 
 // Live binding only. A cached metadata document cannot manufacture a transport or a grant.
-internal sealed record AbiRoute(AndroidProductTrust Pin, long Minimum, HttpClient Client)
+internal sealed record AbiRoute(AndroidProductTrust Pin, long Minimum, HttpClient Client, string? Enrollment)
 {
     internal string Root => $"{AbiDistribution.Base}{Pin.ProductId}/current/";
     internal string Index => Root + "catalog.json";
@@ -45,8 +45,8 @@ public sealed class AbiDistribution
     string? _latestDigest;
 
     // Intentionally empty until the server and the signed pilot upgrade have been verified.
-    // Include only reviewed Product ids and minimum Android codes in the next authorized build.
-    static readonly Dictionary<string, long> Enrolled = new(StringComparer.Ordinal);
+    // Bind each reviewed product to its original verified catalog, never a value supplied by the profile.
+    static readonly Dictionary<string, (long Minimum, string FirstCatalogSha256)> Enrolled = new(StringComparer.Ordinal);
     public static AbiDistribution? Pilot()
     {
         if (Enrolled.Count == 0) return null;
@@ -55,11 +55,12 @@ public sealed class AbiDistribution
         { Timeout = Timeout.InfiniteTimeSpan };
         try
         {
+            if (Enrolled.Values.Any(row => !Digest(row.FirstCatalogSha256))) throw new InvalidDataException();
             using var stream = typeof(AbiDistribution).Assembly.GetManifestResourceStream("Hub.ApprovedProducts.json")
                 ?? throw new InvalidDataException();
             using var reader = new StreamReader(stream);
             var pins = InstallationPolicy.CatalogCandidates(Datum<string>.From(reader.ReadToEnd(), Catalog));
-            return new AbiDistribution(client, Enrolled.Select(row => (pins.Single(p => p.ProductId == row.Key), row.Value)));
+            return new AbiDistribution(client, Enrolled.Select(row => (pins.Single(p => p.ProductId == row.Key), row.Value.Minimum, (string?)row.Value.FirstCatalogSha256)));
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -68,12 +69,13 @@ public sealed class AbiDistribution
         }
     }
 
-    internal AbiDistribution(HttpClient client, IEnumerable<(AndroidProductTrust Pin, long Minimum)> enrolled)
+    internal AbiDistribution(HttpClient client, IEnumerable<(AndroidProductTrust Pin, long Minimum, string? Enrollment)> enrolled)
     {
         _client = client;
-        _routes = enrolled.ToDictionary(row => row.Pin.ProductId, row => new AbiRoute(row.Pin, row.Minimum, client),
+        _routes = enrolled.ToDictionary(row => row.Pin.ProductId, row => new AbiRoute(row.Pin, row.Minimum, client, row.Enrollment),
             StringComparer.Ordinal);
         if (_routes.Values.Any(r => r.Minimum is <= 0 or > 2100000000 ||
+            r.Enrollment is not null && !Digest(r.Enrollment) ||
             r.Pin.PublicDevelopmentKey || !Regex.IsMatch(r.Pin.ProductId, @"\A[a-z][a-z0-9-]{0,47}\z") ||
             r.Pin.TagPrefix != r.Pin.ProductId + "-account-v" ||
             !Digest(InstallationPolicy.NormalizeFingerprint(r.Pin.CertificateSha256).ToLowerInvariant()) ||
@@ -148,7 +150,7 @@ public sealed class AbiDistribution
         var bytes = new byte[limit + 1];
         var count = await input.ReadAtLeastAsync(bytes, bytes.Length, false, deadline.Token).ConfigureAwait(false);
         if (count > limit || headers.ContentLength is { } length && length != count) throw new InvalidDataException();
-        return (JsonDocument.Parse(bytes.AsMemory(0, count), Strict), Convert.ToHexString(SHA256.HashData(bytes.AsSpan(0, count))));
+        return (JsonDocument.Parse(bytes.AsMemory(0, count), Strict), Convert.ToHexStringLower(SHA256.HashData(bytes.AsSpan(0, count))));
     }
 
     static string Text(JsonElement item, string key) => item.GetProperty(key).GetString() ?? throw new InvalidDataException();
@@ -229,7 +231,7 @@ public sealed class AbiDistribution
                     sourcePrefix != (pin.MigrationTagPrefix ?? pin.TagPrefix) ||
                     prefixes.Any(p => p.Key != id && (p.Value.StartsWith(pin.TagPrefix, StringComparison.Ordinal) ||
                         pin.TagPrefix.StartsWith(p.Value, StringComparison.Ordinal))) ||
-                    !HasAndroidChannel(profile.RootElement, id)) continue;
+                    !HasAndroidChannel(profile.RootElement, registry.RootElement, id, route.Enrollment)) continue;
 
                 var channel = new ReleaseChannel(repo, route.Index, pin.TagPrefix);
                 var edition = AccountEdition.For(id);
@@ -248,7 +250,7 @@ public sealed class AbiDistribution
             // A missing route never delegates an APK to a legacy download provider.
             if (only is null)
                 foreach (var product in products.Where(p => p.Status.Value == "active" && !channels.ContainsKey(p.Id) &&
-                    AccountEdition.For(p.Id) is null && HasAndroidChannel(profile.RootElement, p.Id)))
+                    AccountEdition.For(p.Id) is null && HasAndroidChannel(profile.RootElement, registry.RootElement, p.Id, null)))
                 {
                     if (pins.Where(p => p.ProductId == product.Id).Take(2).ToArray() is not [var pin] ||
                         !visible.Contains(pin.PackageId) || InstallationPolicy.Approved(pin, sources[Decisions]) is null) continue;
@@ -266,26 +268,33 @@ public sealed class AbiDistribution
 
     // During migration the public repository still names the legacy technical source.
     // The reviewed transport is fixed in the signed pilot. Profile entries never supply URLs.
-    static bool HasAndroidChannel(JsonElement profile, string id)
+    static bool HasAndroidChannel(JsonElement profile, JsonElement registry, string id, string? enrollment)
     {
         var entry = profile.GetProperty("entries").EnumerateArray().SingleOrDefault(e => Text(e, "component") == id);
         if (entry.ValueKind != JsonValueKind.Object || Text(entry, "availability") != "bundled" ||
             Text(entry, "visibility") != "public") return false;
         var primary = entry.GetProperty("channels").EnumerateArray().Where(c => Text(c, "role") == "primary" &&
             c.TryGetProperty("artifacts", out var assets) && assets.EnumerateArray().Any(a => a.GetString() == "android-apk")).ToArray();
-        return primary is [var channel] && Text(channel, "kind") switch
-        {
-            "github-release" => Text(channel, "locationFrom") == "ecosystem.repository",
-            "first-party-platform" => Text(entry, "distribution") == "first-party",
-            _ => false
-        };
+        if (primary is not [var channel]) return false;
+        if (Text(channel, "kind") == "github-release")
+            return enrollment is null && AccountEdition.For(id) is null && Text(channel, "locationFrom") == "ecosystem.repository"
+                && !channel.TryGetProperty("enrollmentSha256", out _);
+        return id is "urbe" or "institution" && enrollment is not null &&
+            registry.TryGetProperty("ecosystem", out var root) && Text(root, "abiAndroidOrigin") == Base &&
+            Text(entry, "distribution") == "first-party" && channel.EnumerateObject().Count() == 7 &&
+            Text(channel, "kind") == "abi-android-https" && Text(channel, "id") == id + "-abi-android" &&
+            Text(channel, "locationFrom") == "ecosystem.abiAndroidOrigin" && Text(channel, "updateMechanism") == "abi-catalog" &&
+            Text(channel, "enrollmentSha256") == enrollment && channel.GetProperty("artifacts").GetArrayLength() == 1 &&
+            entry.GetProperty("channels").EnumerateArray().Count(c => c.TryGetProperty("artifacts", out var artifacts) &&
+                artifacts.EnumerateArray().Any(a => a.GetString() == "android-apk")) == 1;
     }
 
     async Task<ReleaseInfo?> Offer(AbiRoute route, CancellationToken ct)
     {
         try
         {
-            using var doc = (await ReadAsync(route.Index, 4096, ct).ConfigureAwait(false)).Document;
+            var catalog = await ReadAsync(route.Index, 4096, ct).ConfigureAwait(false);
+            using var doc = catalog.Document;
             var m = doc.RootElement;
             var pin = route.Pin;
             var version = Text(m, "version");
@@ -296,6 +305,7 @@ public sealed class AbiDistribution
             if (m.EnumerateObject().Count() != 8 || Text(m, "product") != pin.ProductId || Text(m, "package") != pin.PackageId ||
                 Text(m, "certificate") != InstallationPolicy.NormalizeFingerprint(pin.CertificateSha256).ToLowerInvariant() ||
                 !Digest(hash) || !VersionOk(version) || size is <= 0 or > ArtifactDownloader.DefaultMaxBytes ||
+                generation == 1 && route.Enrollment is not null && route.Enrollment != catalog.Digest ||
                 generation <= 0 || code < route.Minimum || code > 2100000000 ||
                 !PublishedLine(pin.PackageId, code, version, size, hash)) return null;
             var apk = new ReleaseAssetInfo(hash + ".apk", route.Root + hash + ".apk", size, hash)

@@ -89,3 +89,14 @@ usam application/json. O APK usa application/vnd.android.package-archive.
 A DEC-0088 exclui as emissões 2000087 e 2000088 do Numa também no instalador
 legado. A origem direta exige a 2.0.2 com o digest e o tamanho já publicados,
 a 2.0.3 com código 2000089 ou uma versão posterior com código maior.
+
+### Entrada do canal Android Abi
+
+O piloto assinado vincula o código mínimo e o SHA-256 do primeiro catálogo
+conferido de cada produto. A lista de admissões continua vazia. O contrato de
+[distribuição](../../../docs/architecture/distribution.md) mantém o domínio
+fixo em todo o caminho. Um vínculo ativo exige o canal `abi-android-https` e a
+mesma inscrição, inclusive nas gerações posteriores. A geração 1 exige também
+que o corpo recebido tenha exatamente aquele digest. A plataforma genérica
+fica fora de `current`. O leitor GitHub não usa um canal de Windows como opção
+de recuperação para um APK quando consta o canal Android Abi.

@@ -67,6 +67,7 @@ public sealed class AbiDistributionTests
         internal long Stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 100;
         internal bool HoldStamp;
         internal AndroidProductTrust? Actual;
+        internal string? Enrollment;
         internal Dictionary<string, string>? Projection;
         internal readonly AndroidProductTrust Pin;
         internal Wire()
@@ -174,7 +175,7 @@ public sealed class AbiDistributionTests
         }
 
         internal HubLoader Loader(HttpClient http) => new(http, new HubOptions(Actual is null ? Repo : RepositoryRef.TryParse("https://github.com/" + Actual.Repository)!, Token: "not-a-credential")
-        { Distribution = new AbiDistribution(http, [(Actual ?? Pin, 10L)]) });
+        { Distribution = new AbiDistribution(http, [(Actual ?? Pin, 10L, Enrollment)]) });
     }
 
     [Fact]
@@ -293,13 +294,24 @@ public sealed class AbiDistributionTests
         var candidate = new AndroidProductTrust(edition.Product, edition.Package, Repo.FullName,
             edition.Prefix, Fingerprint, "DEC-9000", "", edition.Source, false);
         var pin = candidate with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(candidate) };
+        var first = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            product = pin.ProductId, package = pin.PackageId, certificate = Fingerprint, version = "1.2.3",
+            sha256 = Digest, size = Bytes.Length, code = 10, generation = 1
+        });
+        var enrollment = Convert.ToHexStringLower(SHA256.HashData(first));
         var entry = new
         {
             component = pin.ProductId,
             availability = "bundled",
             visibility = "public",
             distribution = "first-party",
-            channels = new[] { new { kind = "first-party-platform", role = "primary", artifacts = new[] { "android-apk" } } }
+            channels = new[]
+            {
+                new { id = pin.ProductId + "-abi-android", kind = "abi-android-https", role = "primary",
+                    locationFrom = "ecosystem.abiAndroidOrigin", updateMechanism = "abi-catalog",
+                    artifacts = new[] { "android-apk" }, enrollmentSha256 = enrollment }
+            }
         };
         var decision = new
         {
@@ -312,6 +324,7 @@ public sealed class AbiDistributionTests
         {
             ["ecosystem.json"] = JsonSerializer.Serialize(new
             {
+                ecosystem = new { abiAndroidOrigin = Origin },
                 components = new Dictionary<string, object>
                 {
                     [pin.ProductId] = new { name = "Legacy", type = "product", status = "active" }
@@ -328,13 +341,35 @@ public sealed class AbiDistributionTests
             ["docs/architecture/hub-android-products.json"] = JsonSerializer.Serialize(new[] { pin }),
             ["docs/governance/decisions.json"] = JsonSerializer.Serialize(new { decisions = new[] { decision } })
         };
-        using var wire = new Wire { Actual = pin, Projection = projection };
+        using var wire = new Wire { Actual = pin, Projection = projection, Enrollment = enrollment };
         using var http = new HttpClient(wire);
         var loader = wire.Loader(http);
         Assert.Empty(ArtifactCatalog.Choices(await loader.LoadLibraryAsync(T, AndroidQueries.Standard)));
         var choice = Assert.Single(ArtifactCatalog.Choices(await loader.LoadLibraryAsync(T, AndroidQueries.AppLink)));
         Assert.Equal(edition.Name, choice.ProductName);
         Assert.Equal(pin, await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        var profile = projection[DistributionReader.ProfilePath];
+        foreach (var wrong in new[] { profile.Replace("abi-android-https", "first-party-platform"),
+            profile.Replace("abi-android-https", "github-release").Replace("ecosystem.abiAndroidOrigin", "ecosystem.repository"),
+            profile.Replace(enrollment, new string('e', 64)), profile.Replace("abi-catalog", "none"),
+            profile.Replace("android-apk", "windows-installer") })
+        {
+            projection[DistributionReader.ProfilePath] = wrong;
+            Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        }
+        projection[DistributionReader.ProfilePath] = profile;
+        wire.Enrollment = null;
+        Assert.Empty(ArtifactCatalog.Choices(await wire.Loader(http).LoadLibraryAsync(T, AndroidQueries.AppLink)));
+        wire.Enrollment = enrollment;
+        wire.Mode = "substitution";
+        Assert.Empty(ArtifactCatalog.Choices(await wire.Loader(http).LoadLibraryAsync(T, AndroidQueries.AppLink)));
+        wire.Mode = "changed";
+        Assert.Single(ArtifactCatalog.Choices(await wire.Loader(http).LoadLibraryAsync(T, AndroidQueries.AppLink)));
+        wire.Mode = "";
+        var registry = projection["ecosystem.json"];
+        projection["ecosystem.json"] = registry.Replace(Origin, "https://example.invalid/");
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        projection["ecosystem.json"] = registry;
         projection["docs/architecture/hub-android-products.json"] = JsonSerializer.Serialize(new[] { pin, wire.Pin });
         Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
         Assert.Equal(0, wire.Foreign);
