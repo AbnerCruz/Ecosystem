@@ -6,6 +6,34 @@ Preparação inativa no produto `institution`. A propriedade MSBuild `MaiEdition
 
 DeviceAccount mantém LinkEnabled falso e Reviewed nulo. Nenhum perfil, certificado, impressão digital, chave, rota ou cadastro de produção foi definido. O pacote e o prefixo propostos dependem de confirmação de titularidade e disponibilidade. Uma futura ativação depende de aprovação separada da identidade, vínculo do aplicativo, emissor, cliente, retorno, instância e audiência. Esta preparação não muda os mecanismos de assinatura ou de distribuição.
 
+## Gerar uma proposta de instalação
+
+O utilitário `tools/mai_profile.py` lê uma projeção pública por entrada padrão.
+Usar somente o campo `installation`, com `Package` igual a `com.abicruz.mai`,
+`CertificateSha256` em hexadecimal maiúsculo do certificado exclusivo e
+`Instance` da instância real de Mensagens, e o campo `assetlinks` com os
+vínculos Android atuais do AbiHub e do Numa. Não fornecer chaves ou credenciais.
+O operador precisa verificar a titularidade, a recuperação da chave e a origem
+dos dados antes da análise. O utilitário compara valores e não concede acesso.
+
+```sh
+python3 -ISB tools/mai_profile.py profile < "$public_input" > "$work/Account.review.json"
+python3 -ISB tools/mai_profile.py source < "$work/Account.review.json" > "$work/DeviceAccount.cs"
+```
+
+Usar uma pasta temporária vazia. A primeira saída contém um cliente PKCE
+desativado e a proposta de acrescentar apenas o App Link da Mai. A segunda é
+uma cópia para revisão do host Android. Seleciona o perfil apenas na edição
+Account e preserva a prévia sem conta. A proposta de Mensagens mantém
+consulta de gestão, resposta final e inferência opcionais desligadas.
+
+A admissão compara o hash da fonte revisada com o registro independente e
+confere o bloco de instalação contra o perfil. Rejeita qualquer alteração
+fora desse bloco em relação à fonte de referência. Ao alterar o host,
+revisar a referência antes de tentar uma nova emissão. As saídas ficam fora
+do checkout. O gerador não habilita o cliente, não atualiza o domínio,
+não registra oferta de empacotamento e não emite APK.
+
 ## Fronteira do cliente
 
 O contrato abaixo é interno ao aplicativo. Não especifica HTTP, URL, formato de token nem representação de rede. A sessão de leitura é definida em `src/Mai.Context/ConversationWork.cs` e consumida por `src/Mai.Client/ContextConsultation.cs`. O host Android aceita apenas ContextAuthority no perfil da instalação. A conversa continua como entrada, com Organização nos dados da conversa quando houver sessão compatível.
