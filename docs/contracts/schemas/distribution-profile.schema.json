@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ecosystem/contracts/distribution-profile/1",
   "title": "Distribution Profile — schemaVersion 1",
-  "description": "Descreve quais componentes formam uma edição/distribuição e em que condições (ADD-0002 §7-§8, distribution.md; ADR-0012). Arquitetura ≠ distribuição. Três eixos independentes por entrada (visibility, distribution, commercialModel), mais availability; NOMES E VALORES CONGELADOS em P2-9 (2026-10-01, depois de DEC-0020-B e DEC-0021-C): mudar um nome exige ADR e migração dos perfis. SOURCE ≠ DISTRIBUTION: a fonte de desenvolvimento de um componente é o seu `path` em ecosystem.json (apps/<id> no Ecosystem); `channels` descrevem POR ONDE builds/releases/web chegam ao usuário e nunca copiam URLs: `locationFrom` aponta para uma autoridade já existente (`source.repository`, `publicUrl` ou `ecosystem.repository` para releases hospedadas no monorepo). `status`: `example` (ilustrativo), `current` (o arranjo REAL vigente; só descreve canais que existem) ou `target` (direção decidida pelo proprietário, ainda NÃO operacional; precisa citar a decisão). NN-023: nenhum perfil que inclua um Product público pode ter o Hub como 'bundled'.",
+  "description": "Descreve quais componentes formam uma edição/distribuição e em que condições (ADD-0002 §7-§8, distribution.md; ADR-0012). Arquitetura ≠ distribuição. Três eixos independentes por entrada (visibility, distribution, commercialModel), mais availability; NOMES E VALORES CONGELADOS em P2-9 (2026-10-01, depois de DEC-0020-B e DEC-0021-C): mudar um nome exige ADR e migração dos perfis. SOURCE ≠ DISTRIBUTION: a fonte de desenvolvimento de um componente é o seu `path` em ecosystem.json (apps/<id> no Ecosystem); `channels` descrevem POR ONDE builds/releases/web chegam ao usuário e nunca copiam URLs: `locationFrom` aponta para uma autoridade já existente (`source.repository`, `publicUrl`, `ecosystem.repository` para releases hospedadas no monorepo ou `ecosystem.abiAndroidOrigin` para o Android da Abi). `status`: `example` (ilustrativo), `current` (o arranjo REAL vigente; só descreve canais que existem) ou `target` (direção decidida pelo proprietário, ainda NÃO operacional; precisa citar a decisão). NN-023: nenhum perfil que inclua um Product público pode ter o Hub como 'bundled'.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -67,7 +67,7 @@
             ]
           },
           "distribution": {
-            "description": "first-party = plataforma própria do Ecosystem (direção decidida em DEC-0021-C; ainda inexistente); external-store = loja de terceiros; external-channel = canal externo ao Ecosystem que publica os builds (hoje GitHub Releases/Pages dos repositórios de origem); none = não distribuído.",
+            "description": "first-party = distribuição própria, incluindo o canal Android quando comprovado (DEC-0021-C); external-store = loja de terceiros; external-channel = canal externo ao Ecosystem que publica os builds (hoje GitHub Releases/Pages dos repositórios de origem); none = não distribuído.",
             "enum": [
               "first-party",
               "external-store",
@@ -101,10 +101,11 @@
                   "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
                 },
                 "kind": {
-                  "description": "Tipo do canal. first-party-platform só pode aparecer em perfis `target` enquanto a plataforma não existir.",
+                  "description": "Tipo do canal. abi-android-https é exclusivo de current com prova por produto. first-party-platform só pode aparecer em perfis `target` enquanto a plataforma não existir.",
                   "enum": [
                     "github-release",
                     "github-pages",
+                    "abi-android-https",
                     "first-party-platform",
                     "external-store"
                   ]
@@ -119,12 +120,18 @@
                   ]
                 },
                 "locationFrom": {
-                  "description": "Autoridade de onde vem a localização, sem copiar URL (NN-001): source.repository = repositório histórico/origem do Product; publicUrl = URL pública própria do componente; ecosystem.repository = repositório canônico do Ecosystem, usado por canais GitHub Releases publicados diretamente pelo monorepo. Obrigatório em canais existentes; ausente apenas no canal first-party-platform de um perfil target.",
+                  "description": "Autoridade de onde vem a localização, sem copiar URL (NN-001): source.repository = repositório histórico/origem do Product; publicUrl = URL pública própria do componente; ecosystem.repository = repositório canônico do Ecosystem, usado por canais GitHub Releases publicados diretamente pelo monorepo. ecosystem.abiAndroidOrigin = base fixa do catálogo Android da Abi. Obrigatório em canais existentes; ausente apenas no canal first-party-platform de um perfil target.",
                   "enum": [
                     "source.repository",
                     "publicUrl",
-                    "ecosystem.repository"
+                    "ecosystem.repository",
+                    "ecosystem.abiAndroidOrigin"
                   ]
+                },
+                "enrollmentSha256": {
+                  "description": "Somente abi-android-https. SHA-256 do primeiro catálogo conferido, comparado à prova independente de entrada do produto. Não seleciona a versão atual.",
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
                 },
                 "artifacts": {
                   "type": "array",
@@ -138,7 +145,8 @@
                   "enum": [
                     "none",
                     "github-latest-release",
-                    "service-worker"
+                    "service-worker",
+                    "abi-catalog"
                   ]
                 }
               }

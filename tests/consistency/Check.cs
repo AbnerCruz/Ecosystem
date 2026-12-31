@@ -849,7 +849,8 @@ static class Checks
                         foreach (var channel in entry.Arr("channels"))
                             if (channel.Str("locationFrom") == "source.repository")
                                 c.R.Fail(id, $"{c.Rel(f)}: Lunet não pode distribuir por source.repository (DEC-0064)");
-                foreach (var e in RegistryFiles.ProfileErrors(doc.RootElement, compMap, decisionIds, c.Ecosystem!.Value)) c.R.Fail(id, $"{c.Rel(f)}: {e}");
+                foreach (var e in RegistryFiles.ProfileErrors(doc.RootElement, compMap, decisionIds, c.Ecosystem!.Value,
+                    c.Rel(f) == "docs/distribution/current.profile.json" ? c : null)) c.R.Fail(id, $"{c.Rel(f)}: {e}");
             }
         if (!profileFiles.Any(f => c.Rel(f) == "docs/distribution/current.profile.json")) c.R.Fail(id, "docs/distribution/current.profile.json ausente: a distribuição atual dos Products precisa estar descrita como dado (P2-12)");
     }
@@ -1650,6 +1651,80 @@ sealed class Registry(IEnumerable<(string Id, JsonElement El)> components, Dicti
     }
 }
 
+/// <summary>Verifica a inscrição histórica do canal. Não consulta a rede nem autoriza um APK.</summary>
+static class AbiAndroidChannel
+{
+    const string Origin = "https://abicruz.com.br/abi/";
+    // Um registro por produto, somente após GET do catálogo, do APK validado e do mesmo catálogo.
+    // O perfil nunca fornece esta tabela, nem opções de execução para substituí-la.
+    internal sealed record VerifiedGet(string FirstCatalogSha256, string IdentitySha256, string DecisionSha256);
+    static readonly IReadOnlyDictionary<string, VerifiedGet> Observations = new Dictionary<string, VerifiedGet>(StringComparer.Ordinal);
+
+    public static bool UsesContract(JsonElement channel) =>
+        channel.Str("kind") == "abi-android-https" || channel.Str("locationFrom") == "ecosystem.abiAndroidOrigin"
+        || channel.Str("updateMechanism") == "abi-catalog"
+        || channel.ValueKind == JsonValueKind.Object && channel.TryGetProperty("enrollmentSha256", out _);
+
+    public static bool Admitted(Context current, JsonElement row, JsonElement ch)
+    {
+        var id = row.Str("component") ?? "";
+        if (!Observations.TryGetValue(id, out var proof) || current.Ecosystem is not { } eco) return false;
+        var products = current.P("docs/architecture/hub-android-products.json");
+        var automatic = current.P("docs/distribution/automatic-releases.json");
+        if (!File.Exists(products) || !File.Exists(automatic)) return false;
+        try
+        {
+            var strict = new JsonDocumentOptions { AllowDuplicateProperties = false };
+            using var identities = JsonDocument.Parse(File.ReadAllBytes(products), strict);
+            using var policy = JsonDocument.Parse(File.ReadAllBytes(automatic), strict);
+            return Matches(proof, row, ch, eco, identities.RootElement, policy.RootElement, current.DecisionList());
+        }
+        catch (JsonException) { return false; }
+    }
+
+    static bool Hash(string? s) => s is { Length: 64 } && s.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f') && s.Any(c => c != '0');
+    static string Digest(JsonElement obj) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes(obj.GetRawText())));
+
+    internal static bool Matches(VerifiedGet proof, JsonElement row, JsonElement ch, JsonElement eco,
+        JsonElement identities, JsonElement policy, IEnumerable<JsonElement> decisions)
+    {
+        var id = row.Str("component");
+        if (id is not ("urbe" or "institution") || row.Str("distribution") != "first-party"
+            || !eco.TryGetProperty("ecosystem", out var root) || root.Str("abiAndroidOrigin") != Origin
+            || root.Str("repository") != "https://github.com/AbnerCruz/Ecosystem"
+            || !eco.TryGetProperty("components", out var components) || !components.TryGetProperty(id, out var product)
+            || product.Str("type") != "product" || product.Str("path") != $"apps/{id}"
+            || ch.Str("id") != $"{id}-abi-android" || ch.Str("role") != "primary" || ch.Str("kind") != "abi-android-https"
+            || ch.Str("locationFrom") != "ecosystem.abiAndroidOrigin" || ch.Str("updateMechanism") != "abi-catalog"
+            || ch.EnumerateObject().Count() != 7 || ch.Arr("artifacts").ToArray() is not [var apk]
+            || apk.ValueKind != JsonValueKind.String || apk.GetString() != "android-apk"
+            || !Hash(proof.FirstCatalogSha256) || ch.Str("enrollmentSha256") != proof.FirstCatalogSha256
+            || row.Arr("channels").Count(c => c.Arr("artifacts").Any(a => a.ValueKind == JsonValueKind.String && a.GetString() == "android-apk")) != 1)
+            return false;
+        // An explicit withdrawal must propagate even if the signer or its decision has been revoked.
+        if (row.Str("availability") == "unavailable") return true;
+        if (row.Str("visibility") != "public" || row.Str("availability") != "bundled" || product.Str("status") != "active") return false;
+        var package = id == "urbe" ? "com.abicruz.numa" : "com.abicruz.mai";
+        var prefix = id + "-account-v";
+        if (identities.ValueKind != JsonValueKind.Array ||
+            identities.EnumerateArray().Where(x => x.Str("ProductId") == id).ToArray() is not [var pin]
+            || Digest(pin) != proof.IdentitySha256 || pin.Str("PackageId") != package
+            || pin.Str("TagPrefix") != prefix || pin.Str("Repository") != "AbnerCruz/Ecosystem"
+            || pin.Str("CertificateSha256") is not { } cert || !Hash(cert.ToLowerInvariant())
+            || !pin.TryGetProperty("PublicDevelopmentKey", out var dev) || dev.ValueKind != JsonValueKind.False
+            || pin.Str("ApprovalDecision") is not { } reference || string.IsNullOrEmpty(pin.Str("ApprovalOption"))
+            || identities.EnumerateArray().Any(x => x.Str("ProductId") != id && (x.Str("PackageId") == package
+                || x.Str("TagPrefix") == prefix || string.Equals(x.Str("CertificateSha256"), cert, StringComparison.OrdinalIgnoreCase)))
+            || !policy.TryGetProperty("products", out var policies) || !policies.TryGetProperty(id, out var release)
+            || release.Str("publication") != "manual" || release.Str("tagPrefix") != (pin.Str("MigrationTagPrefix") ?? prefix))
+            return false;
+        return decisions.Where(d => d.Str("id") == reference).ToArray() is [var decision]
+            && Digest(decision) == proof.DecisionSha256 && decision.Str("status") == "decided"
+            && decision.Str("record") == $"docs/governance/responses/{reference}.md";
+    }
+}
+
 static class RegistryFiles
 {
     public static Dictionary<string, Dictionary<string, JsonElement>> LoadContracts(string dir)
@@ -1745,15 +1820,15 @@ static class RegistryFiles
 
     /// <summary>Regras de Distribution Profile além do schema: componentes existem, sem duplicata, NN-023 (Hub nunca bundled com Product público) e,
     /// em perfis `current`, canais resolvíveis a partir do próprio componente (sem URL copiada), todo componente com canal e decisões existentes.</summary>
-    public static List<string> ProfileErrors(JsonElement prof, IReadOnlyDictionary<string, JsonElement> components, ISet<string> decisionIds, JsonElement ecosystemRoot)
+    public static List<string> ProfileErrors(JsonElement prof, IReadOnlyDictionary<string, JsonElement> components, ISet<string> decisionIds, JsonElement ecosystemRoot, Context? current = null)
     {
         var errors = new List<string>(); var entries = prof.Arr("entries").ToList();
         string? ResolveLocation(JsonElement component, string from)
         {
             if (from == "source.repository")
                 return component.TryGetProperty("source", out var source) ? source.Str("repository") : null;
-            if (from == "ecosystem.repository")
-                return ecosystemRoot.TryGetProperty("ecosystem", out var ecosystem) ? ecosystem.Str("repository") : null;
+            if (from is "ecosystem.repository" or "ecosystem.abiAndroidOrigin")
+                return ecosystemRoot.TryGetProperty("ecosystem", out var ecosystem) ? ecosystem.Str(from["ecosystem.".Length..]) : null;
             return component.Str(from);
         }
         foreach (var e in entries.Where(e => !components.ContainsKey(e.Str("component") ?? ""))) errors.Add($"componente '{e.Str("component")}' não existe em ecosystem.json");
@@ -1763,6 +1838,18 @@ static class RegistryFiles
             errors.Add("o Hub não pode ser 'bundled' em um perfil que inclui um componente público (NN-023)");
         foreach (var d in prof.Arr("decisions").Select(x => x.GetString() ?? "").Where(d => !decisionIds.Contains(d))) errors.Add($"a decisão {d} citada não existe em decisions.json");
         var status = prof.Str("status");
+        foreach (var e in entries)
+            foreach (var ch in e.Arr("channels").Where(AbiAndroidChannel.UsesContract))
+                if (status != "current" || current is null || !AbiAndroidChannel.Admitted(current, e, ch))
+                    errors.Add($"canal Android Abi de '{e.Str("component")}' sem origem, identidade e primeira publicação comprovadas");
+        if (status == "current")
+            foreach (var e in entries.Where(e => e.Str("component") is "urbe" or "institution"))
+            {
+                if (e.Str("component") == "institution" && e.Arr("channels").Any(ch => ch.Str("kind") != "abi-android-https"))
+                    errors.Add("Mai não possui canal anterior de migração");
+                if (e.Str("distribution") == "first-party" && !e.Arr("channels").Any(ch => ch.Str("kind") == "abi-android-https"))
+                    errors.Add("a distribuição própria de Android exige o canal comprovado");
+            }
         if (status == "target")
         {
             if (!prof.Arr("decisions").Any()) errors.Add("perfil 'target' precisa citar a decisão do proprietário que o sustenta");
@@ -2887,6 +2974,26 @@ static class SelfTest
             r => Replace(r, "ecosystem.json", "\"publicUrl\": \"https://abnercruz.github.io/Ecosystem/urbe/\",", "")),
         new("perfil de distribuição atual descreve plataforma first-party inexistente", "CHK-REGISTRY",
             r => Replace(r, "docs/distribution/current.profile.json", "\"kind\": \"github-release\"", "\"kind\": \"first-party-platform\"")),
+        new("perfil current com catálogo Abi autodeclarado e sem prova de entrada", "CHK-REGISTRY",
+            r => {
+                ModifyJson(r, "ecosystem.json", root => root["ecosystem"]!["abiAndroidOrigin"] = "https://abicruz.com.br/abi/");
+                ModifyJson(r, "docs/distribution/current.profile.json", root =>
+                {
+                    var row = root["entries"]!.AsArray().Single(e => (string?)e!["component"] == "urbe")!;
+                    row["distribution"] = "first-party";
+                    row["channels"] = System.Text.Json.Nodes.JsonNode.Parse("""
+                      [{"id":"urbe-abi-android","kind":"abi-android-https","role":"primary",
+                        "locationFrom":"ecosystem.abiAndroidOrigin","artifacts":["android-apk"],"updateMechanism":"abi-catalog",
+                        "enrollmentSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]
+                      """);
+                });
+            }),
+        new("localizador Abi usado em outro tipo de canal", "CHK-REGISTRY",
+            r => {
+                ModifyJson(r, "ecosystem.json", root => root["ecosystem"]!["abiAndroidOrigin"] = "https://abicruz.com.br/abi/");
+                ModifyJson(r, "docs/distribution/current.profile.json", root =>
+                    root["entries"]![0]!["channels"]![0]!["locationFrom"] = "ecosystem.abiAndroidOrigin");
+            }),
         new("perfil de distribuição atual cita decisão inexistente", "CHK-REGISTRY",
             r => Replace(r, "docs/distribution/current.profile.json", "\"DEC-0008\"", "\"DEC-8888\"")),
         new("perfil de distribuição alvo sem a decisão que o sustenta", "CHK-REGISTRY",
@@ -3068,6 +3175,7 @@ static class SelfTest
         failures += ValidationApplierTests(repoRoot);
         failures += DecisionVerdictTests(repoRoot);
         failures += RegistryUnitTests();
+        failures += AbiChannelTests(repoRoot);
         failures += MigrationHistoryTests(repoRoot);
         failures += IntegrationTests();
         failures += IntegrationQueueTests(repoRoot);
@@ -3164,6 +3272,9 @@ static class SelfTest
             Copy(repoRoot, tmp);
             var eco = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(tmp, "ecosystem.json")))!;
             var repo = eco["ecosystem"]!["repository"]!.GetValue<string>();
+            using var declared = JsonDocument.Parse(File.ReadAllText(Path.Combine(tmp, "docs/distribution/current.profile.json")));
+            var urbeProfile = declared.RootElement.Arr("entries").Single(e => e.Str("component") == "urbe");
+            var direct = urbeProfile.Arr("channels").Any(ch => ch.Str("kind") == "abi-android-https");
             var fixture = Path.Combine(tmp, "release-fixtures.json");
             var responses = new System.Text.Json.Nodes.JsonObject();
             responses[repo] = System.Text.Json.Nodes.JsonNode.Parse("""
@@ -3195,17 +3306,23 @@ static class SelfTest
                 var apk = hub.Arr("artifacts").Single();
                 Report(apk.Str("kind") == "apk" && apk.Str("sha256") == new string('a', 64)
                     && apk.GetProperty("sizeBytes").GetInt64() == 1234, "APK com tamanho e SHA-256 da API; sidecar não vira instalador");
-                Report(urbe.GetProperty("links").Str("releases") == repo + "/releases"
-                    && urbe.GetProperty("links").Str("web") == eco["components"]!["urbe"]!["publicUrl"]!.GetValue<string>()
-                    && urbe.GetProperty("release").Str("value")?.StartsWith("urbe-v2.0.0") == true
-                    && urbe.GetProperty("mirror").ValueKind == JsonValueKind.Null,
-                    "projeta release direto e Web do Ecosystem sem ressuscitar espelho legado");
                 var dist = doc.RootElement.GetProperty("distribution").Arr("channels");
-                var urbeRelease = dist.Single(c => c.Str("channel") == "urbe-ecosystem-release");
                 var urbePages = dist.Single(c => c.Str("channel") == "urbe-ecosystem-pages");
-                Report(urbeRelease.Str("location") == repo
-                    && urbePages.Str("location") == eco["components"]!["urbe"]!["publicUrl"]!.GetValue<string>(),
-                    "canais do Urbe projetam localizações canônicas do Ecosystem");
+                var web = eco["components"]!["urbe"]!["publicUrl"]!.GetValue<string>();
+                Report(urbe.GetProperty("links").Str("web") == web && urbePages.Str("location") == web
+                    && urbe.GetProperty("mirror").ValueKind == JsonValueKind.Null, "PWA do Urbe sem espelho legado");
+                if (direct)
+                {
+                    var location = urbeProfile.Str("availability") == "unavailable" ? null : "https://abicruz.com.br/abi/urbe/current/catalog.json";
+                    Report(urbe.GetProperty("links").Str("releases") is null && !urbe.Arr("artifacts").Any()
+                        && dist.Single(c => c.Str("channel") == "urbe-abi-android").Str("location") == location,
+                        "canal Abi sem APK GitHub de outro produto ou instalador histórico");
+                }
+                else
+                    Report(urbe.GetProperty("links").Str("releases") == repo + "/releases"
+                        && urbe.GetProperty("release").Str("value")?.StartsWith("urbe-v2.0.0") == true
+                        && dist.Single(c => c.Str("channel") == "urbe-ecosystem-release").Str("location") == repo,
+                        "releases do Urbe pelo canal legado enquanto vigente");
             }
             Report(!Checks.RunAll(tmp).Failed, "projeção com canal e artefato passa no schema e nos checks");
 
@@ -3736,6 +3853,73 @@ static class SelfTest
     }
 
     /// <summary>Semântica de versões e faixas (ADR-0012): exata, caret, tilde e comparadores; faixas inválidas são recusadas.</summary>
+    // In-memory data exercises proof binding only. The production table has no fixture or override.
+    static int AbiChannelTests(string root)
+    {
+        var failures = 0;
+        void Test(bool ok, string name)
+        {
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  Android Abi: {name}");
+            if (!ok) failures++;
+        }
+        JsonElement Load(string path)
+        {
+            using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, path)));
+            return document.RootElement.Clone();
+        }
+        var eco = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(root, "ecosystem.json")))!;
+        eco["ecosystem"]!["abiAndroidOrigin"] = "https://abicruz.com.br/abi/";
+        using var manifestDocument = JsonDocument.Parse(eco.ToJsonString());
+        var manifest = manifestDocument.RootElement;
+        var identities = Load("docs/architecture/hub-android-products.json");
+        var pin = identities.EnumerateArray().Single(p => p.Str("ProductId") == "urbe");
+        var decisions = Load("docs/governance/decisions.json").Arr("decisions");
+        var decision = decisions.Single(d => d.Str("id") == pin.Str("ApprovalDecision"));
+        var automatic = Load("docs/distribution/automatic-releases.json");
+        string Digest(JsonElement item) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(item.GetRawText())));
+        var proof = new AbiAndroidChannel.VerifiedGet(new string('a', 64), Digest(pin), Digest(decision));
+        // The file-based application runs with reflection-based serialization disabled.
+        var channel = $$"""
+            {"id":"urbe-abi-android","kind":"abi-android-https","role":"primary",
+             "locationFrom":"ecosystem.abiAndroidOrigin","artifacts":["android-apk"],
+             "updateMechanism":"abi-catalog","enrollmentSha256":"{{proof.FirstCatalogSha256}}"}
+            """;
+        string Row(string component = "urbe", string availability = "bundled", string? channels = null) => $$"""
+            {"component":"{{component}}","availability":"{{availability}}","visibility":"public","distribution":"first-party",
+             "commercialModel":"undecided","channels":[{{channels ?? channel}}]}
+            """;
+        var row = Row();
+        bool Match(AbiAndroidChannel.VerifiedGet anchor, string entry)
+        {
+            using var document = JsonDocument.Parse(entry);
+            var e = document.RootElement;
+            return AbiAndroidChannel.Matches(anchor, e, e.Arr("channels").First(), manifest, identities, automatic, decisions);
+        }
+        Test(Match(proof, row), "vínculo completo com identidade e decisão em memória");
+        Test(!Match(proof with { FirstCatalogSha256 = new string('b',64) }, row)
+            && !Match(proof with { DecisionSha256 = new string('b',64) }, row)
+            && !Match(proof with { IdentitySha256 = new string('b',64) }, row), "três provas independentes");
+        Test(Match(proof with { DecisionSha256 = "" }, Row(availability: "unavailable")),
+            "a retirada explícita continua possível após a revogação");
+        Test(!Match(proof, Row("institution")) && !Match(proof, Row("hub")),
+            "prova de um produto não inscreve outro");
+        Test(!Match(proof, Row(channels: channel + "," + channel.Replace("primary", "legacy")))
+            && !Match(proof, Row(channels: channel.Replace("abi-android-https", "first-party-platform")))
+            && !Match(proof, Row(channels: channel.Replace("ecosystem.abiAndroidOrigin", "publicUrl"))),
+            "sem outro APK, plataforma hipotética ou PWA como origem");
+        using var profileDocument = JsonDocument.Parse($$"""
+            {"schemaVersion":1,"id":"example-profile","name":"test","status":"current","entries":[{{row}}]}
+            """);
+        var profile = profileDocument.RootElement;
+        var ctx = new Context(root, new Report());
+        ctx.LoadJson();
+        var components = ctx.Components().ToDictionary(c => c.Id, c => c.El);
+        var ids = decisions.Select(d => d.Str("id")!).ToHashSet();
+        Test(RegistryFiles.ProfileErrors(profile, components, ids, manifest, ctx).Count != 0, "perfil isolado não concede uma inscrição");
+        return failures;
+    }
+
     static int RegistryUnitTests()
     {
         var failures = 0;

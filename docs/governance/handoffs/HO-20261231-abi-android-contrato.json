@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-abi-android-contrato",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T05:23:59Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/abi-android-contract",
+  "base_commit": "cc799267c07b97ba553a5313940d349e75d3a41c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/architecture/distribution.md",
+    "docs/contracts/schemas/distribution-profile.schema.json",
+    "docs/contracts/schemas/ecosystem.schema.json",
+    "docs/governance/handoffs/HO-20261231-abi-android-contrato.json",
+    "site/generator/GenerateStatus.cs",
+    "tests/consistency/Check.cs"
+  ],
+  "work_completed": [
+    "Adicionar suporte inativo a um catálogo HTTPS por produto Android do Abi. O endereço é fixo e o localizador do perfil não aceita uma URL arbitrária ou um segundo instalador.",
+    "Exigir prova da primeira geração, identidade exclusiva e decisão registrada da Conta. Manter a lista de comprovações vazia e a recusa de oferta sem prova. Preservar retirada explícita, seleção por produto e os vetos de perfil vigente.",
+    "Projetar no portal apenas o endereço do catálogo quando o perfil estiver autorizado. O perfil real, os produtos públicos e a assinatura continuam intactos.",
+    "Vincular a extensão de channels ao ADR-0012 e a confiança de instalação ao ADR-0018. A proposta preserva os eixos e os perfis existentes. O canal permanece indisponível até a comprovação da oferta real e da identidade aprovada."
+  ],
+  "verification": [
+    {
+      "check": "Verificações focais de consistência",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Onze casos do verificador em C# compilados em bancada. Conferidos o perfil atual, alvo, origem, isolamento, retirada, adulteração da identidade, prova e decisão e a recusa de um canal fictício."
+    },
+    {
+      "check": "Gerador de informações do portal",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A projeção local dos 14 componentes passou. Permanecem dois avisos de nulabilidade do gerador. Os contratos anteriores permanecem legíveis."
+    },
+    {
+      "check": "Regressão do CI de consistência",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Exceção de reflexão reproduzida com a opção desativada. Os seis grupos de testes da inscrição passaram com JsonDocument.Parse e reflexão desativada. O runtime permanece intacto."
+    }
+  ],
+  "known_issues": [
+    "Sem revisão do titular vinculada ao head não integrar. A prova de entrada só poderá ser fixada após GET independente na origem oficial. Sem inscrição ou troca de canal neste PR.",
+    "O leitor do piloto e o servidor dependem de suas próprias revisões. Não há evidência de instalação Android ou de implantação pública."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar testes completos do repositório, obter revisão do titular e exigir observação da geração inicial antes de propor o perfil vigente."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/architecture/distribution.md",
+    "docs/contracts/schemas/distribution-profile.schema.json",
+    "docs/contracts/schemas/ecosystem.schema.json",
+    "docs/distribution/current.profile.json",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "A revisão e as provas de bancada estão registradas neste handoff."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0012 define o perfil e separa a fonte do canal real. ADR-0018 exige identidade e assinatura aprovadas antes da instalação. Nenhuma dessas decisões autoriza a ativação ou a troca de certificado."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem transferência de credenciais ou aumento de escopo. A troca de canal requer aprovação dos bytes e continuidade da identidade."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "CI e execução local não demonstram atualização no aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "extreme",
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Extensão explícita do verificador e dos esquemas de distribuição. A alteração do próprio controle exige a revisão do titular vinculada à revisão deste PR."
+  }
+}
