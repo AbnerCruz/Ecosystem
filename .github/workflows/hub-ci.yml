@@ -1,7 +1,7 @@
 name: hub-ci
 
-# CI do Hub no monorepo: só testes, sem assinatura e sem publicar. Roda apenas quando o Hub muda (NN-014).
-# O job `android` prova que a camada de UI (P3-9) compila e gera um APK de depuração com a assinatura de desenvolvimento estável; a publicação da release está em hub-release.yml (P3-7).
+# O APK de depuração existe apenas no executor para validar a compilação
+# e o certificado de desenvolvimento. O CI não distribui APKs do Hub.
 
 on:
   push:
@@ -95,8 +95,3 @@ jobs:
           expected=$(tr -d '[:space:]' < apps/hub/tools/hub-dev.keystore.sha256)
           keytool -printcert -jarfile dist/hub-debug.apk | grep -E "Owner|SHA256"
           keytool -printcert -jarfile dist/hub-debug.apk | grep -q "SHA256: $expected" || { echo "APK não está assinado com a chave de desenvolvimento estável do Hub"; exit 1; }
-      - uses: actions/upload-artifact@v6
-        with:
-          name: hub-debug-apk
-          path: dist/hub-debug.apk
-          if-no-files-found: error

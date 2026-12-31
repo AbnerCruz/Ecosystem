@@ -18,9 +18,9 @@
       "versionCodeFile": "apps/lunet2d/VERSION_CODE"
     },
     "hub": {
+      "publication": "vps-only",
       "versionFile": "apps/hub/VERSION",
       "format": "text",
-      "workflow": "hub-release.yml",
       "tagPrefix": "hub-v",
       "minimumAssets": 2,
       "versionCodeFile": "apps/hub/VERSION_CODE"
