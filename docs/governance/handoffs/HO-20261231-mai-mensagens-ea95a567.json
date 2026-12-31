@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-mai-mensagens-ea95a567",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T22:39:37Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-mensagens-ea95a567",
+  "base_commit": "ea95a56786281840a3f36460646ae67b7b8f4bca",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/messages/README.md",
+    "apps/institution/deploy/messages/test_transition.py",
+    "apps/institution/deploy/messages/transition.py",
+    "apps/institution/tools/check-mai.sh",
+    "apps/institution/tools/mai_profile.py",
+    "apps/institution/tools/test_mai_profile.py",
+    "docs/governance/handoffs/HO-20261231-mai-mensagens-ea95a567.json"
+  ],
+  "work_completed": [
+    "Na #1107, preparar apenas em memória a combinação da proposta desativada da Mai com o perfil de Mensagens de cliente único. Preservar a configuração primária do Numa e exigir a mesma instância, a mesma origem e o mesmo emissor, além de clientes e audiências distintos.",
+    "Corrigir o carregamento de policy.py pelo utilitário de transição sob Python isolado. Recusar o modo de credenciais estáticas e ambos os workers nos dois nomes de perfil, inclusive se o arquivo surgir durante a cópia. Incluir a suíte de transição no teste portátil da Mai.",
+    "A dispensa de G2 de 10/12 na #1107 cobre o início de desenvolvimento e testes. G2 permanece sem aprovação."
+  ],
+  "verification": [
+    {
+      "check": "Perfil, identidade e admissão da Mai",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Na revisão de partida passaram 20 casos. Os dois novos casos reproduziram a ausência do gerador. Após a implementação passaram os 22 casos com python3 -ISB -m unittest discover -s tools -p 'test_mai_*.py'. A projeção desativada passou pelo plano isolado, com hashes idênticos dos dois perfis e dos dois bancos antes e depois da leitura. A bancada rejeitou divergências de registro, origem, instância, tamanho, pin e cliente."
+    },
+    {
+      "check": "Transição transacional offline",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Na base passaram cinco casos. Quatro casos novos reproduziram a importação incorreta e a aceitação de estados incompatíveis. Passaram os nove casos com python3 -ISB -m unittest discover -s deploy/messages -p 'test_transition.py'. Os testes cobrem nomes de arquivos atuais e propostos, links sem destino, rollback após a cópia, plano, aplicação e retorno, com bancos SQLite sintéticos. A verificação bash -n tools/check-mai.sh passou."
+    }
+  ],
+  "known_issues": [
+    "O ensaio usa dados sintéticos. A compatibilidade de um binário anterior com AdditionalPairs não foi presumida. Nenhuma operação usou a reserva M7, os serviços reais, um aparelho ou o perfil da VPS. A consistência da árvore completa fica para o CI."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir a revisão integrada e a versão de servidor compatível. Com a custódia, a recuperação, os registros de identidade e o App Link verificados, revisar o plano privado antes de qualquer alteração de instalação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/deploy/messages/README.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Reutilizar a proposta do primeiro cliente e as verificações do cliente da Mai. A autoridade de Mensagens permanece no mesmo serviço."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "A preparação não importa código de outro produto."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Este registro identifica origem, escopo, testes e limites."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Consulta direta dos contratos de Mensagens e de identidade indicados neste registro."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A projeção não gera credenciais nem efetiva a mudança de perfil. A transição permanece offline e condicionada à custódia."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova sintética é distinta da instalação em produção e de validação em aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-mensagens-perfil",
+      "status": "product-specific",
+      "rationale": "A adição do cliente usa os contratos de identidade e os utilitários de transição já pertencentes a este produto."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "A mudança trata de clientes de autenticação e das condições de migração de política e sessões. A execução em produção continua separada."
+  }
+}
