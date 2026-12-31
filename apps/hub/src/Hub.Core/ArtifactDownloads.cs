@@ -21,6 +21,20 @@ public sealed record ArtifactDownloadProgress(long Bytes, long ExpectedBytes);
 
 public static class ArtifactCatalog
 {
+    // Position zero is always an explicit prompt in the direct pilot.
+    public static int DirectPosition(IReadOnlyList<ArtifactChoice> choices, ArtifactChoice? previous)
+    {
+        if (previous is not null)
+            for (var i = 0; i < choices.Count; i++)
+                if (choices[i].ProductId == previous.ProductId) return i + 1;
+        return 0;
+    }
+
+    public static bool CanQueueDirect(ArtifactChoice requested, ArtifactChoice? selected,
+        AndroidProductTrust? displayed, AndroidProductTrust? fresh) =>
+        requested == selected && fresh is not null && displayed == fresh &&
+        requested.Asset.Route?.Pin == fresh && ArtifactDownloader.Ineligible(requested) is null;
+
     public static IReadOnlyList<ArtifactChoice> Choices(HubSnapshot? snapshot)
     {
         var choices = new List<ArtifactChoice>();
@@ -62,7 +76,13 @@ public sealed class ArtifactDownloader(HttpClient http, string privateDirectory,
             return Failed(ArtifactDownloadError.InvalidMetadata, "APK ou canal inválido para download.");
         // A primeira URL deve ser o asset daquele repositório/tag, sem URL externa arbitrária vinda do cache/API.
         var parts = actual.AbsolutePath.Split('/').Select(Uri.UnescapeDataString).ToArray();
-        if (!actual.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || actual.Port != 443 || parts.Length != 7 ||
+        if (a.Route is { } route)
+        {
+            if (!route.Eligible(choice))
+                return Failed(ArtifactDownloadError.InvalidMetadata, "Versão direta inválida ou desatualizada.");
+        }
+        else if (a.DirectCode is not null || a.DirectGeneration is not null ||
+            !actual.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || actual.Port != 443 || parts.Length != 7 ||
             !parts[1].Equals(repo.Owner, StringComparison.OrdinalIgnoreCase) || !parts[2].Equals(repo.Name, StringComparison.OrdinalIgnoreCase) ||
             parts[3] != "releases" || parts[4] != "download" || parts[5] != choice.Tag || parts[6] != a.Name)
             return Failed(ArtifactDownloadError.InvalidMetadata, "URL do APK não corresponde ao canal e à release declarados.");
@@ -120,7 +140,11 @@ public sealed class ArtifactDownloader(HttpClient http, string privateDirectory,
         using var request = new HttpRequestMessage(HttpMethod.Get, choice.Asset.Url);
         request.Headers.UserAgent.ParseAdd("ecosystem-hub-download");
         request.Headers.AcceptEncoding.ParseAdd("identity");
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var client = choice.Asset.Route?.Client ?? http;
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (choice.Asset.Route is not null && (response.RequestMessage?.RequestUri?.AbsoluteUri != choice.Asset.Url ||
+            response.Content.Headers.ContentEncoding.Any()))
+            return Failed(ArtifactDownloadError.InvalidMetadata, "O arquivo diverge do canal oficial.");
         if (response.StatusCode != HttpStatusCode.OK)
             return Failed(ArtifactDownloadError.Http, $"Download indisponível: HTTP {(int)response.StatusCode}.");
         if (response.RequestMessage?.RequestUri is { } final && final.Scheme != Uri.UriSchemeHttps)

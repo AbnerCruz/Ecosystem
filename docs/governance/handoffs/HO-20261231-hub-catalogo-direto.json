@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-hub-catalogo-direto",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T02:36:50Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/direct-hub",
+  "base_commit": "8ed921f789f537c508b5d9ba55b44d6c16f47ed2",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/src/Hub.Android/MainActivity.Downloads.cs",
+    "apps/hub/src/Hub.Android/MainActivity.Installation.cs",
+    "apps/hub/src/Hub.Android/MainActivity.cs",
+    "apps/hub/src/Hub.Core/AbiDistribution.cs",
+    "apps/hub/src/Hub.Core/ArtifactDownloads.cs",
+    "apps/hub/src/Hub.Core/GitHubModels.cs",
+    "apps/hub/src/Hub.Core/Hub.Core.csproj",
+    "apps/hub/src/Hub.Core/HubLoader.cs",
+    "apps/hub/src/Hub.Core/HubScreen.cs",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
+    "docs/governance/handoffs/HO-20261231-hub-catalogo-direto.json"
+  ],
+  "work_completed": [
+    "Preparar a leitura HTTPS dos documentos de controle e dos catálogos por produto para o piloto App Link. A seleção de produtos no binário continua vazia. O canal público permanece intacto.",
+    "Revalidar a seleção após a permissão de notificação e antes de baixar. Conferir a identidade, o código Android, a versão e a oferta também antes de instalar. Avisar sobre atualizações ao abrir ou retomar a biblioteca."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests com .NET SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "376 testes passaram com todos os fontes de Hub.Core e Hub.Tests da base, mais a alteração. Inclui 31 novos casos de controle, catálogo, consentimento, troca de seleção e revogação."
+    },
+    {
+      "check": "Compilação do C# do App Link e verificação dos alvos do piloto",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Compilação isolada contra Microsoft.Android.Ref.36 36.1.135, zero erros e 40 avisos. Sete testes de apps/hub/tools/test-pilot-packaging.py passaram. Eles usam MSBuild com tarefas Android inertes."
+    },
+    {
+      "check": "Interoperabilidade local com o APK já público",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Projeção dos cinco arquivos da base e catálogo servidos em memória. A transferência conferiu 49.494.643 bytes do Numa 2.0.2, código 2000086, SHA-256 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. aapt2 e apksigner 37.0 verificaram pacote e assinatura originais. Prova com autorização sintética de bancada, sem alterar o servidor."
+    }
+  ],
+  "known_issues": [
+    "Checkout parcial. Falta confirmar consistência no CI combinado. Sem instalação, validação em aparelho, autenticação da operação de produção ou troca de canal. O índice depende da origem HTTPS fixa e o histórico de gerações em memória não sobrevive ao encerramento.",
+    "O APK do AbiHub examinado tem código 10 e não consulta o pacote da Mai. Detectar versões mais recentes na Biblioteca não concede autorização para instalar silenciosamente."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar CI combinado. Validar a projeção e os catálogos públicos, confirmar os vínculos específicos e preencher a seleção na próxima revisão autorizada do piloto. Preservar a versão anterior e verificar a atualização com o mesmo assinante e código superior ao público."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/eco/12-Hub.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0006-product-shell-context-distribuicao-independente.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/hub/docs/instalar-e-abrir.md",
+    "docs/contracts/schemas/distribution-profile.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O índice projeta a revisão canônica e o cache não concede instalação."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Preservar ADR-0018 e manter a ativação em separado."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Transporte público sem credencial, pacote e assinante vinculados, consentimento exigido."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Compilação e teste de bancada não demonstram instalação no Android."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "hub-catalogo-direto",
+      "status": "product-specific",
+      "rationale": "Usa o catálogo, a política de confiança, o downloader e o instalador locais do Hub."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution",
+      "security"
+    ],
+    "reason": "Novo transporte de distribuição no piloto, sem ativação de produção."
+  }
+}

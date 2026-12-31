@@ -4,7 +4,10 @@ namespace Hub.Core;
 
 /// <param name="Repository">Repositório do Ecosystem a ler. Vem da configuração do app: é o ponto de partida, a única coisa que o Hub não pode descobrir sozinho.</param>
 /// <param name="Token">Opcional, fornecido em execução (nunca embutido). Sem ele, a API pública limita ~60 requisições/hora.</param>
-public sealed record HubOptions(RepositoryRef Repository, string Branch = "main", string? Token = null);
+public sealed record HubOptions(RepositoryRef Repository, string Branch = "main", string? Token = null)
+{
+    public AbiDistribution? Distribution { get; init; }
+}
 
 /// <summary>Tudo o que o Hub mostra, numa leitura. <see cref="Stale"/> = veio do cache (último estado conhecido), não da leitura atual.</summary>
 public sealed record HubSnapshot(
@@ -39,6 +42,8 @@ public sealed class HubLoader
     /// <summary>Biblioteca do usuário: lê identidade, distribuição e versões publicadas, sem consultar desenvolvimento.</summary>
     public async Task<HubSnapshot> LoadLibraryAsync(CancellationToken ct = default, IReadOnlySet<string>? visiblePackages = null)
     {
+        if (_options.Distribution is { } direct)
+            return await direct.ReadLibraryAsync(_options.Repository, visiblePackages, ct).ConfigureAwait(false);
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
         var (products, channels, unavailable, migration) = await ReadLibraryChannels(files, ct, visiblePackages).ConfigureAwait(false);
         var releases = await ReadProductReleases(products, channels, ownReleases: null, ct).ConfigureAwait(false);
@@ -53,6 +58,9 @@ public sealed class HubLoader
         IReadOnlySet<string> visiblePackages, CancellationToken ct = default)
     {
         if (choice.Stale || ArtifactDownloader.Ineligible(choice) is not null) return null;
+        if (_options.Distribution is { } direct)
+            return await direct.TrustAsync(_options.Repository, choice, visiblePackages, ct).ConfigureAwait(false);
+        if (choice.Asset.Route is not null) return null;
         var files = new RepositoryFileSource(_http, _options.Repository, _options.Branch, _options.Token);
         var catalog = files.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
         var decisions = files.ReadTextAsync("docs/governance/decisions.json", ct);
