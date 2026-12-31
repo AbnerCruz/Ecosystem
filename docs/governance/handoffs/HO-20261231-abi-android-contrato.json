@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261231-abi-android-contrato",
   "category": "HANDOFF",
-  "timestamp": "2026-12-31T03:54:54Z",
+  "timestamp": "2026-12-31T04:04:09Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -39,6 +39,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "A projeção local dos 14 componentes passou. Permanecem dois avisos de nulabilidade do gerador. Os contratos anteriores permanecem legíveis."
+    },
+    {
+      "check": "Regressão do CI de consistência",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Exceção de reflexão reproduzida com a opção desativada. Os seis grupos de testes da inscrição passaram com JsonDocument.Parse e reflexão desativada. O runtime permanece intacto."
     }
   ],
   "known_issues": [

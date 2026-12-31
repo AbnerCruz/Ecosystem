@@ -3862,10 +3862,15 @@ static class SelfTest
             Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  Android Abi: {name}");
             if (!ok) failures++;
         }
-        JsonElement Load(string path) => JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(root, path)));
+        JsonElement Load(string path)
+        {
+            using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, path)));
+            return document.RootElement.Clone();
+        }
         var eco = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(root, "ecosystem.json")))!;
         eco["ecosystem"]!["abiAndroidOrigin"] = "https://abicruz.com.br/abi/";
-        var manifest = JsonSerializer.SerializeToElement(eco);
+        using var manifestDocument = JsonDocument.Parse(eco.ToJsonString());
+        var manifest = manifestDocument.RootElement;
         var identities = Load("docs/architecture/hub-android-products.json");
         var pin = identities.EnumerateArray().Single(p => p.Str("ProductId") == "urbe");
         var decisions = Load("docs/governance/decisions.json").Arr("decisions");
@@ -3874,30 +3879,39 @@ static class SelfTest
         string Digest(JsonElement item) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(item.GetRawText())));
         var proof = new AbiAndroidChannel.VerifiedGet(new string('a', 64), Digest(pin), Digest(decision));
-        var channel = new { id = "urbe-abi-android", kind = "abi-android-https", role = "primary",
-            locationFrom = "ecosystem.abiAndroidOrigin", artifacts = new[] { "android-apk" },
-            updateMechanism = "abi-catalog", enrollmentSha256 = proof.FirstCatalogSha256 };
-        var row = new { component = "urbe", availability = "bundled", visibility = "public", distribution = "first-party",
-            commercialModel = "undecided", channels = new[] { channel } };
-        bool Match(AbiAndroidChannel.VerifiedGet anchor, object entry)
+        // The file-based application runs with reflection-based serialization disabled.
+        var channel = $$"""
+            {"id":"urbe-abi-android","kind":"abi-android-https","role":"primary",
+             "locationFrom":"ecosystem.abiAndroidOrigin","artifacts":["android-apk"],
+             "updateMechanism":"abi-catalog","enrollmentSha256":"{{proof.FirstCatalogSha256}}"}
+            """;
+        string Row(string component = "urbe", string availability = "bundled", string? channels = null) => $$"""
+            {"component":"{{component}}","availability":"{{availability}}","visibility":"public","distribution":"first-party",
+             "commercialModel":"undecided","channels":[{{channels ?? channel}}]}
+            """;
+        var row = Row();
+        bool Match(AbiAndroidChannel.VerifiedGet anchor, string entry)
         {
-            var e = JsonSerializer.SerializeToElement(entry);
+            using var document = JsonDocument.Parse(entry);
+            var e = document.RootElement;
             return AbiAndroidChannel.Matches(anchor, e, e.Arr("channels").First(), manifest, identities, automatic, decisions);
         }
         Test(Match(proof, row), "vínculo completo com identidade e decisão em memória");
         Test(!Match(proof with { FirstCatalogSha256 = new string('b',64) }, row)
             && !Match(proof with { DecisionSha256 = new string('b',64) }, row)
             && !Match(proof with { IdentitySha256 = new string('b',64) }, row), "três provas independentes");
-        Test(Match(proof with { DecisionSha256 = "" }, row with { availability = "unavailable" }),
+        Test(Match(proof with { DecisionSha256 = "" }, Row(availability: "unavailable")),
             "a retirada explícita continua possível após a revogação");
-        Test(!Match(proof, row with { component = "institution" }) && !Match(proof, row with { component = "hub" }),
+        Test(!Match(proof, Row("institution")) && !Match(proof, Row("hub")),
             "prova de um produto não inscreve outro");
-        Test(!Match(proof, row with { channels = [channel, channel with { role = "legacy" }] })
-            && !Match(proof, row with { channels = [channel with { kind = "first-party-platform" }] })
-            && !Match(proof, row with { channels = [channel with { locationFrom = "publicUrl" }] }),
+        Test(!Match(proof, Row(channels: channel + "," + channel.Replace("primary", "legacy")))
+            && !Match(proof, Row(channels: channel.Replace("abi-android-https", "first-party-platform")))
+            && !Match(proof, Row(channels: channel.Replace("ecosystem.abiAndroidOrigin", "publicUrl"))),
             "sem outro APK, plataforma hipotética ou PWA como origem");
-        var profile = JsonSerializer.SerializeToElement(new { schemaVersion = 1, id = "example-profile", name = "test",
-            status = "current", entries = new[] { row } });
+        using var profileDocument = JsonDocument.Parse($$"""
+            {"schemaVersion":1,"id":"example-profile","name":"test","status":"current","entries":[{{row}}]}
+            """);
+        var profile = profileDocument.RootElement;
         var ctx = new Context(root, new Report());
         ctx.LoadJson();
         var components = ctx.Components().ToDictionary(c => c.Id, c => c.El);
