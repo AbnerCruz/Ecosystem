@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-hub-institution-apks-ci",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T03:42:34Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/abi-apk-ci",
+  "base_commit": "cc799267c07b97ba553a5313940d349e75d3a41c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/hub-ci.yml",
+    ".github/workflows/hub-release.yml",
+    ".github/workflows/institution-ci.yml",
+    "docs/governance/handoffs/HO-20261231-hub-institution-apks-ci.json"
+  ],
+  "work_completed": [
+    "Encerrar a escrita em GitHub Releases pelo publicador de desenvolvimento do Hub. Conservar eventos de entrada aceitos pela versão vigente do integrador enquanto ela ainda realiza despachos legados.",
+    "Retirar o upload dos APKs de desenvolvimento dos dois CIs. Continuar compilando e verificando o certificado no Hub e exigir o arquivo do pacote antigo na Instituição. Manter o veto ao empacotamento do perfil inativo da Mai.",
+    "Manter intactos os pacotes Linux, os controles de integração e a fila. A retirada dos despachos na origem depende da revisão do integrador em #1330."
+  ],
+  "verification": [
+    {
+      "check": "Validação de escopo dos workflows",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Leitura YAML e comparação das etapas com a base. O CI Android da Instituição não envia artefato. O job Linux permaneceu idêntico. Os scripts Android passaram por bash -n. O Hub mantém a verificação de certificado e os testes. O antigo publicador não tem permissões nem job ativo."
+    }
+  ],
+  "known_issues": [
+    "Continuam possíveis despachos residuais do integrador legado, sem entrega pelo receptor aposentado. A retirada do emissor de despachos em #1330 exige a autorização prevista para o integrador.",
+    "O envio de arquivos de CI anteriores não foi alterado. Falta a confirmação integral do estado combinado. Sem implantação ou troca automática de APK no aparelho."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar os checks de ambos os produtos e da fundação. Conferir os canais de distribuição pela VPS em separado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0019-releases-diretas-dos-products.md",
+    "docs/governance/integration-policy.json",
+    "docs/distribution/direct-releases.md",
+    ".github/workflows/hub-ci.yml",
+    ".github/workflows/institution-ci.yml"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "A revisão e as provas de bancada estão registradas neste handoff."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem transferência de credenciais ou aumento de escopo. A troca de canal requer aprovação dos bytes e continuidade da identidade."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "CI e execução local não demonstram atualização no aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Reduzir os canais de exposição dos APKs de desenvolvimento no Hub e em Mensagens sem mudar o integrador."
+  }
+}
