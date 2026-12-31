@@ -27,7 +27,8 @@
   "work_completed": [
     "A dispensa de G2 para trabalho em ramo da #1107 cobre a preparação do candidato. A revisão do contrato #1332 e a retirada da automação de releases #1330 continuam independentes.",
     "Registrar os hashes do primeiro catálogo da origem Abi, da identidade já aprovada do Numa e de sua decisão. Vincular o perfil Android e o leitor do próximo piloto à mesma primeira geração. Preservar os demais produtos e os canais de Windows e PWA.",
-    "Verificar a edição publicada 2.0.2 (2000086) e a recusa dos códigos 2000087 e 2000088. Manter a Mai fora do piloto até sua própria aprovação."
+    "Verificar a edição publicada 2.0.2 (2000086) e a recusa dos códigos 2000087 e 2000088. Manter a Mai fora do piloto até sua própria aprovação.",
+    "Resolver o produto da edição a partir da decisão DEC-0079 no catálogo embutido e validar também o vínculo compilado do piloto nos testes. A regra de isolamento dos produtos permanece intacta."
   ],
   "verification": [
     {
@@ -53,10 +54,16 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Quatro perfis e seis testes específicos do controle Android passaram. O portal local projetou 14 componentes, preservou os canais separados e emitiu dois avisos CS8620. Nenhuma implantação do portal."
+    },
+    {
+      "check": "Isolamento dos produtos e vínculo do piloto",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O CI do candidato anterior identificou quatro referências entre produtos. As três fontes de identificação agora são os cadastros já incorporados ao Hub. Passaram a conferência local dos termos dos produtos, os 393 testes e a prova do catálogo compilado."
     }
   ],
   "known_issues": [
-    "Ramo de revisão baseado em uma combinação local de #1332 com a main 69d65f9c. A bateria global de consistência ainda não foi executada para este candidato.",
+    "Ramo de revisão que combina #1332 com a main 69d65f9c. Consultar o CI de consistência do commit final para o resultado global.",
     "Alterar o perfil em produção sem preparar o sucessor compatível do piloto e a renovação do índice pode interromper o acesso do cliente anterior. A inscrição exige corte coordenado. Não há prova da instalação do piloto em Android."
   ],
   "blockers": [],

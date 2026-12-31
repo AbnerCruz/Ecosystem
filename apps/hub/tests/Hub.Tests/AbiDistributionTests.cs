@@ -178,7 +178,7 @@ public sealed class AbiDistributionTests
         }
 
         internal HubLoader Loader(HttpClient http) => new(http, new HubOptions(Actual is null ? Repo : RepositoryRef.TryParse("https://github.com/" + Actual.Repository)!, Token: "not-a-credential")
-        { Distribution = new AbiDistribution(http, [(Actual ?? Pin, 10L, Enrollment)]) });
+        { Distribution = new AbiDistribution(http, FirstCatalog is null ? [(Actual ?? Pin, 10L, Enrollment)] : AbiDistribution.PilotEnrollments()) });
     }
 
     [Fact]
@@ -235,8 +235,10 @@ public sealed class AbiDistributionTests
         string[] paths = ["ecosystem.json", "docs/distribution/current.profile.json", "docs/distribution/automatic-releases.json",
             "docs/architecture/hub-android-products.json", "docs/governance/decisions.json"];
         using var wire = new Wire { Projection = paths.ToDictionary(p => p, p => File.ReadAllText(Path.Combine(root.FullName, p))) };
-        wire.Actual = JsonSerializer.Deserialize<AndroidProductTrust[]>(wire.Projection[paths[3]])!
-            .Single(p => !p.PublicDevelopmentKey && p.MigrationTagPrefix is not null);
+        var identities = JsonSerializer.Deserialize<AndroidProductTrust[]>(wire.Projection[paths[3]])!;
+        var entry = Assert.Single(AbiDistribution.PilotEnrollments());
+        wire.Actual = identities.Single(p => p.PackageId == RecoveryPackage);
+        Assert.Equal(wire.Actual, entry.Pin);
         var prior = AbiDistribution.Recoveries![wire.Actual.PackageId];
         // Canonical order from the observed generation, using existing recovery metadata.
         wire.FirstCatalog = JsonSerializer.Serialize(new
@@ -245,17 +247,21 @@ public sealed class AbiDistributionTests
             generation = 1, package = prior.PackageId, product = wire.Actual.ProductId,
             sha256 = prior.PriorSha256, size = prior.PriorSize, version = prior.PriorVersion
         });
-        wire.Enrollment = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(wire.FirstCatalog)));
+        Assert.Equal(prior.PriorCode, entry.Minimum);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(wire.FirstCatalog))), entry.Enrollment);
+        wire.Enrollment = entry.Enrollment;
         using var http = new HttpClient(wire);
         var loader = wire.Loader(http);
         var snapshot = await loader.LoadLibraryAsync(T, AndroidQueries.AppLink);
         var choice = Assert.Single(ArtifactCatalog.Choices(snapshot));
-        Assert.Contains(snapshot.Products, p => p.Id == "lunet2d");
-        Assert.DoesNotContain(snapshot.Products, p => p.Id == "institution");
+        var legacy = Assert.Single(identities, p => p.PublicDevelopmentKey && p.ApprovalDecision == "DEC-0032");
+        Assert.Contains(snapshot.Products, p => p.Id == legacy.ProductId);
+        var accountOnly = Assert.Single(AndroidQueries.Direct);
+        Assert.DoesNotContain(snapshot.Products, p => p.Id == accountOnly.Product);
         Assert.Equal(wire.Actual.ProductId, choice.ProductId);
         Assert.Equal(prior.PriorSha256, choice.Asset.Sha256);
         Assert.Equal(prior.PriorSize, choice.Asset.Size);
-        Assert.Equal(Origin + "urbe/current/" + prior.PriorSha256 + ".apk", choice.Asset.Url);
+        Assert.Equal(Origin + wire.Actual.ProductId + "/current/" + prior.PriorSha256 + ".apk", choice.Asset.Url);
         Assert.Equal(wire.Actual, await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
         foreach (var invalid in new[] { "changed-bytes", "interrupted1", "interrupted2" })
         {

@@ -44,11 +44,27 @@ public sealed class AbiDistribution
     long _latestIssued;
     string? _latestDigest;
 
-    // Bind each reviewed product to its original verified catalog, never a value supplied by the profile.
+    // Resolve a unique private identity through the approval in the embedded registry.
+    // The remote profile cannot select the package, minimum code or first catalog.
     static readonly Dictionary<string, (long Minimum, string FirstCatalogSha256)> Enrolled = new(StringComparer.Ordinal)
     {
-        ["urbe"] = (2000086, "bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb")
+        ["DEC-0079"] = (2000086, "bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb")
     };
+    internal static (AndroidProductTrust Pin, long Minimum, string? Enrollment)[] PilotEnrollments()
+    {
+        if (Enrolled.Values.Any(row => !Digest(row.FirstCatalogSha256))) throw new InvalidDataException();
+        using var stream = typeof(AbiDistribution).Assembly.GetManifestResourceStream("Hub.ApprovedProducts.json")
+            ?? throw new InvalidDataException();
+        using var reader = new StreamReader(stream);
+        var pins = InstallationPolicy.CatalogCandidates(Datum<string>.From(reader.ReadToEnd(), Catalog));
+        return Enrolled.Select(row =>
+        {
+            var pin = pins.Single(p => p.ApprovalDecision == row.Key);
+            if (pin.PublicDevelopmentKey) throw new InvalidDataException();
+            return (pin, row.Value.Minimum, (string?)row.Value.FirstCatalogSha256);
+        }).ToArray();
+    }
+
     public static AbiDistribution? Pilot()
     {
         if (Enrolled.Count == 0) return null;
@@ -57,12 +73,7 @@ public sealed class AbiDistribution
         { Timeout = Timeout.InfiniteTimeSpan };
         try
         {
-            if (Enrolled.Values.Any(row => !Digest(row.FirstCatalogSha256))) throw new InvalidDataException();
-            using var stream = typeof(AbiDistribution).Assembly.GetManifestResourceStream("Hub.ApprovedProducts.json")
-                ?? throw new InvalidDataException();
-            using var reader = new StreamReader(stream);
-            var pins = InstallationPolicy.CatalogCandidates(Datum<string>.From(reader.ReadToEnd(), Catalog));
-            return new AbiDistribution(client, Enrolled.Select(row => (pins.Single(p => p.ProductId == row.Key), row.Value.Minimum, (string?)row.Value.FirstCatalogSha256)));
+            return new AbiDistribution(client, PilotEnrollments());
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
