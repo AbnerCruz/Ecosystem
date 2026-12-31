@@ -29,6 +29,7 @@ PINS
 )
 if [[ $1 == portable ]]; then
   python3 -ISB -m unittest discover -s tools -p 'test_mai_*.py'
+  python3 -ISB -m unittest discover -s deploy/messages -p 'test_transition.py'
 fi
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 opts=(--artifacts-path "$out/build" -p:EcoIdentityVerifiedProps="$out/IdentityPackage.props"

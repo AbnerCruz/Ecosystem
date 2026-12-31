@@ -8,10 +8,12 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import sqlite3
 import sys
 
-from policy import unique
+# Isolated Python excludes the script directory from sys.path. Load this exact sibling.
+unique = runpy.run_path(str(Path(__file__).resolve().with_name("policy.py")))["unique"]
 
 
 class Hold(ValueError):
@@ -40,7 +42,15 @@ def profile(path, pin):
     return json.loads(raw.decode("utf8"), object_pairs_hook=unique)
 
 
+def inactive(args):
+    # Check the active name and the proposed name, including dangling links.
+    check(not any(os.path.lexists(str(path) + suffix)
+                  for path in (args.profile, args.candidate)
+                  for suffix in (".grants", ".worker", ".mai-worker")), "mode")
+
+
 def pair(args):
+    inactive(args)
     old = profile(args.profile, args.before)
     new = profile(args.candidate, args.after)
     extra = new.pop("AdditionalPairs")
@@ -112,7 +122,6 @@ def transition(args):
     files = [Path(str(args.profile) + ".policy"), args.sessions]
     dry, undo = args.operation == "plan", args.operation == "undo"
     check(files[0].parent != files[1].parent and files[0].stat().st_dev == files[1].stat().st_dev, "volume")
-    check(not any(os.path.lexists(str(args.profile)+s) for s in (".grants", ".worker")), "mode")
     for f in files:
         cold(f)
     if not dry:
@@ -158,6 +167,7 @@ def transition(args):
             plan = review(args, hashes)
             converted = validate(bindings, decisions, logins, prefix)
             if dry:
+                check(prefix == pair(args), "review")
                 return plan
             check(plan == args.confirm and prefix == pair(args), "review")
             if undo:
@@ -174,6 +184,7 @@ def transition(args):
                 db.execute("UPDATE cache.logins SET session=?||session||?", (prefix, '"]'))
             check(read(db, "main", ("bindings", "decisions"), target) == [bindings, decisions]
                   and read(db, "cache", ("logins",), target) == [logins if undo else converted], "postcondition")
+            check(prefix == pair(args), "review")
             db.commit()
             return "DB pair committed. Service must stay offline until the matching profile is verified."
         finally:

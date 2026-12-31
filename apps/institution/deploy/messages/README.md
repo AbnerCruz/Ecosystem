@@ -17,6 +17,42 @@ e App Link conferido. Não gravar a saída como `Account.review.json`.
 A rotina portátil executa os testes de identidade e de admissão sem cadastrar
 cliente, abrir conexão com o realm ou emitir APK.
 
+## Proposta para a Mai na mesma instância de Mensagens
+
+A função `messages_candidate(before, before_pin, account, account_pin)` de
+`tools/mai_profile.py` recebe em memória os bytes exatos de duas entradas públicas
+de configuração e os respectivos SHA-256 em hexadecimal minúsculo, confirmados
+em registro independente. A primeira é a projeção do perfil do servidor com
+um cliente. A segunda é a proposta completa de `Account.review.json` com o
+cliente PKCE desativado. Os hashes aqui são dos arquivos inteiros, inclusive
+quebras de linha. A prova de recuperação da chave usa um contrato próprio.
+
+A função compara a origem, o emissor, a instância e o cliente anterior.
+Preserva os valores da configuração inicial, acrescenta um único elemento
+em `AdditionalPairs` com cliente e audiência da Mai e devolve bytes para
+revisão privada. A conferência do formato da chave pública não valida a
+identidade do emissor. Cabe ao operador verificar o registro vigente, a
+exclusividade do certificado, a recuperação e o App Link de forma independente.
+O resultado não cadastra o cliente, não é gravado no perfil e não libera acesso.
+Uma reserva de instância vazia não substitui uma instalação já conferida.
+
+Usar somente em bancada isolada para preparar as duas projeções. Antes de
+uma transição real, conferir a compatibilidade do servidor com múltiplos
+clientes, a política com retirada de acesso, a custódia e o plano de retorno.
+Manter serviço e escritores parados. O plano de `transition.py` recusa
+`.grants`, `.worker` e `.mai-worker` nos dois nomes de perfil, inclusive links
+sem destino. A conferência é repetida antes do fim da transação durante
+a aplicação e o retorno. Uma recusa preserva o estado anterior dos bancos.
+Se já existir cópia intermediária, conservá-la para análise. Não modificar
+ou retirar arquivos de controle para fazer uma migração passar.
+
+Para reproduzir o ensaio local, execute a partir de `apps/institution`.
+
+```sh
+python3 -ISB -m unittest discover -s tools -p 'test_mai_*.py'
+python3 -ISB -m unittest discover -s deploy/messages -p 'test_transition.py'
+```
+
 ## Composição proposta
 
 | Campo | Valor e condição |

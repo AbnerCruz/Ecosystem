@@ -121,3 +121,66 @@ class Review(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(result.stdout)
             self.assertNotIn(self.info["Instance"].encode(),result.stderr)
+
+    def messages(self):
+        example = "-----BEGIN PUBLIC KEY-----\nVEVTVA==\n-----END PUBLIC KEY-----\n"
+        messages = self.profile["messages"]
+        return dict(Origin=messages["Origin"], Instance=self.info["Instance"], Issuer=messages["Issuer"],
+                    Client="eco-numa-mensagens", Audience="abi-mensagens-numa-v1",
+                    SyncAudience="separate-sync", KeyId="fixture", PublicKey=example)
+
+    def paired(self, base, review):
+        return proposal.messages_candidate(base, hashlib.sha256(base).hexdigest(), review,
+                                           hashlib.sha256(review).hexdigest())
+
+    def test_paired_profile_consumed_by_isolated_transition_plan(self):
+        base = self.messages()
+        old = json.dumps(base).encode()
+        review = json.dumps(self.profile).encode()
+        new = self.paired(old, review)
+        pair = dict(Client="eco-mai-mensagens", Audience="abi-mensagens-mai-v1")
+        self.assertEqual(json.loads(new), dict(base, AdditionalPairs=[pair]))
+        self.assertEqual(new, self.paired(old, review))
+        scripts = proposal.APP/"deploy/messages"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root/"admin").mkdir()
+            (root/"cache").mkdir()
+            before, after, sessions = root/"admin/one", root/"admin/two", root/"cache/logins"
+            before.write_bytes(old)
+            after.write_bytes(new)
+            digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+            for op in ("init-policy","init-sessions"):
+                subprocess.run([sys.executable, "-ISB", str(scripts/"policy.py"), op, str(before),
+                                digest(before), "--sessions", str(sessions)], check=True,
+                                capture_output=True, timeout=10)
+            policy = Path(str(before)+".policy")
+            files = [before, after, policy, sessions]
+            initial = list(map(digest, files))
+            result = subprocess.run([sys.executable, "-ISB", str(scripts/"transition.py"), "plan",
+                     "--profile", str(before), "--candidate", str(after), "--sessions", str(sessions),
+                     "--before", digest(before), "--after", digest(after), "--custody", digest(policy)],
+                     check=True, capture_output=True, timeout=10)
+            self.assertRegex(result.stdout, rb"^[0-9a-f]{64}\n$")
+            self.assertEqual(initial, list(map(digest, files)))
+
+    def test_refuse_changed_base_wrong_instance_or_unreviewed_pair(self):
+        base = self.messages()
+        old = json.dumps(base).encode()
+        review = json.dumps(self.profile).encode()
+        for change in [dict(Instance="ins_"+"0"*20), dict(Issuer="https://wrong.invalid"),
+                       dict(Client="different"), dict(Audience="other"),
+                       dict(AdditionalPairs=[]), dict(SyncAudience="eco-mai-mensagens"),
+                       dict(KeyId=""), dict(PublicKey="not an issuer projection")]:
+            with self.subTest(field=list(change)), self.assertRaises(ValueError):
+                self.paired(json.dumps(dict(base, **change)).encode(), review)
+        mismatch = dict(self.profile, client=dict(self.profile["client"], enabled=True))
+        for wrong in [json.dumps(mismatch).encode(), review.replace(b'"messages":', b'"messages": {}, "messages":')]:
+            with self.assertRaises(ValueError):
+                self.paired(old, wrong)
+        for before, account in [(old+b" ",review), (old,review+b" ")]:
+            with self.assertRaisesRegex(ValueError,"digest"):
+                proposal.messages_candidate(before, hashlib.sha256(old).hexdigest(),
+                                            account, hashlib.sha256(review).hexdigest())
+        with self.assertRaises(ValueError):
+            self.paired(old + b" "*32768, review)

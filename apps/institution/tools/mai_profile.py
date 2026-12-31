@@ -65,6 +65,42 @@ def propose(data):
     return doc
 
 
+def messages_candidate(before, before_pin, account, account_pin):
+    """Propose one additional pair in memory. Pins are independent SHA-256s of exact file bytes.
+    The caller verifies issuer metadata, exclusive custody and recovery separately.
+    The result is neither a service profile authorization nor a migration receipt.
+    """
+    def reviewed(raw, digest, limit):
+        require(type(raw) is bytes and 0 < len(raw) <= limit and
+                sha256(raw).hexdigest() == digest, "input digest or size")
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=identity["unique"])
+
+    old = reviewed(before, before_pin, 32768)
+    doc = reviewed(account, account_pin, 262144)
+    identity["check"](doc)
+    require(doc == propose(dict(installation=doc["installation"], assetlinks=doc["assetlinks"][:-1])),
+            "different installation review")
+    messages = doc["messages"]
+    fields = {"Origin", "Instance", "Issuer", "Client", "Audience", "SyncAudience", "KeyId", "PublicKey"}
+    require(type(old) is dict and set(old) == fields and all(type(v) is str and v for v in old.values()),
+            "single existing registration")
+    require(all(old[k] == messages[k] for k in ("Origin", "Instance", "Issuer")), "different authority")
+    primary = runpy.run_path(str(APP/"deploy/messages/client.py"))["proposal"]()
+    audiences = [m["config"]["included.custom.audience"] for m in primary["protocolMappers"]
+                 if m["protocolMapper"] == "oidc-audience-mapper"]
+    require(primary["enabled"] is False and old["Client"] == primary["clientId"]
+            and audiences == [old["Audience"]], "unexpected first client")
+    require(re.fullmatch(r"-----BEGIN PUBLIC KEY-----\r?\n[A-Za-z0-9+/=\r\n]+\r?\n-----END PUBLIC KEY-----(?:\r?\n)?",
+                         old["PublicKey"]), "issuer metadata")
+    extra = dict(Client=messages["Client"], Audience=messages["Audience"])
+    ids = [old["Client"], old["Audience"], old["SyncAudience"], *extra.values()]
+    require(len(set(ids)) == len(ids) and all(re.fullmatch(r"[A-Za-z0-9_.:-]{1,256}", v) for v in ids),
+            "distinct client names and audiences")
+    result = json.dumps(dict(old, AdditionalPairs=[extra]), sort_keys=True, separators=(",", ":")).encode()
+    require(len(result) <= 32768, "profile size")
+    return result
+
+
 def _block(installation):
     instance, pin = fields(installation)
     # These three fields are constrained to a fixed ASCII alphabet. No optional services.
