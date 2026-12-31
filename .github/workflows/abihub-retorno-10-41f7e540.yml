@@ -1,0 +1,49 @@
+name: Abihub 10 · prova de retorno com a sonda 41f7e540
+on:
+  push:
+    branches: ['diagnostics/abihub-retorno-10-41f7e540']
+    paths: ['.github/workflows/abihub-retorno-10-41f7e540.yml']
+permissions:
+  contents: read
+jobs:
+  prova:
+    if: github.repository_id == '1398477796' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 98a68e17ea78c5f48a07eb3a88b1446f25fdee0b
+          persist-credentials: false
+          sparse-checkout: |
+            apps/abi-site
+            tools/numa-return
+      - name: Validar o APK público e comparar a árvore de retorno sem alterar o registro
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 98a68e17ea78c5f48a07eb3a88b1446f25fdee0b
+          echo '41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc  apps/abi-site/check-pilot-launch.sh' | sha256sum -c -
+          echo '37791eb7b8ca6e3c4d5185cb00651a28d88a3bcf6742e02de5520076100a51cb  tools/numa-return/android-pair.sh' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0' >/dev/null; fi
+          export PATH="$bt:$ANDROID_HOME/platform-tools:$PATH"
+          test "$(curl -fsS --proto '=https' --max-time 90 --max-filesize 5927167 -H 'Accept-Encoding: identity' -o Hub-check.apk -w '%{http_code}' https://abicruz.com.br/Abihub.apk)" = 200
+          echo '8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23  Hub-check.apk' | sha256sum -c -
+          cat > "$RUNNER_TEMP/current.sh" <<'SH'
+          set -euo pipefail
+          export ANDROID_SERIAL="$NUMA_PAIR_A"
+          adb shell input keyevent KEYCODE_HOME
+          sleep 45
+          python3 -EsB apps/abi-site/publish.py Hub-check.apk "$RUNNER_TEMP/reconstruction" | tee "$RUNNER_TEMP/proof.json"
+          python3 -ISB - "$RUNNER_TEMP/proof.json" <<'PY'
+          import sys,json
+          e=json.load(open(sys.argv[1]))
+          assert e["version_code"]==10 and e["version_name"]=="0.0.1-alpha.1" and len(e["starts"])==2
+          assert e["sha256"]=="8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23"
+          assert e["probe_sha256"]=="41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc"
+          assert e["site_sha256"]=="1aca84f15ebb2b06bc9f8e29e3ed8d2684ae89dafe7e840dcae1470d789cdcb4"
+          print("PASS pilot 10 current probe, same site, no registry changes")
+          PY
+          SH
+          bash tools/numa-return/android-pair.sh bash "$RUNNER_TEMP/current.sh"
