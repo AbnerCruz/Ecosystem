@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [arm64, x64, arm64-software]
+        flavor: [arm64, arm64-jit]
     env:
       FLAVOR: ${{ matrix.flavor }}
       DOTNET_NOLOGO: 'true'
@@ -49,7 +49,7 @@ jobs:
           import sys
 
           flavor=sys.argv[1]
-          if flavor not in ('arm64','x64','arm64-software'):raise SystemExit('Bad flavor')
+          if flavor not in ('arm64','arm64-jit'):raise SystemExit('Bad flavor')
           pins={
               'Directory.Build.props':'9b663f18945eaa0ffbc12eb91eedc1f80aefc94ee4d6bf664b099d69a5cb3a52',
               'src/Urbe.Android/MainActivity.cs':'2a7e35bbc716db962ecfcb05bb81f04702a8872cff67c2ed95e92559dbe38559',
@@ -75,11 +75,13 @@ jobs:
           main=root/'src/Urbe.Client/MainView.cs'
           p=change(project.read_text(),'<ApplicationId>app.urbe.nativepreview</ApplicationId>','<ApplicationId>invalid.local.numalaunch</ApplicationId>')
           # Keep URBE_EMULATOR off on both ABIs. Only the disposable host selects a RID.
-          if flavor=='x64':p=change(p,'>android-arm64</RuntimeIdentifiers>','>android-x64</RuntimeIdentifiers>')
+          if flavor=='arm64-jit':
+              p=change(p,'<RunAOTCompilation>true</RunAOTCompilation>','<RunAOTCompilation>false</RunAOTCompilation>')
           a=client.read_text()
           a=change(a,'public sealed class UrbeApp : Application\n{','''public sealed class UrbeApp : Application
           {
-              public static Action<string>? LabStage { get; set; }''')
+              public static Action<string>? LabStage { get; set; }
+              internal static bool LabTick(string name) { LabStage?.Invoke(name); return true; }''')
           a=observe(a,'RequestedThemeVariant = ThemeVariant.Dark;','initialize-enter')
           a=observe(a,'Ui.TextActions.Install();','initialize-exit',True)
           a=observe(a,'CrashLog.Install();','framework-enter')
@@ -101,17 +103,6 @@ jobs:
                   UrbeApp.LabStage?.Invoke("application-ready");
               }
           '''
-          if flavor=='arm64-software':
-              addition+='''
-              protected override global::Avalonia.AppBuilder CustomizeAppBuilder(global::Avalonia.AppBuilder builder)
-              {
-                  UrbeApp.LabStage?.Invoke("software-requested");
-                  return base.CustomizeAppBuilder(builder).With(new global::Avalonia.AndroidPlatformOptions
-                  {
-                      RenderingMode = new[] { global::Avalonia.AndroidRenderingMode.Software }
-                  });
-              }
-          '''
           h=change(h,'    public UrbeAndroidApplication(',addition+'    public UrbeAndroidApplication(')
           h=observe(h,'Current = this;','activity-enter')
           h=observe(h,'base.OnCreate(savedInstanceState);','before-base')
@@ -128,6 +119,8 @@ jobs:
               ('_vault = storage ?? UrbeApp.VaultStorageFactory?.Invoke();','view-body'),
               ('Explorer = new NotesExplorer { State = ExplorerState };','explorer-new'),
               ('Editor = new EditorOverlay {','editor-new'),
+              ('Editor.EmbedFor = BuildEmbed;','editor-done'),
+              ('Editor.DataReader = ReadDataSourceAsync;','embed-done'),
               ('WireSemantics();','semantics'),
               ('Editor.CreateLinked = name =>','links'),
               ('Explorer.TitleMark = _vaultDot;','explorer-actions'),
@@ -147,7 +140,7 @@ jobs:
           for path,text in [(project,p),(client,a),(main,v),(host,h)]:
               path.write_text(text)
           PATCH
-      - name: Compilar a prévia Release AOT com assinatura local temporária do SDK
+      - name: Compilar a prévia ARM64 Release com assinatura local temporária do SDK
         shell: bash
         run: |
           set -euo pipefail
@@ -163,6 +156,75 @@ jobs:
           sdk=$(dotnet --version)
           echo "Selected .NET SDK $sdk"
           test "$sdk" = 10.0.405
+          mkdir -p "$LAB_ROOT/scanner"
+          cat > "$LAB_ROOT/scanner/Scan.csproj" <<'XML'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net10.0</TargetFramework>
+              <OutputType>Exe</OutputType>
+              <ImplicitUsings>enable</ImplicitUsings>
+            </PropertyGroup>
+            <ItemGroup>
+              <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+              <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+            </ItemGroup>
+          </Project>
+          XML
+          cat > "$LAB_ROOT/scanner/Program.cs" <<'CSHARP'
+          using Microsoft.CodeAnalysis;
+          using Microsoft.CodeAnalysis.CSharp;
+          using Microsoft.CodeAnalysis.CSharp.Syntax;
+          using Microsoft.CodeAnalysis.Text;
+          using System.Text;
+          using System.Security.Cryptography;
+
+          string[] names = ["EditorOverlay","VisualSurface","SplitPane","PinnedPanel","LiveHtmlPane","EditorContextPanel","ConnectionsPanel","SemanticInspectorPanel","PropertiesPanel","EditorLineNumbers","MathDock","EditorFindBar","StudyBrowserPanel","FilePreviewPanel","MathSymbolsPanel"];
+          var root=Path.GetFullPath(args.Single());
+          var markers=new HashSet<string>();
+          foreach(string name in names)
+          {
+              var file=Path.Combine(root,name+".cs");
+              var bytes=File.ReadAllBytes(file);
+              if(name=="EditorOverlay" && Convert.ToHexStringLower(SHA256.HashData(bytes))!="3f58023c22632a0ebf502be5de9ccd04b3c92e4c479f47ad324b789ffc335a92")
+                  throw new InvalidDataException("Editor hash mismatch");
+              var source=SourceText.From(File.ReadAllText(file));
+              var tree=CSharpSyntaxTree.ParseText(source);
+              var type=tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>().Single(t=>t.Identifier.Text==name);
+              var edits=new List<TextChange>();
+              void Mark(SyntaxNode node,bool field)
+              {
+                  if(node.ContainsDirectives||node.GetLeadingTrivia().Any(t=>t.IsDirective))return;
+                  int line=source.Lines.GetLineFromPosition(node.SpanStart).LineNumber + 1;
+                  var id=$"{name}-L{line}";
+                  if(!markers.Add(id))return;
+                  var statement=field
+                      ? $"    private bool LabMarker{line} {{ get; }} = global::Urbe.Client.UrbeApp.LabTick(\"{id}\");\n"
+                      : $"        global::Urbe.Client.UrbeApp.LabStage?.Invoke(\"{id}\");\n";
+                  edits.Add(new TextChange(new TextSpan(node.FullSpan.Start,0),statement));
+              }
+              foreach(var m in type.Members)
+              {
+                  if(m.Modifiers.Any(SyntaxKind.StaticKeyword)||m.Modifiers.Any(SyntaxKind.ConstKeyword))continue;
+                  if(m is FieldDeclarationSyntax f && f.Declaration.Variables.Any(v=>v.Initializer!=null) ||
+                     m is PropertyDeclarationSyntax p && p.Initializer!=null) Mark(m,true);
+                  if(m is ConstructorDeclarationSyntax { Body: {} ctor })
+                      foreach(var stmt in ctor.Statements) Mark(stmt,false);
+                  if(name=="EditorOverlay" && m is MethodDeclarationSyntax { Body: {} method } fn &&
+                     fn.Identifier.Text is "TopBar" or "Toolbars" or "Footer" or "ApplyOptions" or "ShowMode")
+                      foreach(var stmt in method.Statements) Mark(stmt,false);
+              }
+              var output=source.WithChanges(edits);
+              if(CSharpSyntaxTree.ParseText(output).GetDiagnostics().Any(d=>d.Severity==DiagnosticSeverity.Error))
+                  throw new InvalidDataException("Invalid instrumented syntax");
+              File.WriteAllText(file,output.ToString(),new UTF8Encoding(false));
+              Console.WriteLine($"{name} markers={edits.Count}");
+          }
+          if(!markers.Contains("EditorOverlay-L40") || !markers.Contains("EditorOverlay-L166"))throw new InvalidDataException("Missing required markers");
+          File.WriteAllLines(Path.Combine(Path.GetDirectoryName(root),"lab-markers.txt"),markers);
+          CSHARP
+          cp "$PWD/global.json" "$LAB_ROOT/scanner/global.json"
+          dotnet run --project "$LAB_ROOT/scanner/Scan.csproj" -c Release -- "$PWD/src/Urbe.Client"
+          cp "$PWD/src/lab-markers.txt" "$RUNNER_TEMP/lab-markers.txt"
           dotnet workload install android
           dotnet publish src/Urbe.Android/Urbe.Android.csproj -c Release -p:AndroidPackageFormat=apk -p:AndroidCreatePackagePerAbi=false -o "$LAB_ROOT/out"
           mapfile -t packages < <(find "$LAB_ROOT/out" -type f -name '*-Signed.apk')
@@ -179,7 +241,11 @@ jobs:
           if grep -Eiq 'conta[.]abicruz|com[.]abicruz[.]numa|app[.]urbe[.]csharp' "$LAB_ROOT/manifest.xml"; then exit 12; fi
           aapt2 dump badging preview.apk > "$LAB_ROOT/badging.txt"
           abi=arm64-v8a
-          if [[ "$FLAVOR" == x64 ]]; then abi=x86_64; fi
+          if [[ "$FLAVOR" == arm64-jit ]]; then
+            if unzip -Z1 preview.apk | grep -E 'libaot-Urbe[.]Client' >/dev/null; then exit 15; fi
+          else
+            unzip -Z1 preview.apk | grep -E 'libaot-Urbe[.]Client' >/dev/null && echo "Client AOT library detected" || echo "No separately named client AOT library"
+          fi
           grep -Ex "native-code: '$abi'[[:space:]]*" "$LAB_ROOT/badging.txt"
           echo "Verified disposable preview, $FLAVOR, Release, no account, no upload."
           dotnet build-server shutdown >/dev/null
@@ -205,7 +271,7 @@ jobs:
           from pathlib import Path
           import os, hashlib, re, subprocess, sys, time
           PKG='invalid.local.numalaunch'
-          KNOWN=set('''application-enter application-create application-ready software-requested initialize-enter initialize-exit
+          KNOWN=set('''application-enter application-create application-ready editor-done embed-done initialize-enter initialize-exit
           framework-enter watch-started framework-exit activity-enter before-base view-new view-body explorer-new editor-new
           semantics links explorer-actions workspace assistant customize rail search watch-errors split view-exit view-created
           vault-enter vault-restore empty-vault-load vault-ready initialize-async-return after-base voice-ready widget-ready
@@ -227,14 +293,17 @@ jobs:
           def sh(*args,**kw):return call('shell',*args,**kw)
           def stages(pid):
               raw=call('logcat','--pid='+pid,'-d','-v','raw','-s','NumaLab:I','*:S',soft=True)
-              return [l for l in raw.splitlines() if l in KNOWN][:85]
+              return [l for l in raw.splitlines() if l in KNOWN][:2000]
           def app(pid,activity):
               return sh('pidof',PKG,soft=True)==pid and any('mCurrentFocus=' in row and activity in row for row in sh('dumpsys','window').splitlines())
           def verify():
               require(os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('NUMA_PAIR_A')==SERIAL,'environment')
               flavor=os.environ.get('FLAVOR')
-              require(flavor in ('x64','arm64','arm64-software'),'flavor')
-              abi='x86_64' if flavor=='x64' else 'arm64-v8a'
+              require(flavor in ('arm64','arm64-jit'),'flavor')
+              names=Path(os.environ['RUNNER_TEMP'],'lab-markers.txt').read_text().splitlines()
+              require(names and all(re.fullmatch(r'[A-Za-z]{3,32}-L[1-9][0-9]{0,4}',x) for x in names),'marker-list')
+              KNOWN.update(names)
+              abi='arm64-v8a'
               for k,v in [('ro.kernel.qemu','1'),('ro.build.version.sdk','33'),('ro.product.cpu.abi','x86_64'),('ro.dalvik.vm.native.bridge','libndk_translation.so')]:
                   require(sh('getprop',k)==v,'emulator')
               require(not sh('pm','list','packages','-u',PKG),'preexisting')
@@ -260,7 +329,7 @@ jobs:
               while time.monotonic()-begin<80:
                   observed=stages(pid)
                   if observed!=previous:
-                      print('STAGES',','.join(observed),flush=True)
+                      print('STAGES',','.join(observed[-24:]),flush=True)
                       previous=observed
                   require(sh('pidof',PKG,soft=True)==pid,'process-ended')
                   focused=app(pid,activity)
@@ -274,7 +343,7 @@ jobs:
                   if samples>=4:break
                   time.sleep(4)
               final=stages(pid)
-              print('FINAL',flavor,','.join(final) if final else 'no-observable-stages',flush=True)
+              print('FINAL',flavor,','.join(final[-40:]) if final else 'no-observable-stages',flush=True)
               if not final:
                   require(False,'missing-markers')
               require('unhandled' not in final,'managed-unhandled')
@@ -282,7 +351,7 @@ jobs:
               required=['application-enter','initialize-enter','framework-exit','activity-enter','before-base',
                         'view-new','view-created','after-base','activity-exit','resume-base-done']
               require(all(stage in final for stage in required),'missing-stage')
-              require(('software-requested' in final)==flavor.endswith('software'),'rendering-selection')
+              require('EditorOverlay-L40' in final and 'editor-done' in final,'editor-markers')
               require(ok,'delayed-first-frame')
               print('PASS disposable preview',flavor)
           if __name__=='__main__':
