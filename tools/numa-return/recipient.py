@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import time
 import numa as n
+import authorization as a
 
 
 def check(r, fields):
@@ -26,9 +27,12 @@ WORKFLOW = ".github/workflows/numa-account-promote.yml"
 def approval_for(decision_digest, decision_bytes):
     n.require(hashlib.sha256(decision_bytes).hexdigest() == decision_digest, "wrong decision bytes")
     approval = json.loads(decision_bytes, object_pairs_hook=n.approval.unique)
-    n.require(((approval["allow_publication"] is True and approval["mode"]=="numa-promote-v1")
+    n.require(((approval["allow_publication"] is True and approval["mode"]==a.DIRECT)
                or (approval["allow_publication"] is False and approval["mode"]=="numa-test-v1"
                    and n.pull.HEX.fullmatch(approval["build"]))) and approval["app"] == "numa"
+              and approval.get("origin") == a.ORIGIN
+              and type(approval.get("previous_generation")) is int and approval["previous_generation"] > 0
+              and type(approval.get("generation")) is int and approval["generation"] == approval["previous_generation"]+1
               and type(approval["expires"]) is int and approval["expires"] > time.time(), "decision")
     return approval
 
@@ -96,7 +100,7 @@ def resume(work, ticket, decision_digest, decision_bytes):
             n.require(set(doc) == {"ticket_sha256","receipt"} and doc["ticket_sha256"] == binding
                       and ((approval["mode"] == "numa-test-v1" and n.seal(fields)==approval["build"])
                            or (approval["allow_publication"] is True and n.seal(r)==approval["receipt_sha256"]
-                               and r["signed_sha256"]==approval["signed_sha256"]))
+                               and r["signed_sha256"]==approval["signed_sha256"] and r["signed_size"]==approval["signed_size"]))
                       and all(approval[k] == fields[k] for k in ("versionCode","versionName","source")),
                       "wrong original receipt")
             while block := src.read(65536):

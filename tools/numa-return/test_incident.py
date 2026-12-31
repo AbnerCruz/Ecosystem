@@ -35,7 +35,7 @@ class Coordinator(unittest.TestCase):
 
         with patch.object(n.time, "sleep") as pause:
             try:
-                return dispatch.plan(get, f.sha, 5, f.digest, lambda *_:(None,None), trigger)
+                return dispatch.plan(get, f.sha, 5, f.digest, lambda *_:True, trigger)
             finally:
                 self.assertLessEqual(pause.call_count, 2)
 

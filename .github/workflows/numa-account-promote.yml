@@ -1,4 +1,4 @@
-# DEC-0083. Preparation is private. Only an owner-reviewed deployment may publish.
+# DEC-0083. Preparation is private. The protected job attests the exact bytes. Only Qnax can publish.
 name: numa-account-promote
 run-name: Numa ${{ inputs.coordinator }} ${{ inputs.intent }}
 on:
@@ -81,7 +81,7 @@ jobs:
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
+          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -102,7 +102,7 @@ jobs:
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
           files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
+          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
       - name: Preserve only public proof digests
@@ -140,7 +140,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       actions: read
-      contents: write
+      contents: read
     steps:
       - name: Read only reviewed verifier sources
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -178,7 +178,7 @@ jobs:
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
+          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -199,10 +199,18 @@ jobs:
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
           files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=3c12922fe0cac06c9ee8c7e31986072e435c73fb76abf1b874b23cfc5153c400
+          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
-          tail -1 "$RUNNER_TEMP/numa-delivery/result" | jq -ce 'select(.state=="public-download-verified-awaiting-abihub")' >>"$GITHUB_STEP_SUMMARY"
+          tail -1 "$RUNNER_TEMP/numa-delivery/result" | jq -ce 'select(.state=="verified-awaiting-qnax")' >>"$GITHUB_STEP_SUMMARY"
+      - name: Seal Qnax ${{ steps.finish.outputs.seal }}
+        shell: bash
+        env:
+          SEAL: ${{ steps.finish.outputs.seal }}
+        run: |
+          set -euo pipefail
+          [[ "$SEAL" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(tail -1 "$RUNNER_TEMP/numa-delivery/result" | tr -d '\n' | sha256sum | cut -d' ' -f1)" == "$SEAL" ]]
       - name: Discard job-local material
         if: always()
         shell: bash

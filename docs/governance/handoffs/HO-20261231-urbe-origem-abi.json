@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-urbe-origem-abi",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T03:36:18Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "work/numa-vps",
+  "base_commit": "cc799267c07b97ba553a5313940d349e75d3a41c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    ".github/workflows/release-reconcile.yml",
+    "docs/adr/0067-origem-abi.md",
+    "docs/adr/README.md",
+    "docs/governance/handoffs/HO-20261231-urbe-origem-abi.json",
+    "tools/numa-return/README.md",
+    "tools/numa-return/authorization.py",
+    "tools/numa-return/dispatch.py",
+    "tools/numa-return/job.py",
+    "tools/numa-return/promotion.py",
+    "tools/numa-return/recipient.py",
+    "tools/numa-return/single.py",
+    "tools/numa-return/test_chain.py",
+    "tools/numa-return/test_incident.py",
+    "tools/numa-return/test_job.py",
+    "tools/numa-return/test_reissue.py",
+    "tools/numa-return/test_single.py"
+  ],
+  "work_completed": [
+    "Substituir a transação de release, tag e upload pela prova vinculada ao ticket e ao recibo. Os dois jobs têm somente leitura e preservam a aprovação do titular no ambiente protegido.",
+    "Conferir a geração do catálogo na origem oficial e verificar os bytes integrais da 2.0.2 antes de despachar a preparação. Recusar colisões, alterações de identidade e códigos interrompidos.",
+    "Registrar o destino exclusivo no ADR-0067. A admissão permanece ausente. Sem nova intenção ou autorização de publicação."
+  ],
+  "verification": [
+    {
+      "check": "Testes do coordenador e dos receptores",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "39 testes locais em tools/numa-return passaram. Cobrem admissão, promoção, transporte, interrupções e escopo do relatório."
+    },
+    {
+      "check": "Conferência entre controlador e job em bancada",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O resumo do job e a confirmação do controlador calcularam o mesmo digest para um ticket sintético e distinguiram seis variações. O APK público original de 49.494.643 bytes foi lido integralmente pelo transporte de teste."
+    }
+  ],
+  "known_issues": [
+    "A versão anterior do controlador não aceita esta definição. Os novos hashes precisam de revisão coordenada. Permanecem pendentes a leitura na origem, o piloto atualizado e a comprovação no aparelho."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar somente pelo verificador oficial. Manter a emissão fechada até a prova de importação real na VPS, a revisão conjunta e a rotação local. Exigir autorização final do titular sobre os bytes verificados."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/adr/0064-numa-validacao-artefato.md",
+    "docs/adr/0065-numa-rotacao-local.md",
+    "docs/governance/responses/DEC-0087.md",
+    "docs/governance/responses/DEC-0088.md",
+    "tools/numa-return/README.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "A revisão e as provas de bancada estão registradas neste handoff."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem transferência de credenciais ou aumento de escopo. A troca de canal requer aprovação dos bytes e continuidade da identidade."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "CI e execução local não demonstram atualização no aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution",
+      "control-plane",
+      "security"
+    ],
+    "reason": "Retira a publicação no GitHub e vincula a aprovação dos bytes à geração na origem HTTPS da Abi."
+  }
+}

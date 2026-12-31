@@ -2,6 +2,22 @@
 
 DEC-0083/ADR-0063 substituem os dois PRs de emissão e o disparo humano do ADR-0062. A aprovação de código e a autorização de uma publicação são distintas. A implantação começa **desabilitada**. Esta mudança não contém intenção, versão, chave, aprovação de publicação nem promoção de beta.
 
+## Preparar a origem HTTPS antes da primeira emissão
+
+O único destino deste protocolo é `https://abicruz.com.br/abi/urbe/current/`.
+O GitHub hospeda o código, os verificadores, o despacho e o aceite dos bytes.
+A escrita de tags, releases e APKs pelo receptor foi removida. As tags
+anteriores são históricas. Não apagar nem substituir a 2.0.2 para testar.
+
+Manter a admissão retirada e a assinatura delegada desligada durante a
+migração. Em janela própria, preparar a raiz de distribuição independente,
+o índice de controle, o catálogo e a verificação externa. Importar somente
+a 2.0.2 original, código 2000086, com os 49.494.643 bytes do SHA-256 fixado
+em `authorization.PREDECESSOR`, sem nova assinatura. O histórico preserva
+as duas interrupções. Exigir a geração 1 confirmada na VPS, retorno HTTPS
+externo e prova com o piloto atualizado do AbiHub antes de admitir a emissão.
+Nunca alterar o Caddy durante a rotação de custódia.
+
 ## Preparar uma vez, após integrar os dois lados
 
 1. Conferir os três hashes dos workflows com o controlador privado e os dois arquivos authorization.py byte a byte. GitHub Actions precisa retornar workflow_run_id na API 2026-03-10. Confirmar que o disparo pela credencial efêmera do coordenador produz o ator GitHub Actions 41898282. Nunca substituir o ator no registro.
@@ -14,10 +30,36 @@ DEC-0083/ADR-0063 substituem os dois PRs de emissão e o disparo humano do ADR-0
 - A alteração revista de fonte inclui docs/distribution/numa-next.json conforme authorization.intent. base é o primeiro pai da integração, mode é numa-delegated-build-v1, previous é o último recibo de publicação, versionCode decimal é o próximo, versionName cresce, notes são públicas, expires é Unix em até sete dias. Incluir environment_id numérico, assetlinks_sha256, transfer_certificate público DER em base64 e return_cert_sha256 do destinatário de custódia. Os perfis, pacote e signer são fixos. Uma main posterior invalida o pedido. Não adicionar intenção para testar.
 - O reconciliador consome a conclusão dos dois checks oficiais da main em qualquer ordem. Só despacha a preparação quando ambos passam. A conclusão do empacotamento aciona a validação privada do mesmo run, sem esperar o relógio. O agendamento recupera notificações perdidas. Uma única fila de despacho do Numa serializa os dois caminhos. A fila dos demais produtos ignora essas notificações.
 - Em workflow_run o título fixado pela definição carrega o ID de origem. O coordenador compara esse ID com o evento e consulta a execução no GitHub. O receptor e a custódia repetem a consulta. Exigir execução técnica original, mesmo repositório, arquivo, main, SHA, sucesso, compromisso do pai pelo ID do filho e digest da intenção. A preparação manual continua inelegível. Execução já existente, inclusive recusada ou com erro, não é repetida. Ausência de recibo, duplicidade, divergência de versão ou tag exige reconciliação.
-- O job review só lê e testa em privado. A Qnax assina uma vez sob lease, sem poder publicar. O resumo público mostra a versão, baseline, fonte, hashes, recibos, ambiente e prazo. Após o sucesso o titular confere esses dados no mesmo run e usa Review deployments uma vez. O job Publish exibe o hash aceito. A API precisa confirmar uma única aprovação para aquele ambiente e execução. Só esse job recebe contents:write, que abrange o repositório. Outro bilhete efêmero recebe os mesmos bytes sob CMS. Nenhum APK aberto é um artefato de Actions. Conferir o GET público e depois o AbiHub separadamente.
+- A nova intenção deve incluir também `previous_generation`, inteiro positivo
+  obtido do histórico verificado da VPS. A primeira passagem exige 1 e destina
+  a 2.0.3 à geração 2. O coordenador recusa tags e releases concorrentes.
+  Antes do build, lê o catálogo, calcula o SHA-256 do APK público anterior
+  e relê o catálogo. Conferir a franquia para esse GET e as demais provas
+  antes de admitir. O receptor revalida o catálogo durante os dois jobs.
+- Ambos os jobs da promoção têm somente leitura de conteúdo e Actions.
+  O assinador da Qnax opera uma vez sob concessão temporária, sem poder
+  publicar. O job `review` recebe o candidato em envelope CMS, confere
+  o APK e gera um relatório com a evidência, o hash do recibo, o hash
+  da decisão de validação e o tamanho assinado. O resumo inclui a versão,
+  o predecessor, a fonte, o destino, a geração, os hashes, o ambiente e o
+  prazo. Após o sucesso o titular usa Review deployments uma vez, nessa
+  execução. A API precisa confirmar a aprovação exclusiva do titular.
+- O job `Publish <sha256>` conserva o nome para a conferência independente.
+  Ele verifica novamente os mesmos bytes por outro bilhete e outro CMS.
+  A política `numa-direct-v1` autoriza exclusivamente o destino fixo.
+  Cada job descarta seus arquivos locais. Os três artefatos da promoção
+  são os dois destinatários públicos e o relatório. Nenhum contém APK.
+  O passo `Seal Qnax <sha256>` vincula o bilhete final, a política e o
+  relatório. A saída `verified-awaiting-qnax` comprova apenas a verificação.
+- O controlador privado precisa conferir a execução, a decisão e os recibos
+  antes da entrega ao publicador isolado. Só a VPS pode trocar a geração.
+  A testemunha externa deve confirmar o índice, o catálogo e o APK exato
+  por GET e o controlador deve registrar a nova publicação. Confirmar também
+  a oferta e a atualização pelo AbiHub. Uma troca sem confirmação exige
+  conciliação da mesma operação, sem nova assinatura.
 - Suspender retirando a admissão, cancelando a execução em curso, retirando a delegação e a oferta e fechando a rota. A remoção da variável não revoga sozinha um run iniciado. Conservar o histórico de recusa, autorização, rascunhos e recibos. Não repetir o disparo, a assinatura ou a publicação em caso ambíguo.
 
-Verificação local sem rede pela pasta dos helpers com `python3 -B -m unittest -v test_chain test_single test_job`. Não substitui a prova Android, o ambiente protegido nem a observação no serviço de custódia.
+Verificação local sem rede na pasta dos verificadores com `python3 -B -m unittest discover -v`. Não substitui a prova Android, o ambiente protegido nem a observação no serviço de custódia.
 
 ## Observador do laboratório
 

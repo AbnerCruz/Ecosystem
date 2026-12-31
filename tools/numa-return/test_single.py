@@ -13,7 +13,7 @@ class Flow(unittest.TestCase):
         self.sha="1"*40
         self.previous=dict(package=n.PACKAGE,signer_sha256=n.CERT,signed_sha256="b"*64,
                            versionName="1.0.0",versionCode="1")
-        self.i=dict(mode=a.MODE,base="2"*40,previous=self.previous,environment_id=a.ENV_ID,notes="Synthetic",
+        self.i=dict(mode=a.MODE,previous_generation=1,base="2"*40,previous=self.previous,environment_id=a.ENV_ID,notes="Synthetic",
                     versionName="1.0.1",versionCode="2",expires=int(time.time())+400,
                     transfer_certificate="YWJj",return_cert_sha256="c"*64,assetlinks_sha256="d"*64)
         self.digest=n.seal(self.i)
@@ -56,7 +56,8 @@ class Flow(unittest.TestCase):
         return self.api[path]
 
     def admit(self,report=None):
-        with patch.object(n.pull,"api",lambda path,t:self.get(path.removeprefix(a.REPO))):
+        with patch.object(n.pull,"api",lambda path,t:self.get(path.removeprefix(a.REPO))), \
+             patch.object(single.promotion,"channel",return_value=True):
             return single.admitted(self.env,None,report)
 
     def test_only_one_dispatch_per_stage(self):
@@ -66,15 +67,15 @@ class Flow(unittest.TestCase):
                 del self.rows[a.PROMOTE]
                 if parent==5:
                     del self.rows[a.BUILD]
-                name,inputs=dispatch.plan(self.get,self.sha,parent,self.digest,lambda *_:(None,None),"")
+                name,inputs=dispatch.plan(self.get,self.sha,parent,self.digest,lambda *_:True,"")
                 self.assertEqual((name,inputs["coordinator"]),(expected,str(parent)))
-            self.assertIsNone(dispatch.plan(self.get,self.sha,parent,self.digest,lambda *_:(None,None),""))
+            self.assertIsNone(dispatch.plan(self.get,self.sha,parent,self.digest,lambda *_:True,""))
             self.api[f"/actions/runs/{parent}"].update(status="completed",conclusion="success")
 
     def test_exact_click(self):
         _,fields,read=self.admit()
         self.assertFalse(read["allow_publication"])
-        report=dict(receipt_sha256="7"*64,validation=n.seal(read),
+        report=dict(signed_size=123,receipt_sha256="7"*64,validation=n.seal(read),
              evidence=a.artifact(fields,self.previous,"8"*64,"a"*64))
         with self.assertRaises(ValueError):
             self.admit(report)
