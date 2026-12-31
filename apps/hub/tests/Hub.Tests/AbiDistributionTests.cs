@@ -21,6 +21,8 @@ public sealed class AbiDistributionTests
     static readonly string Fingerprint = new('a', 64);
     static CancellationToken T => TestContext.Current.CancellationToken;
 
+    static string RecoveryPackage => AbiDistribution.Recoveries!.Values.Single(r => r.Decision == "DEC-0088").PackageId;
+
     [Theory]
     [InlineData(2000085, "2.0.2", false)]
     [InlineData(2000086, "2.0.2", true)]
@@ -34,25 +36,25 @@ public sealed class AbiDistributionTests
     public void RecoveryCodesAreBoundToTheirRelease(long code, string version, bool eligible)
     {
         const string anchor = "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe";
-        Assert.Equal(eligible, AbiDistribution.PublishedLine("urbe", code, version, 49494643, code == 2000086 ? anchor : Digest));
-        Assert.False(AbiDistribution.PublishedLine("urbe", 2000086, "2.0.2", 49494643, Digest));
-        Assert.False(AbiDistribution.PublishedLine("urbe", 2000086, "2.0.2", 1, anchor));
+        Assert.Equal(eligible, AbiDistribution.PublishedLine(RecoveryPackage, code, version, 49494643, code == 2000086 ? anchor : Digest));
+        Assert.False(AbiDistribution.PublishedLine(RecoveryPackage, 2000086, "2.0.2", 49494643, Digest));
+        Assert.False(AbiDistribution.PublishedLine(RecoveryPackage, 2000086, "2.0.2", 1, anchor));
         Assert.True(AbiDistribution.PublishedLine(Product, code, version, 1, Digest));
     }
 
     [Theory]
     [InlineData(2000087)]
     [InlineData(2000088)]
-    public void LegacySelectionAlsoRejectsAnInterruptedNuma(long code)
+    public void LegacySelectionAlsoRejectsAnInterruptedPackage(long code)
     {
-        const string package = "com.abicruz.numa";
-        const string prefix = "urbe-account-v";
+        var package = RecoveryPackage;
+        const string prefix = "demo-account-v";
         var tag = prefix + "2.0.3";
-        var pin = new AndroidProductTrust("urbe", package, Repo.FullName, prefix, Fingerprint, "DEC-9000", "", "fixture", false);
+        var pin = new AndroidProductTrust(Product, package, Repo.FullName, prefix, Fingerprint, "DEC-9000", "", "fixture", false);
         pin = pin with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(pin) };
         var releases = "https://github.com/" + Repo.FullName + "/releases";
         var asset = new ReleaseAssetInfo("Numa-signed.apk", releases + "/download/" + tag + "/Numa-signed.apk", Bytes.Length, Digest);
-        var choice = new ArtifactChoice("urbe", "Numa", new(Repo, releases, prefix), tag, asset, false);
+        var choice = new ArtifactChoice(Product, "Demo", new(Repo, releases, prefix), tag, asset, false);
         var apk = new AndroidPackageEvidence(package, code, "2.0.3", [Fingerprint]);
         Assert.True(InstallationPolicy.Evaluate(pin, choice, apk with { VersionCode = 2000089 }, null, true).Allowed);
         Assert.False(InstallationPolicy.Evaluate(pin, choice, apk, null, true).Allowed);
@@ -136,10 +138,10 @@ public sealed class AbiDistributionTests
                     product = Actual?.ProductId ?? Product,
                     package = Actual?.PackageId ?? Package,
                     certificate = Actual?.CertificateSha256.ToLowerInvariant() ?? Fingerprint,
-                    version = Actual?.ProductId == "urbe" ? "2.0.3" : "1.2.3",
+                    version = Actual?.PackageId == RecoveryPackage ? "2.0.3" : "1.2.3",
                     sha256 = Digest,
                     size = Bytes.Length,
-                    code = Actual?.ProductId == "urbe"
+                    code = Actual?.PackageId == RecoveryPackage
                         ? Mode switch { "interrupted1" => 2000087, "interrupted2" => 2000088, _ => 2000089 }
                         : Mode == "small" ? 9 : 10,
                     generation = Mode == "changed" ? 2 : 1

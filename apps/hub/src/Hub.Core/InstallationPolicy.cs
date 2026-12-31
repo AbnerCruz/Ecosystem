@@ -122,8 +122,8 @@ public static class InstallationPolicy
             return Denied("APK não pertence ao Product/canal aprovado.");
         if (candidate is null || !TrustedPackage(trust, candidate))
             return Denied("Identidade, versão ou assinatura do APK não corresponde à aprovação.");
-        if (candidate.PackageId == "com.abicruz.numa" && candidate.VersionCode is 2000087 or 2000088)
-            return Denied("Esta emissão do Numa foi interrompida. Escolha uma versão publicada.");
+        if (AbiDistribution.Interrupted(candidate.PackageId, candidate.VersionCode))
+            return Denied("Emissão sem autorização de instalação. Escolha uma versão publicada.");
         if (choice.Asset.Route is { } route && (trust != route.Pin || candidate.VersionCode != choice.Asset.DirectCode ||
             choice.Tag != trust.TagPrefix + candidate.VersionName))
             return Denied("APK não corresponde à identidade e à versão do catálogo atual.");

@@ -21,7 +21,7 @@ internal sealed record AbiRoute(AndroidProductTrust Pin, long Minimum, HttpClien
             a.Name == hash + ".apk" && a.Url == Root + a.Name &&
             choice.Tag.StartsWith(Pin.TagPrefix, StringComparison.Ordinal) &&
             AbiDistribution.VersionOk(choice.Tag[Pin.TagPrefix.Length..]) &&
-            AbiDistribution.PublishedLine(Pin.ProductId, code, choice.Tag[Pin.TagPrefix.Length..], a.Size, hash);
+            AbiDistribution.PublishedLine(Pin.PackageId, code, choice.Tag[Pin.TagPrefix.Length..], a.Size, hash);
     }
 }
 
@@ -84,18 +84,42 @@ public sealed class AbiDistribution
     internal static bool Digest(string s) => Regex.IsMatch(s, @"\A[a-f0-9]{64}\z") && s.Any(c => c != '0');
     internal static bool VersionOk(string s) => Regex.IsMatch(s, @"\A(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}\z");
 
-    // DEC-0088. Both interrupted codes stay unavailable even on a fresh installation.
-    internal static bool PublishedLine(string product, long code, string version, long size, string digest)
+    // Local recovery intervals can only restrict an otherwise approved identity.
+    internal sealed record Recovery(string Decision, string PackageId, long PriorCode, string PriorVersion,
+        long PriorSize, string PriorSha256, long NextCode, string NextVersion);
+    internal static readonly IReadOnlyDictionary<string, Recovery>? Recoveries = LoadRecoveries();
+
+    static IReadOnlyDictionary<string, Recovery>? LoadRecoveries()
     {
-        if (product != "urbe") return true;
-        const string anchor = "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe";
-        if (digest == anchor) return code == 2000086 && version == "2.0.2" && size == 49494643;
-        return code switch
+        try
         {
-            2000089 => version == "2.0.3",
-            > 2000089 => Version.TryParse(version, out var parsed) && parsed > new Version(2, 0, 3),
-            _ => false
-        };
+            using var stream = typeof(AbiDistribution).Assembly.GetManifestResourceStream("Hub.Recovery.json");
+            using var pins = typeof(AbiDistribution).Assembly.GetManifestResourceStream("Hub.ApprovedProducts.json");
+            if (stream is null || pins is null) return null;
+            using var doc = JsonDocument.Parse(stream, Strict);
+            var items = doc.RootElement.Deserialize<Recovery[]>();
+            var known = JsonSerializer.Deserialize<AndroidProductTrust[]>(pins);
+            if (items is not { Length: > 0 } || known is null || items.Any(r =>
+                known.Count(p => p.PackageId == r.PackageId && !p.PublicDevelopmentKey) != 1 ||
+                string.IsNullOrWhiteSpace(r.Decision) || r.PriorSize <= 0 || !Digest(r.PriorSha256) ||
+                r.PriorCode <= 0 || r.PriorCode >= r.NextCode || r.NextCode > 2100000000 ||
+                !VersionOk(r.PriorVersion) || !VersionOk(r.NextVersion) ||
+                Version.Parse(r.PriorVersion) >= Version.Parse(r.NextVersion))) return null;
+            return items.ToDictionary(r => r.PackageId, StringComparer.Ordinal);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return null; }
+    }
+
+    internal static bool Interrupted(string package, long code) =>
+        Recoveries is null || Recoveries.TryGetValue(package, out var r) && code > r.PriorCode && code < r.NextCode;
+
+    internal static bool PublishedLine(string package, long code, string version, long size, string digest)
+    {
+        if (Recoveries is null) return false;
+        if (!Recoveries.TryGetValue(package, out var r)) return true;
+        if (digest == r.PriorSha256) return code == r.PriorCode && version == r.PriorVersion && size == r.PriorSize;
+        if (code == r.NextCode) return version == r.NextVersion;
+        return code > r.NextCode && Version.TryParse(version, out var parsed) && parsed > Version.Parse(r.NextVersion);
     }
 
     internal static bool DirectResponse(HttpResponseMessage response, string url, string mediaType)
@@ -273,7 +297,7 @@ public sealed class AbiDistribution
                 Text(m, "certificate") != InstallationPolicy.NormalizeFingerprint(pin.CertificateSha256).ToLowerInvariant() ||
                 !Digest(hash) || !VersionOk(version) || size is <= 0 or > ArtifactDownloader.DefaultMaxBytes ||
                 generation <= 0 || code < route.Minimum || code > 2100000000 ||
-                !PublishedLine(pin.ProductId, code, version, size, hash)) return null;
+                !PublishedLine(pin.PackageId, code, version, size, hash)) return null;
             var apk = new ReleaseAssetInfo(hash + ".apk", route.Root + hash + ".apk", size, hash)
             { DirectCode = code, DirectGeneration = generation, Route = route };
             lock (_clock)

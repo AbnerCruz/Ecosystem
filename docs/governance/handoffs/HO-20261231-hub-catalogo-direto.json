@@ -27,12 +27,14 @@
     "apps/hub/src/Hub.Core/HubScreen.cs",
     "apps/hub/src/Hub.Core/InstallationPolicy.cs",
     "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
+    "docs/architecture/hub-android-recovery.json",
     "docs/governance/handoffs/HO-20261231-hub-catalogo-direto.json"
   ],
   "work_completed": [
     "Preparar a leitura HTTPS dos documentos de controle e dos catálogos por produto para o piloto App Link. A seleção de produtos no binário continua vazia. O canal público permanece intacto.",
     "Revalidar a seleção após a permissão de notificação e antes de baixar. Conferir a identidade, o código Android, a versão e a oferta também antes de instalar. Avisar sobre atualizações ao abrir ou retomar a biblioteca.",
-    "Exigir respostas diretas sem cache, tamanho declarado e MIME por tipo. Fixar o predecessor na distribuição do Numa e recusar as emissões interrompidas da DEC-0088 inclusive no instalador legado."
+    "Exigir respostas diretas sem cache, tamanho declarado e MIME por tipo. Fixar o predecessor na distribuição do Numa e recusar as emissões interrompidas da DEC-0088 inclusive no instalador legado.",
+    "Descrever a janela de recuperação em dados de arquitetura incorporados ao piloto. Os intervalos só restringem identidades com custódia já aprovadas, sem dependência entre produtos."
   ],
   "verification": [
     {
