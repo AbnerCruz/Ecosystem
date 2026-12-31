@@ -114,6 +114,12 @@ internal sealed partial class Fixture
             Check(Available(),"zero restored");
             Check(calls==0 && Queued==0,"no implicit dispatch");
             void Ask(string body)=>db.RequestReplyV1(me,profile,body,Guid.NewGuid().ToString("N"),CheckSession);
+            foreach(var invalid in new[]{new string('x',6001),new string('ç',5000),"<|im_start|>","<ThInK>","x\0y"})
+            {
+                try { Ask(invalid); throw new Exception("impossible engine request accepted"); }
+                catch(Institution.Core.DomainException e) when(e.Code=="invalid_argument") {}
+            }
+            Check(Queued==0 && calls==0 && Available(),"invalid prompts never queue or suspend the provider");
             using var worker=new Worker(db,"unix-test");
             Ask("first");
             await worker.DrainAsync();

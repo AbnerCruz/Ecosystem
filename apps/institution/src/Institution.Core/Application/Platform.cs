@@ -356,6 +356,11 @@ public sealed partial class Platform
                             return ctx.ExplicitReply ? ReplyReceipt(ctx,receipt,saved) : receipt;
                         }
                     }
+                    // Preserve prior receipts. Refuse impossible new requests before a message,
+                    // a job or a token reservation can be created for the local Qwen engine.
+                    if (replyRequest is { UnixSocket: not null, Model: "Qwen3-0.6B-Q8_0" } unix &&
+                        !ChatCompletionsAdapter.FitsUnixReply(unix.Model, J.Req(clean, "body"), unix.MaxOutputTokens))
+                        throw new DomainException("invalid_argument", "Input outside the local reply contract");
                     // R49: consume the single-use approval in this same IMMEDIATE transaction before the effect.
                     if (approvalId != null) ConsumeApproval(c, tx, actor, name, clean, approvalId);
                     var delivery = workerMission && name=="missions.submit" && LocalMissions!=null

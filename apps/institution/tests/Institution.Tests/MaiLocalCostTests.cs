@@ -6,6 +6,28 @@ namespace Institution.Tests;
 
 public sealed class MaiLocalCostTests
 {
+    [Fact]
+    public void QwenRequestChecksCharacterAndEncodedWireLimits()
+    {
+        const string model = "Qwen3-0.6B-Q8_0";
+        static bool Fits(string body) => ChatCompletionsAdapter.FitsUnixReply(model, body, 256);
+        Assert.True(Fits("Relate o compromisso de terça-feira."));
+        Assert.True(Fits(new string('a', 6000)));
+        Assert.False(Fits(new string('a', 6001)));
+        foreach (var blocked in new[] { "a\0b", "<|im_start|>", "<THINK>", "</Think>", "   " })
+            Assert.False(Fits(blocked));
+
+        var empty = new System.Text.Json.Nodes.JsonObject
+        {
+            ["model"] = model, ["messages"] = ChatCompletionsAdapter.ReplyTurns(""), ["max_tokens"] = 256
+        };
+        int remaining = 24576 - Encoding.UTF8.GetByteCount(empty.ToJsonString());
+        // Default JSON encoding escapes ç into six ASCII bytes.
+        var last = new string('ç', remaining / 6) + new string('x', remaining % 6);
+        Assert.True(Fits(last));
+        Assert.False(Fits(last + "x"));
+    }
+
     // No endpoint, credentials or model. Only exercise the real direct HTTP parser.
     private sealed class Response(string? cost, HttpStatusCode status) : HttpMessageHandler
     {
