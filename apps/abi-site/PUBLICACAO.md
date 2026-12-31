@@ -158,8 +158,18 @@ retirada. A página sem download não anuncia versão.
   as mesmas linhas de sucesso. Alterar o APK ou o verificador exige nova prova.
   Preparar a transição da bancada e do receptor em conjunto. Um recibo da
   sonda anterior não autoriza revalidação nem restauração com a nova revisão.
-  Sem restauração aprovada, uma falha na leitura externa após a troca pode
-  deixar o site sem download. Preservar o histórico e as decisões originais.
+  Antes de substituir um APK aprovado, o receptor confere também a revisão
+  da sonda registrada para o APK ativo. Se divergir, a troca para antes de
+  alterar a árvore pública. Conferir a evidência autenticada, sem inferir a
+  sonda pela data do APK ou pelo commit que o compilou. Se a prova vigente
+  já usa a mesma sonda, preservá-la. Caso contrário, preparar a prova atual
+  dos mesmos bytes e obter decisão do operador para o retorno. Preservar o
+  histórico, as decisões originais e o cursor de versões. Não reenviar a
+  versão anterior como atualização nem substituir o hash em recibo antigo.
+
+  O retorno ainda depende da aprovação vigente e da confirmação externa.
+  Se a decisão mudar ou a leitura falhar durante a recuperação, a página
+  pode ficar sem download. A retirada por revogação explícita continua ativa.
 
 ## Consumir notificações de aprovação
 
