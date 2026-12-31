@@ -114,17 +114,37 @@ jobs:
           sleep 40
           adb install Hub-check.apk
           adb install Numa-check.apk
+          set -E
+          trap 'echo "failure at line $LINENO"; adb shell dumpsys activity exit-info com.abicruz.numa | grep -E "reason=|subreason=" | head -5 || true' ERR
           verify_app() {
             local pkg=$1 file=$2 code=$3 path launcher start pid
+            echo "Inspecting $pkg $code"
             path=$(adb shell pm path "$pkg" | tr -d '\r')
             [[ "$path" =~ ^package:/data/app/[[:alnum:]_./~+=-]+/base\.apk$ ]]
-            test "$(adb exec-out cat "${path#package:}" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$file" | cut -d' ' -f1)"
+            test "$(adb shell sha256sum "${path#package:}" | cut -d' ' -f1)" = "$(sha256sum "$file" | cut -d' ' -f1)"
             adb shell dumpsys package "$pkg" > "$RUNNER_TEMP/pkg-info"
             grep -Eq "versionCode=$code([[:space:]]|$)" "$RUNNER_TEMP/pkg-info"
+            echo "PASS installed digest and code $pkg"
             launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
             [[ "$launcher" == "$pkg/"* ]]
+            echo "PASS resolve $launcher"
             adb shell am force-stop "$pkg"
             start=$(timeout 90 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r')
+            grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' <<<"$start"
+            if grep -Fxq "Status: timeout" <<<"$start"; then
+              echo "Android timed out waiting for first frame. Observe the same process for 60s before a second cold start."
+              pid=$(adb shell pidof "$pkg")
+              [[ "$pid" =~ ^[1-9][0-9]*$ ]]
+              sleep 60
+              test "$(adb shell pidof "$pkg")" = "$pid"
+              adb shell dumpsys activity activities > "$RUNNER_TEMP/initial"
+              grep -E '(mResumedActivity|topResumedActivity|ResumedActivity):' "$RUNNER_TEMP/initial" | grep -F "$pkg/"
+              adb shell dumpsys window > "$RUNNER_TEMP/focus"
+              grep 'mCurrentFocus=' "$RUNNER_TEMP/focus" | grep -F "$pkg/"
+              adb shell am force-stop "$pkg"
+              start=$(timeout 90 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r')
+              grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' <<<"$start"
+            fi
             grep -Fx 'Status: ok' <<<"$start"
             grep -Fx 'LaunchState: COLD' <<<"$start"
             pid=$(adb shell pidof "$pkg")
