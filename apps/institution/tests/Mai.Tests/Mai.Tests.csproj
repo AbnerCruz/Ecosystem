@@ -26,6 +26,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="../../src/Institution.Server/FinalReceiptHandler.cs" Link="FinalReceiptHandler.cs" />
+    <Compile Include="../../src/Institution.Server/MessagesListener.cs" Link="MessagesListener.cs" />
     <Compile Include="../../src/Institution.Server/MaiReplyHttp.cs" Link="MaiReplyHttp.cs" />
     <Compile Include="../../src/Institution.Server/ContextQuery.cs" Link="ContextQuery.cs" />
     <Compile Include="../../src/Institution.Server/DirectoryPages.cs" Link="DirectoryPages.cs" />

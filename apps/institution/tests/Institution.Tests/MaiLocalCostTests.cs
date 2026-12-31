@@ -50,4 +50,95 @@ public sealed class MaiLocalCostTests
         Assert.Empty(billed.Message);
         Assert.Null((await Read(null, local:false)).ReportedCost);
     }
+
+    private sealed class Transport(HttpResponseMessage reply) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            => Task.FromResult(reply);
+    }
+
+    private sealed class DeferredBody(byte[]? bytes = null, bool stall = false) : HttpContent
+    {
+        public int Reads { get; private set; }
+        protected override bool TryComputeLength(out long length) { length = 0; return false; }
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => SerializeToStreamAsync(stream, context, CancellationToken.None);
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken ct)
+        {
+            Reads++;
+            if (stall) await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            if (bytes != null) await stream.WriteAsync(bytes, ct);
+            else throw new IOException("broken body");
+        }
+    }
+
+    private static async Task<ModelReply> Dispatch(int status, HttpContent content, string? retry = null, bool unix = true)
+    {
+        using var response = new HttpResponseMessage((HttpStatusCode)status) { Content = content };
+        if (retry != null) response.Headers.TryAddWithoutValidation("Retry-After", retry);
+        using var http = new HttpClient(new Transport(response)) { Timeout = TimeSpan.FromMilliseconds(300) };
+        var endpoint = unix ? "http://127.0.0.1:0/v1" : "http://127.0.0.1:9000/v1";
+        var adapter = new ChatCompletionsAdapter(http, endpoint, null, false) { DirectLocal = true };
+        return await adapter.CompleteAsync("Qwen3-0.6B-Q8_0", new(), null, 256, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(3));
+    }
+
+    private static Task<ProviderException> Failure(int status, HttpContent content, string? retry = null, bool unix = true)
+        => Assert.ThrowsAsync<ProviderException>(() => Dispatch(status, content, retry, unix));
+
+    [Fact]
+    public async Task PaymentRequiredIsDecidedBeforeTheBody()
+    {
+        foreach (var unix in new[] { true, false })
+        {
+            var body = new DeferredBody();
+            Assert.Equal(ProviderFailure.NoCredits, (await Failure(402, body, unix: unix)).Kind);
+            Assert.Equal(0, body.Reads);
+        }
+    }
+
+    [Fact]
+    public async Task UnreadableOrUnboundedLocalRepliesSuspendProvider()
+    {
+        foreach (var body in new HttpContent[] { new DeferredBody(), new DeferredBody(stall:true), new ByteArrayContent([255]) })
+            Assert.Equal(ProviderFailure.CostUnverified, (await Failure(200, body)).Kind);
+    }
+
+    [Fact]
+    public async Task RejectOversizedValidJsonEvenWithoutContentLength()
+    {
+        const string json = """
+            {"model":"Qwen3-0.6B-Q8_0","usage":{"cost":0},"choices":[{"message":{"role":"assistant","content":"ok"}}]}
+            """;
+        foreach (var unix in new[] { true, false })
+        {
+            int limit = (unix ? 64 : 640) * 1024;
+            var atLimit = new DeferredBody(Encoding.UTF8.GetBytes(json.PadRight(limit)));
+            Assert.Equal("ok", (await Dispatch(200, atLimit, unix: unix)).Message["content"]?.ToString());
+            var oversized = Encoding.UTF8.GetBytes(json.PadRight(limit + 1));
+            foreach (var body in new HttpContent[] { new DeferredBody(oversized), new ByteArrayContent(oversized) })
+                Assert.Equal(ProviderFailure.CostUnverified, (await Failure(200, body, unix: unix)).Kind);
+        }
+    }
+
+    [Fact]
+    public async Task RetryOnlyRecognizedEmptyRefusals()
+    {
+        static HttpContent Empty() => new DeferredBody([]);
+        var busy = await Failure(429, Empty(), "5");
+        Assert.Equal(ProviderFailure.RateLimited, busy.Kind);
+        Assert.Equal(TimeSpan.FromSeconds(5), busy.RetryAfter);
+        Assert.Equal(ProviderFailure.UnknownOutcome, (await Failure(429, Empty())).Kind);
+        Assert.Equal(ProviderFailure.UnknownOutcome, (await Failure(429, Empty(), "65")).Kind);
+        Assert.Equal(ProviderFailure.UnknownOutcome, (await Failure(429, Empty(), "05")).Kind);
+        Assert.Equal(ProviderFailure.UnknownOutcome, (await Failure(503, Empty(), "5")).Kind);
+        var legacy = await Failure(429, Empty(), "65", unix:false);
+        Assert.Equal(ProviderFailure.RateLimited, legacy.Kind);
+        Assert.Equal(TimeSpan.FromSeconds(65), legacy.RetryAfter);
+        Assert.Equal(ProviderFailure.Transient, (await Failure(503, Empty(), unix:false)).Kind);
+        foreach (int code in new[]{429, 503})
+            foreach (bool unix in new[]{true, false})
+                Assert.Equal(ProviderFailure.CostUnverified,
+                    (await Failure(code, new StringContent("""{"usage":{"cost":1}}"""), "5", unix)).Kind);
+    }
 }

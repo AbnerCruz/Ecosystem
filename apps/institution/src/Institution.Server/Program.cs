@@ -81,7 +81,7 @@ if (cli.Has("--messages-profile"))
 }
 
 var builder = WebApplication.CreateSlimBuilder();
-if (isolated) builder.WebHost.ConfigureKestrel(options => options.ListenUnixSocket(socket!));
+if (isolated) MessagesListener.Configure(builder, socket!);
 else builder.WebHost.UseUrls(urls.Split(';'));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.AddSingleton(platform);

@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
+using System.Net;
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Connections;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Institution.Core.Runtime;
@@ -10,6 +14,50 @@ using Institution.Server;
 
 internal sealed partial class Fixture
 {
+    // Record Kestrel's actual bind decisions without opening any sockets.
+    private sealed class ListenerCapture : IConnectionListenerFactory
+    {
+        internal List<EndPoint> Endpoints { get; } = [];
+        public ValueTask<IConnectionListener> BindAsync(EndPoint endpoint, CancellationToken ct = default)
+        {
+            Endpoints.Add(endpoint);
+            return ValueTask.FromResult<IConnectionListener>(new Listener(endpoint));
+        }
+        private sealed class Listener(EndPoint endpoint) : IConnectionListener
+        {
+            public EndPoint EndPoint { get; } = endpoint;
+            public ValueTask<ConnectionContext?> AcceptAsync(CancellationToken ct = default)
+                => ValueTask.FromResult<ConnectionContext?>(null);
+            public ValueTask UnbindAsync(CancellationToken ct = default) => ValueTask.CompletedTask;
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    private static async Task CheckIsolatedListener()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        const string path = "/run/mai/listener-check.sock";
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Configuration["Kestrel:Endpoints:Unexpected:Url"] = "http://127.0.0.1:0";
+        builder.Configuration["urls"] = "http://127.0.0.1:9876";
+        builder.Configuration["preferHostingUrls"] = "true";
+        builder.Configuration["http_ports"] = "9999";
+        MessagesListener.Configure(builder, path);
+        builder.Logging.ClearProviders();
+        builder.Services.RemoveAll<IConnectionListenerFactory>();
+        builder.Services.RemoveAll<IMultiplexedConnectionListenerFactory>();
+        var capture = new ListenerCapture();
+        builder.Services.AddSingleton<IConnectionListenerFactory>(capture);
+        await using var app = builder.Build();
+        await app.StartAsync();
+        try
+        {
+            Check(capture.Endpoints is [UnixDomainSocketEndPoint ep] && ep.ToString() == path,
+                "isolated Messages must only bind the approved Unix socket");
+        }
+        finally { await app.StopAsync(); }
+    }
+
     internal async Task CheckUnixPolicy()
     {
         if(!OperatingSystem.IsLinux()) { Console.WriteLine("SKIP Linux-only Unix policy"); return; }
@@ -19,9 +67,8 @@ internal sealed partial class Fixture
             var path=Path.Combine(root.FullName,"mai-inference.sock");
             // Scripted protocol fixture only. Do not accept URL configuration or bind a TCP port.
             var builder=WebApplication.CreateSlimBuilder();
-            builder.Configuration.Sources.Clear();
+            MessagesListener.Configure(builder,path);
             builder.Logging.ClearProviders();
-            builder.WebHost.ConfigureKestrel(server=>server.ListenUnixSocket(path));
             await using var host=builder.Build();
             int calls=0;
             host.MapPost("/v1/chat/completions",async (HttpRequest request)=>{

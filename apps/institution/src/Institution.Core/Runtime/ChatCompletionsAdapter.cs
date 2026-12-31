@@ -89,9 +89,13 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         var sw = Stopwatch.StartNew();
         using var resp = await Send(Req(HttpMethod.Post, "/chat/completions", body), ct, sent: true);
         string text;
-        try { text = await resp.Content.ReadAsStringAsync(ct); }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        { throw new ProviderException(ProviderFailure.UnknownOutcome, "Response lost after the request was sent: " + ex.Message); }
+        if (DirectLocal) text = await ReadLocalBody(resp.Content, ct);
+        else
+        {
+            try { text = await resp.Content.ReadAsStringAsync(ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            { throw new ProviderException(ProviderFailure.UnknownOutcome, "Response lost after the request was sent: " + ex.Message); }
+        }
         JsonObject j;
         try
         {
@@ -141,10 +145,34 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         return new ModelReply(msg, usage?["prompt_tokens"]?.GetValue<long>(), usage?["completion_tokens"]?.GetValue<long>(), cost, choice["finish_reason"]?.ToString(), j["model"]?.ToString(), sw.ElapsedMilliseconds);
     }
 
+    // ResponseHeadersRead ends the HttpClient timeout at the headers. Bound
+    // the remaining read independently, also for chunked or truncated replies.
+    private async Task<string> ReadLocalBody(HttpContent content, CancellationToken ct, bool emptyOnly = false)
+    {
+        int limit = emptyOnly ? 1 : _base == Platform.UnixReplyOrigin ? 64 * 1024 : 640 * 1024;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var timeout = TimeSpan.FromSeconds(5);
+        deadline.CancelAfter(_http.Timeout > TimeSpan.Zero && _http.Timeout < timeout ? _http.Timeout : timeout);
+        try
+        {
+            var length = content.Headers.ContentLength;
+            if (length > limit || content.Headers.ContentEncoding.Count != 0) throw new InvalidDataException();
+            await content.LoadIntoBufferAsync(limit, deadline.Token);
+            var bytes = await content.ReadAsByteArrayAsync(deadline.Token);
+            if (bytes.Length > limit || (length != null && length != bytes.Length) || (emptyOnly && bytes.Length != 0))
+                throw new InvalidDataException();
+            return new UTF8Encoding(false, true).GetString(bytes);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        { throw new ProviderException(ProviderFailure.CostUnverified, "Unverified local response"); }
+    }
+
     private async Task<HttpResponseMessage> Send(HttpRequestMessage req, CancellationToken ct, bool sent)
     {
         HttpResponseMessage resp;
-        try { resp = await _http.SendAsync(req, ct); }
+        var completion = DirectLocal && sent ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead;
+        try { resp = await _http.SendAsync(req, completion, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (TaskCanceledException) { throw new ProviderException(sent ? ProviderFailure.UnknownOutcome : ProviderFailure.Transient, "Provider timeout"); }
         catch (HttpRequestException ex) when (DirectLocal)
@@ -159,12 +187,20 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         {
             using (resp)
             {
+                // PaymentRequired is definitive even if the body never arrives.
+                if (resp.StatusCode == HttpStatusCode.PaymentRequired)
+                    throw new ProviderException(ProviderFailure.NoCredits, "Local HTTP 402");
+                if (sent) await ReadLocalBody(resp.Content, ct, emptyOnly: true);
+                // The reviewed Unix engine rejects a full queue before inference
+                // with an empty 429 and exactly Retry-After: 5. It never emits 503.
+                bool unix = _base == Platform.UnixReplyOrigin;
                 var failure = resp.StatusCode switch
                 {
-                    HttpStatusCode.TooManyRequests => ProviderFailure.RateLimited,
-                    HttpStatusCode.ServiceUnavailable => ProviderFailure.Transient,
+                    HttpStatusCode.TooManyRequests when !unix ||
+                        (resp.Headers.NonValidated.TryGetValues("Retry-After", out var delays) && delays.SequenceEqual(["5"]))
+                        => ProviderFailure.RateLimited,
+                    HttpStatusCode.ServiceUnavailable when !unix => ProviderFailure.Transient,
                     HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => ProviderFailure.Auth,
-                    HttpStatusCode.PaymentRequired => ProviderFailure.NoCredits,
                     _ => ProviderFailure.UnknownOutcome
                 };
                 var retryHeader = resp.Headers.RetryAfter;

@@ -43,7 +43,8 @@ public sealed partial class Platform
         // URL, environment variable or redirect. Do not reuse a stale connection.
         var handler=new SocketsHttpHandler
         {
-            UseProxy=false,UseCookies=false,AllowAutoRedirect=false,PooledConnectionLifetime=TimeSpan.Zero,
+            UseProxy=false,UseCookies=false,AllowAutoRedirect=false,MaxResponseDrainSize=0,
+            PooledConnectionLifetime=TimeSpan.Zero,
             ConnectCallback=async (context,ct)=>{
                 if(context.InitialRequestMessage.Method!=HttpMethod.Post ||
                    context.InitialRequestMessage.RequestUri?.AbsoluteUri!=UnixReplyOrigin+"/chat/completions" ||

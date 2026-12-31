@@ -119,6 +119,7 @@ internal sealed partial class Fixture
 
     internal async Task CheckMaiReplyHttp(IRefreshTokenStore store,string? socket=null)
     {
+        if (socket == null) await CheckIsolatedListener();
         var profile=PrepareHttpReply(socket);
         using var identity=new Identity(Instance,store,Browser,this);
         var inbox=await identity.ConnectAsync(true,default);

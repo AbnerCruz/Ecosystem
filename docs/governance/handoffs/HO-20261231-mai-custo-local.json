@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261231-mai-custo-local",
   "category": "HANDOFF",
-  "timestamp": "2026-12-31T04:00:17Z",
+  "timestamp": "2026-12-31T04:19:52Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -20,7 +20,10 @@
     "apps/institution/src/Institution.Core/Application/UnixReply.cs",
     "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
     "apps/institution/src/Institution.Core/Runtime/ChatCompletionsAdapter.cs",
+    "apps/institution/src/Institution.Server/MessagesListener.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
     "apps/institution/tests/Institution.Tests/MaiLocalCostTests.cs",
+    "apps/institution/tests/Mai.Tests/Mai.Tests.csproj",
     "apps/institution/tests/Mai.Tests/MaiReplyHttpChecks.cs",
     "apps/institution/tests/Mai.Tests/UnixPolicy.cs",
     "docs/governance/handoffs/HO-20261231-mai-custo-local.json"
@@ -28,7 +31,8 @@
   "work_completed": [
     "Restringir o adaptador local a custo decimal explícito e igual a zero. Impedir valores positivos que arredondariam para zero, campos ausentes, duplicados, negativos ou em texto.",
     "Preservar o bloqueio no histórico da Mai para custo positivo, valor sem comprovação e HTTP 402, inclusive ao reabrir e ao processar tarefas já enfileiradas. Distinguir bloqueio de valor monetário conhecido.",
-    "Alinhar o limite de resposta por socket Unix a 1–256 tokens. A configuração do fornecedor de serviço não é alterada. A compilação Android permanece separada da distribuição."
+    "Alinhar o limite de resposta por socket Unix a 1–256 tokens. A configuração do fornecedor de serviço não é alterada. A compilação Android permanece separada da distribuição.",
+    "Limitar a entrada de Mensagens a um socket Unix no modo isolado, sem herdar endpoints do ambiente. Preservar saída da Conta Abi por HTTPS. Tratar HTTP 402 nos cabeçalhos, limitar tempo e tamanho das respostas e repetir apenas a recusa prévia conhecida para o motor Unix."
   ],
   "verification": [
     {
@@ -42,6 +46,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Compilação e provas --mai-reply-cost, --mai-reply-http, --mai-reply-ui e --start passaram. Provedores de teste e SQLite. Inclui reinício e fila após HTTP 402."
+    },
+    {
+      "check": "Recusas HTTP e seleção de endpoints",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Reprodução negativa seguida de cinco verificações de adaptador, dois cenários com SQLite e compilação local sem avisos do servidor e da suíte portátil. A seleção do Kestrel foi capturada em memória. A execução no host real é pendente."
     }
   ],
   "known_issues": [
