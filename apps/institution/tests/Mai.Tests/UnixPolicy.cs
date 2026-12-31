@@ -50,6 +50,8 @@ internal sealed partial class Fixture
             Reject(()=>New().BindLoopbackReply(profile,()=>true));
             Reject(()=>New().BindMessageWorker(profile with { BaseUrl=Endpoint },()=>true,localText));
             Reject(()=>New().BindUnixReply(profile with { BaseUrl=Endpoint },()=>true));
+            Reject(()=>New().BindUnixReply(profile with { MaxOutputTokens=257 },()=>true));
+            Reject(()=>New().BindUnixReply(profile with { MaxOutputTokens=0 },()=>true));
             Reject(()=>New().BindUnixReply(profile with { UnixSocket=null },()=>true));
             Reject(()=>New().BindUnixReply(profile with { UnixSocket=path.Replace("mai-inference.sock","./mai-inference.sock") },()=>true));
             Reject(()=>New().BindUnixReply(profile,()=>false));

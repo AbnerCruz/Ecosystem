@@ -35,7 +35,8 @@ public sealed partial class Platform
     public void BindUnixReply(MessageWorkerProfile profile,Func<bool> current)
     {
         ArgumentNullException.ThrowIfNull(current);
-        if(profile.BaseUrl!=UnixReplyOrigin || profile.UnixSocket is not {} path || !RestrictedSocket(path))
+        if(profile.MaxOutputTokens is <1 or >256 || profile.BaseUrl!=UnixReplyOrigin ||
+           profile.UnixSocket is not {} path || !RestrictedSocket(path))
             throw new InvalidDataException("Private inference socket required");
 
         // The reviewed path is part of the policy, never taken from a request,

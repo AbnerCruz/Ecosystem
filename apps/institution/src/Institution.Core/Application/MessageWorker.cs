@@ -234,7 +234,7 @@ public sealed partial class Platform
 
     // Reject contradictory or ambiguous prices. Decimal rounding must not turn
     // a very small nonzero tariff into zero.
-    private static bool NoTariff(object? price) => price==null || price is string {Length:<=40} s &&
+    internal static bool NoTariff(object? price) => price==null || price is string {Length:<=40} s &&
         System.Text.RegularExpressions.Regex.IsMatch(s,@"\A0+(?:\.0+)?\z");
 
     // Settlement persists the decimal report even after cancellation. A new
@@ -242,7 +242,8 @@ public sealed partial class Platform
     private static bool PreviouslyCharged(SqliteConnection c,SqliteTransaction? tx,string provider) =>
         Db.Scalar(c,tx,"""
             SELECT 1 FROM executions WHERE provider_id=$p
-              AND CAST(json_extract(usage,'$.reported_cost') AS REAL)<>0 LIMIT 1
+              AND (CAST(json_extract(usage,'$.reported_cost') AS REAL)<>0
+                   OR json_extract(usage,'$.local_cost_block')=1) LIMIT 1
             """,("$p",provider))!=null;
 
     private static bool LocalProviderAllowed(Dictionary<string, object?> row, bool textOnly=false) =>

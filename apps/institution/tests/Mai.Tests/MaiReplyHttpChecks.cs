@@ -42,7 +42,7 @@ internal sealed partial class Fixture
         return Json(new {data=result});
     }
 
-    internal MessageWorkerProfile PrepareHttpReply(string? socket=null)
+    internal MessageWorkerProfile PrepareHttpReply(string? socket=null,IModelAdapter? adapter=null)
     {
         registration["you"]=me.PrincipalId;
         registration["instance_id"]=Instance;
@@ -55,14 +55,37 @@ internal sealed partial class Fixture
             (x,ids)=>Check(x.Actor==me && ids.Single()==workerId && CreationEnabled,"participant"));
         var profile=httpWorker=new MessageWorkerProfile(new string('a',64),me.PrincipalId,1,requestRoom,openingOrg!,workerId!,
             firstProvider!,endpoint,socket==null?"fixture":model,12,256,db.Clock.Now.AddMinutes(10)) { UnixSocket=socket };
-        if(socket==null) db.BindMessageWorker(profile,()=>!Revoked,localText);
+        if(socket==null) db.BindMessageWorker(profile,()=>!Revoked,adapter??localText);
         else db.BindUnixReply(profile,()=>!Revoked);
         return profile;
     }
 
+    private sealed class PaymentRefusal(ProviderFailure kind) : IModelAdapter
+    {
+        public AdapterCapabilities Capabilities { get; }=new(false,false,false,null,true);
+        internal int Calls;
+        public Task<ModelReply> CompleteAsync(string model,JsonArray messages,JsonArray? tools,int max,CancellationToken ct)
+        {
+            Calls++;
+            throw new ProviderException(kind,"fixture");
+        }
+    }
+
     internal async Task CheckReplyCost()
     {
-        var profile=PrepareHttpReply();
+        await VerifyCostHold(null);
+        foreach(var kind in new[]{ProviderFailure.NoCredits,ProviderFailure.CostUnverified})
+        {
+            using var other=new Fixture(solo:true);
+            await other.VerifyCostHold(new PaymentRefusal(kind));
+        }
+        Console.WriteLine("PASS tariffs checked, paid or unverified cost and HTTP 402 stop new and queued work after restart");
+    }
+
+    private async Task VerifyCostHold(PaymentRefusal? adapter)
+    {
+        var profile=PrepareHttpReply(adapter:adapter);
+        int Calls()=>adapter?.Calls??localText.Calls;
         const string question="Qual o primeiro compromisso?";
         void Ask(Platform app,string body)=>app.RequestReplyV1(me,profile,body,Guid.NewGuid().ToString("N"),CheckSession);
         void MustReject(Platform app)
@@ -85,14 +108,13 @@ internal sealed partial class Fixture
         localText.ReportedCost=1;
         using var worker=new Worker(db,"cost-check");
         await worker.DrainAsync();
-        Check(localText.Calls==1 && ReceiptCount==0 && ExecutionCount("waiting")==2,
+        Check(Calls()==1 && ReceiptCount==0 && ExecutionCount("waiting")==2,
             "unexpected charge parks this run and queued work");
         MustReject(db);
         var restarted=new Platform(db.Options,db.Clock,Institution.Core.Execution.Sandbox.Unavailable("test only"));
-        restarted.BindMessageWorker(profile,()=>true,localText);
+        restarted.BindMessageWorker(profile,()=>true,(IModelAdapter?)adapter??localText);
         MustReject(restarted);
-        Check(Queued==0 && localText.Calls==1,"no re-dispatch after restart");
-        Console.WriteLine("PASS absent or zero prices only, conflicting tariffs denied, reported cost blocks pending and new work after restart");
+        Check(Queued==0 && Calls()==1,"no re-dispatch after restart");
     }
 
     internal async Task CheckMaiReplyHttp(IRefreshTokenStore store,string? socket=null)
