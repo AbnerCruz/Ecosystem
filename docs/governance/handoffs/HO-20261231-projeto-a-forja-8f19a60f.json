@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-projeto-a-forja-8f19a60f",
+  "category": "RESULT",
+  "timestamp": "2026-12-31T23:30:12Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "FORJA-1",
+  "component": "ecosystem",
+  "state": "done",
+  "branch": "work/projeto-a-forja-20261231",
+  "base_commit": "8f19a60fec45991f98033a1bf298c1d20b48a19e",
+  "commit": "683932a710388feafbc5c39254db0981206c1d15",
+  "pr": null,
+  "files_changed": [
+    "docs/governance/handoffs/HO-20261231-projeto-a-forja-8f19a60f.json",
+    "docs/proposals/projeto-a/README.md",
+    "docs/proposals/projeto-a/detalhe.svg",
+    "docs/proposals/projeto-a/ilustracao.md",
+    "docs/proposals/projeto-a/molduras.md",
+    "docs/proposals/projeto-a/molduras/agua-ar.svg",
+    "docs/proposals/projeto-a/molduras/agua.svg",
+    "docs/proposals/projeto-a/molduras/ar.svg",
+    "docs/proposals/projeto-a/molduras/fogo-agua-ar.svg",
+    "docs/proposals/projeto-a/molduras/fogo-agua.svg",
+    "docs/proposals/projeto-a/molduras/fogo-ar.svg",
+    "docs/proposals/projeto-a/molduras/fogo.svg",
+    "docs/proposals/projeto-a/molduras/terra-agua-ar.svg",
+    "docs/proposals/projeto-a/molduras/terra-agua.svg",
+    "docs/proposals/projeto-a/molduras/terra-ar.svg",
+    "docs/proposals/projeto-a/molduras/terra-fogo-agua-ar.svg",
+    "docs/proposals/projeto-a/molduras/terra-fogo-agua.svg",
+    "docs/proposals/projeto-a/molduras/terra-fogo-ar.svg",
+    "docs/proposals/projeto-a/molduras/terra-fogo.svg",
+    "docs/proposals/projeto-a/molduras/terra.svg",
+    "docs/proposals/projeto-a/registro.md"
+  ],
+  "work_completed": [
+    "Registrar o Projeto A como nome provisório em docs/proposals/projeto-a, conforme #1344, sem promover um produto ou modificar a Fundação.",
+    "Preservar a origem v11, o contorno aprovado da v19, a revisão v20, o pedido de pintura vertical, as decisões de montagem e as 15 matrizes SVG extraídas da Forja. Excluir fichas, regras e personagens de teste."
+  ],
+  "verification": [
+    {
+      "check": "Integridade do registro e dos SVGs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "683932a710388feafbc5c39254db0981206c1d15",
+      "evidence": "Passaram os 22 checks de dotnet run tests/consistency/Check.cs, git diff --check, validação XML dos 16 SVGs, referências locais, comparação do prompt com a v20 e hashes dos HTMLs. As 15 matrizes transparentes foram decodificadas em Chromium."
+    },
+    {
+      "check": "Regressão da referência visual externa",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Em Chromium, as 15 combinações mantiveram 71,8% de perímetro e as amostras de traços elementais ganharam de 50,3% a 51,7% de área ponderada. Só a moldura variou em 225 pares. Não houve colisões nos 510 casos. Método, parâmetros e versões em docs/proposals/projeto-a/registro.md."
+    }
+  ],
+  "known_issues": [
+    "A v19 tem aprovação visual. Os testes de navegador da v20 não incluem aparelho físico. Plumas claras podem se confundir com tecidos luminosos.",
+    "A pasta contém referências visuais e documentos. O editor existente permanece externo ao monorepositório."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Usar o guia e as matrizes como referência para novas ilustrações. Tratar qualquer fundação de produto e integração com a Abi como escopo separado."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ARCHITECTURE.md",
+    "ecosystem.json",
+    "docs/eco/README.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/adr/0014-fluxo-multiagente-minimo.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Tarefa FORJA-1 em #1344, com branch, evidência e handoff próprios."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "O pedido e a precedência das referências estão em docs/proposals/projeto-a/registro.md."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Foram consultados diretamente o manifesto, o mapa do Abi, o protocolo e as regras de integração."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A proposta não altera responsabilidades de produtos, contratos, dados ou governança."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os resultados separam testes em navegador da aprovação visual anterior e de validação física."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "O resultado documental foi verificado no commit indicado. O estado done se efetiva na integração conforme multi-agent, seção 1, item 8."
+    }
+  ]
+}
