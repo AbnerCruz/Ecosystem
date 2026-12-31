@@ -154,7 +154,7 @@ Detalhes e bloqueios: [direct-releases.md](../distribution/direct-releases.md).
 
 ## 12. Catálogo Android na origem Abi
 
-Extensão inativa do locator de §10.1 para o Android de Numa (`urbe`) e Mai
+Extensão do locator de §10.1 para o Android de Numa (`urbe`) e Mai
 (`institution`). Os eixos de ADR-0012 ficam intactos. A plataforma genérica
 `first-party-platform` continua vetada em `current`. A PWA preserva `publicUrl`.
 Este contrato não inscreve produtos, concede assinatura ou habilita o piloto.
@@ -192,7 +192,7 @@ Jamais deriva desse canal uma release, um instalador ou uma consulta por tag.
    primeira publicação. Se a autorização ou a prova faltar, manter fechado.
    Nenhuma rota nova de ensaio, credencial no perfil ou oferta fictícia.
 3. Vincular uma única vez o resultado conferido ao produto em
-   `AbiAndroidChannel.Observations`. Essa tabela revisada começa vazia.
+   `AbiAndroidChannel.Observations`. Cada registro depende da prova externa.
    `FirstCatalogSha256` cobre os bytes canônicos recebidos por HTTPS.
    `IdentitySha256` e `DecisionSha256` cobrem os bytes UTF-8 dos objetos
    correspondentes em `hub-android-products.json` e `decisions.json`, de
@@ -210,3 +210,13 @@ Jamais deriva desse canal uma release, um instalador ou uma consulta por tag.
    explícita usa `availability=unavailable`, preservando o canal histórico
    comprovado. A retirada precisa chegar aos clientes mesmo com decisão revogada.
    A reativação volta a exigir a identidade e a decisão válidas.
+
+### Inscrição histórica do Numa
+
+Em 31/12/2026, o observador externo obteve da origem oficial o catálogo de
+geração 1, o APK e novamente o mesmo catálogo. A versão 2.0.2 (2000086)
+corresponde à referência de recuperação da DEC-0088. O registro em
+`AbiAndroidChannel.Observations` vincula o catálogo à identidade aprovada
+por DEC-0079. A declaração do perfil, o piloto compatível e a projeção dos
+cinco documentos requerem validação coordenada. Essa inscrição não autoriza
+outra versão, o uso da chave de assinatura ou a admissão da Mai.
