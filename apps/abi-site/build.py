@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import hashlib
 import subprocess
 
-from abihub_proof import APK, CERT, PROBE, manifest_version, download_markup, launches
+from abihub_proof import APK, PROBE, manifest_version, download_markup, launches, pinned_signer
 
 
 def check_release(payload, digest):
@@ -17,8 +17,8 @@ def check_release(payload, digest):
         candidate.write_bytes(payload)
         try:
             signer = subprocess.check_output(
-                ['apksigner', 'verify', '--print-certs', str(candidate)], text=True)
-            if f'Signer #1 certificate SHA-256 digest: {CERT}' not in signer.splitlines() or 'Signer #2' in signer:
+                ['apksigner', 'verify', '--verbose', '--print-certs', str(candidate)], text=True)
+            if not pinned_signer(signer):
                 raise SystemExit('Unexpected signer')
             name = subprocess.check_output(
                 ['apkanalyzer', 'manifest', 'version-name', str(candidate)], text=True).strip()

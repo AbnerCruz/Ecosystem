@@ -6,14 +6,26 @@ import sys
 import tempfile
 import unittest
 
-from test_build import BUILD, DIGEST, PAYLOAD, PIN
+from abihub_proof import CERT, pinned_signer
+from test_build import BUILD, CHECK, DIGEST, PAYLOAD, PIN
 
 fixture = r'''#!/bin/bash
 set -eu
 pkg=io.ecosystem.hub.pilot
 case "$0" in
  */apksigner)
-  [[ "$1 $2" == 'verify --print-certs' ]]
+  [[ "$1 $2 $3" == 'verify --verbose --print-certs' && -f "$4" ]]
+  if [[ -v REPORT ]]; then
+    printf '%s\n' "$REPORT"
+    exit "${SIGNER_STATUS:-0}"
+  fi
+  echo Verifies
+  echo 'Number of signers: 1'
+  if [[ "$CASE" == build_tools_37 ]]; then
+    echo 'Verified using v3 scheme (APK Signature Scheme v3): true'
+    echo "V3.0 Signer: certificate SHA-256 digest: $PIN"
+    exit
+  fi
   echo "Signer #1 certificate SHA-256 digest: $PIN"
   exit;;
  */apkanalyzer)
@@ -125,6 +137,44 @@ esac
 
 
 class LaunchTests(unittest.TestCase):
+    def test_pinned_certificate_only_in_builder_and_standalone_probe(self):
+        self.assertEqual(CERT, PIN)
+        header = 'Verifies\nVerified using v3 scheme (APK Signature Scheme v3): true\nNumber of signers: 1\n'
+        digest = f'certificate SHA-256 digest: {PIN}'
+        old = 'Signer #1 ' + digest
+        new = 'V3.0 Signer: ' + digest
+        valid = header + new + '\nV3.0 Signer: public key SHA-256 digest: ' + '0' * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            for name in ('apksigner', 'apkanalyzer', 'adb'):
+                tool = work / name
+                tool.write_text(fixture)
+                tool.chmod(0o700)
+            apk = work / 'Abihub.apk'
+            apk.write_bytes(PAYLOAD)
+            for report in (header + old, valid, header + old + '\nSigner #2 certificate DN: other',
+                           valid.replace('Verifies\n', ''), valid.replace('true', 'false'),
+                           valid.replace('Number of signers: 1', ''), valid.replace('signers: 1', 'signers: 2'),
+                           valid + '\nNumber of signers: 1', valid.replace(PIN, '0' * 64),
+                           valid.replace('certificate', 'public key'), valid.replace('V3.0', 'V3.1'),
+                           valid + '\n' + old, valid + '\n' + new, valid + '\nV2 Signer: certificate DN: other',
+                           header + old + '\nSigner #1 certificate DN: Signer #2',
+                           valid + '\n' + digest, valid + '\n' + new.replace(PIN, '0' * 64)):
+                with self.subTest(report=report):
+                    accepted = report in (header + old, valid)
+                    self.assertEqual(accepted, pinned_signer(report))
+                    # A deliberately ineligible package stops accepted reports before install.
+                    env = dict(PATH=f'{tmp}:/usr/bin:/bin', ANDROID_SERIAL='emulator-fixture',
+                               CASE='bad_package', REPORT=report, HOME=tmp)
+                    cmd = ['bash', str(CHECK), str(apk), DIGEST]
+                    proc = subprocess.run(cmd, cwd=work, env=env, capture_output=True, timeout=10)
+                    self.assertEqual(8 if accepted else 4, proc.returncode, proc.stderr)
+                    self.assertFalse((work / 'installed').exists())
+            proc = subprocess.run(cmd, cwd=work, env=dict(env, REPORT=valid, SIGNER_STATUS='21'),
+                                  capture_output=True, timeout=10)
+            self.assertEqual(21, proc.returncode)
+            self.assertFalse((work / 'installed').exists())
+
     def test_cli(self):
         self.check_cases(('no_serial', 'bad_package', 'debug', 'bad_analyzer', 'different_bytes',
                           'timeout', 'warm', 'unknown', 'different_activity', 'reused_pid',
@@ -138,7 +188,7 @@ class LaunchTests(unittest.TestCase):
         self.check_cases(('net_late', 'net_error', 'net_absent', 'net_ambiguous'))
 
     def test_app_link_before_cold_starts(self):
-        self.check_cases(('matches', 'link_late', 'link_timeout', 'link_other', 'link_manual',
+        self.check_cases(('matches', 'build_tools_37', 'link_late', 'link_timeout', 'link_other', 'link_manual',
                           'link_package', 'link_error'))
 
     def check_cases(self, cases):
@@ -159,7 +209,7 @@ class LaunchTests(unittest.TestCase):
                 out = work / 'public'
                 count = work / 'count'
                 starts = len(count.read_text().splitlines()) if count.exists() else 0
-                if case in ('matches', 'link_late', 'net_late'):
+                if case in ('matches', 'build_tools_37', 'link_late', 'net_late'):
                     if case == 'net_late':
                         self.assertEqual(['poll', 'poll'], (work / 'network').read_text().splitlines())
                     self.assertEqual(0, proc.returncode, proc.stderr)

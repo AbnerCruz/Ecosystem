@@ -9,7 +9,12 @@ O empacotamento do #1183 é independente.
 ## Preparar e aprovar
 
 1. Na bancada Android 13 ARM64 autorizada, selecionar um emulador limpo em
-   `ANDROID_SERIAL` e usar versões confiáveis de Bash, GNU timeout, adb, apkanalyzer e apksigner.
+   `ANDROID_SERIAL` e usar versões confiáveis de Bash, awk, GNU timeout, adb, apkanalyzer e apksigner.
+   O gerador e as sondas exigem sucesso de `apksigner verify --verbose --print-certs`,
+   um único assinante e uma única impressão SHA-256 do certificado fixado.
+   Admitem o rótulo clássico `Signer #1` ou `V3.0 Signer:` do Build Tools 37.
+   Este último também exige confirmação do esquema v3. Uma impressão da
+   chave pública não substitui a do certificado.
    Depois da assinatura, executar na raiz do checkout
    `python3 -EsB apps/abi-site/publish.py ARQUIVO_ASSINADO PASTA_PRIVADA_NOVA`.
    A entrada equivalente em Python é `prepare(signed, work)`.
@@ -151,6 +156,10 @@ retirada. A página sem download não anuncia versão.
 - A bancada e o receptor precisam da mesma cópia confiável de
   `check-pilot-launch.sh`. O campo `probe_sha256` distingue revisões que emitem
   as mesmas linhas de sucesso. Alterar o APK ou o verificador exige nova prova.
+  Preparar a transição da bancada e do receptor em conjunto. Um recibo da
+  sonda anterior não autoriza revalidação nem restauração com a nova revisão.
+  Sem restauração aprovada, uma falha na leitura externa após a troca pode
+  deixar o site sem download. Preservar o histórico e as decisões originais.
 
 ## Consumir notificações de aprovação
 

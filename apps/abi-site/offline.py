@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
-from abihub_proof import APK, CERT, PACKAGE
+from abihub_proof import APK, PACKAGE, pinned_signer
 
 
 def require(condition, message):
@@ -39,9 +39,8 @@ def install(apk, digest):
             'Android 13 with ARM64 required')
     require(not shell('pm', 'list', 'packages', PACKAGE), 'Use a clean emulator')
     require(hashlib.sha256(apk.read_bytes()).hexdigest() == digest, 'Wrong signed APK')
-    signer = run('apksigner', 'verify', '--print-certs', apk).decode()
-    require(f'Signer #1 certificate SHA-256 digest: {CERT}' in signer.splitlines()
-            and 'Signer #2' not in signer, 'Unexpected signer')
+    signer = run('apksigner', 'verify', '--verbose', '--print-certs', apk).decode()
+    require(pinned_signer(signer), 'Unexpected signer')
 
     def manifest(key):
         return run('apkanalyzer', 'manifest', key, apk).decode().strip()

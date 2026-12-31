@@ -8,6 +8,25 @@ PACKAGE = 'io.ecosystem.hub.pilot'
 CERT = '3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e'
 
 
+def pinned_signer(report):
+    """Only after a successful apksigner verify --verbose --print-certs."""
+    lines = report.splitlines()
+    count = 'Number of signers: 1'
+    if lines.count('Verifies') != 1 or lines.count(count) != 1:
+        return False
+    label = 'Signer #1 '
+    if any(line.startswith('V3.0 Signer: ') for line in lines):
+        label = 'V3.0 Signer: '
+        if [line for line in lines if line.startswith('Verified using v3 scheme')] != [
+                'Verified using v3 scheme (APK Signature Scheme v3): true']:
+            return False
+    # Reject mixed formats and any extra identity, even a repeat of our pin.
+    digests = [line for line in lines if 'certificate sha-256 digest' in line.lower()]
+    return (digests == [f'{label}certificate SHA-256 digest: {CERT}']
+            and all(line.startswith(label) and line.lower().count('signer') == 1 for line in lines
+                    if 'signer' in line.lower() and line != count))
+
+
 def eligible_name(name):
     # An operator approval cannot override an explicit development marker.
     return (type(name) is str and bool(name.strip()) and
