@@ -1,0 +1,63 @@
+name: AbiHub 10 - abertura do APK atual na API 33
+on:
+  push:
+    branches: ['diagnostics/abi-piloto-10-api33-2325314c']
+    paths: ['.github/workflows/abi-piloto-10-api33.yml']
+permissions:
+  contents: read
+jobs:
+  piloto:
+    if: github.repository_id == '1398477796' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 2325314c20673c027bd67946ef4e2925c85b02c0
+          persist-credentials: false
+          sparse-checkout: |
+            apps/abi-site
+            tools/numa-return
+      - name: Conferir a bancada e recuperar os bytes publicados pela Abi
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 2325314c20673c027bd67946ef4e2925c85b02c0
+          sha256sum -c - <<'HASHES'
+          41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc  apps/abi-site/check-pilot-launch.sh
+          278eb6a91f5e68c8071a2b1b042bacb0bce6b7db64e1e419a07a6efdcceb1e90  apps/abi-site/abihub_proof.py
+          7b50e85c9f6ce79f9d9db77f978f2c2ae396425a4fa1af8867c60dc17baa85e1  apps/abi-site/build.py
+          93b120c00171a8797b7c27d564f06a6f417412465f58609cd06b4fac4896e835  apps/abi-site/publish.py
+          37791eb7b8ca6e3c4d5185cb00651a28d88a3bcf6742e02de5520076100a51cb  tools/numa-return/android-pair.sh
+          HASHES
+          cd "$RUNNER_TEMP"
+          test "$(curl -fsS --proto '=https' --max-time 120 --max-filesize 160000000 -H 'Accept-Encoding: identity' -o Pilot10.apk -w '%{http_code}' https://abicruz.com.br/Abihub.apk)" = 200
+          echo '8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23  Pilot10.apk' | sha256sum -c -
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then sdkmanager 'build-tools;37.0.0' >/dev/null; fi
+          test -x "$bt/apksigner"
+          echo "$bt" >> "$GITHUB_PATH"
+          test "$(apkanalyzer manifest version-code Pilot10.apk)" = 10
+          "$bt/apksigner" verify Pilot10.apk
+      - name: Duas partidas a frio e verificação do App Link sem autenticação
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/numa-return/android-pair.sh bash -euo pipefail -c '
+            export ANDROID_SERIAL="$NUMA_PAIR_A"
+            adb shell input keyevent KEYCODE_HOME
+            sleep 45
+            python3 -EsB apps/abi-site/publish.py "$RUNNER_TEMP/Pilot10.apk" "$RUNNER_TEMP/bench10" | tee "$RUNNER_TEMP/receipt.json"
+            cmp "$RUNNER_TEMP/Pilot10.apk" "$RUNNER_TEMP/bench10/public/Abihub.apk"
+          '
+          python3 -I - "$RUNNER_TEMP/receipt.json" <<'PY'
+          import sys,json
+          with open(sys.argv[1]) as f:
+              e=json.load(f)
+          assert e["version_code"] == 10 and len(e["starts"]) == 2
+          assert e["probe_sha256"] == "41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc"
+          assert e["sha256"] == "8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23"
+          assert e["upgrade_from_sha256"] is None and e["upgrade_approval_reference"] is None
+          print("PASS: instalação limpa do piloto 10. Sem aprovação, atualização ou publicação.")
+          PY
