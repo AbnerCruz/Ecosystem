@@ -102,13 +102,6 @@ internal sealed partial class Fixture
         app=Open();
         await Step(id).WaitAsync(TimeSpan.FromSeconds(5));
         Check(StateOf("Agenda")=="completed" && ReceiptCount==1 && requests==6,"one answer");
-        foreach(var item in new[]{("wrong","other",0),("charge","fixture",1)})
-        {
-            var run=Send(item.Item1);
-            await Respond(run,200,item.Item2,item.Item3);
-            Check(Field(run,"wait_reason")=="delivery_provider" && !Field(run,"checkpoint")!.Contains("Resposta de bancada"),"quarantine");
-            if(item.Item3>0) Check(Field(run,"json_extract(usage,'$.reported_cost')")=="1","account for cost report");
-        }
         var invalid=Send("malformed usage");
         await Respond(invalid,200,tokens:-9);
         Check(Field(invalid,"wait_reason")=="unknown_outcome" &&
@@ -139,6 +132,18 @@ internal sealed partial class Fixture
         clock.Advance(TimeSpan.FromMinutes(2));
         await Step(revoke).WaitAsync(TimeSpan.FromSeconds(5));
         Check(StateOf("cancel")=="cancelled" && StateOf("revoke")=="waiting" && ReceiptCount==1,"no late effects");
+        Revoked=false;
+        app=Open();
+        foreach(var item in new[]{("wrong","other",0),("charge","fixture",1)})
+        {
+            var run=Send(item.Item1);
+            await Respond(run,200,item.Item2,item.Item3);
+            Check(Field(run,"wait_reason")=="delivery_provider" && !Field(run,"checkpoint")!.Contains("Resposta de bancada"),"quarantine");
+            if(item.Item3>0) Check(Field(run,"json_extract(usage,'$.reported_cost')")=="1","account for cost report");
+        }
+        app=Open();
+        try { Send("after charge"); throw new Exception("charged provider still admitted"); }
+        catch(UnauthorizedAccessException) {}
         Console.WriteLine("PASS loopback HTTP + SQLite, scripted only: 429/503, backoff, restart, checkpoint, one receipt, wrong model, cost report, malformed usage, redirect, interrupted dispatch parked, cancellation, revocation");
     }
 }

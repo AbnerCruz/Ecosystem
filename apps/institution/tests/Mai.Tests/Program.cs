@@ -39,6 +39,8 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        if(args.FirstOrDefault()=="--mai-reply-cost") { using var lab=new Fixture(solo:true); lab.CheckReplyCost().GetAwaiter().GetResult(); return; }
+        if(args.FirstOrDefault()=="--mai-reply-http") { using var lab=new Fixture(solo:true); lab.CheckMaiReplyHttp(new Device()).GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--review-return") { using var lab=new Fixture(solo:true); lab.ReviewJourney().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--loopback-reply") { using var lab=new Fixture(solo:true,cancellation:true); lab.CheckLoopbackReply().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--receipt-http") { using var lab=new Fixture(cancellation:true); lab.ReceiptHttp().GetAwaiter().GetResult(); return; }
@@ -92,7 +94,7 @@ public static class Program
             return true;
         }
         bool personal=scenario is "--mine" or "--refine";
-        using var lab=new Fixture(solo:scenario is "--s2-start" or "--explicit-reply" or "--first-answer" or "--first-room" or "--solo-plan" or "--solo-export",empty:personal || scenario is "--start-draft" or "--start" or "--versions",cancellation:scenario is "--s2-start" or "--explicit-reply" or "--first-answer" or "--late-answer" or "--work-history" or "--first-status" or "--reply-session" or "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
+        using var lab=new Fixture(solo:scenario is "--mai-reply-ui" or "--s2-start" or "--explicit-reply" or "--first-answer" or "--first-room" or "--solo-plan" or "--solo-export",empty:personal || scenario is "--start-draft" or "--start" or "--versions",cancellation:scenario is "--s2-start" or "--explicit-reply" or "--first-answer" or "--late-answer" or "--work-history" or "--first-status" or "--reply-session" or "--tasks" or "--summaries" or "--hold" or "--pause-copy" or "--stop-held" or "--again", control:scenario is "--hold" or "--pause-copy" or "--stop-held" or "--again");
         if(personal) lab.AllowOwnDraft();
         string myImage="";
         var store=new Device();
@@ -111,6 +113,7 @@ public static class Program
         bool adapterReady=scenario!="--host-binding";
         CancellationToken sessionEnd=default;
         FinalReplyFactory? replies=null;
+        if(scenario=="--mai-reply-ui") lab.PrepareHttpReply();
         if(scenario=="--work-history") lab.Invite();
         if(scenario=="--late-answer") { lab.Invite(answers:true); store.Journal=copyPath; }
         if(scenario is "--s2-start" or "--explicit-reply" or "--first-answer")
@@ -122,7 +125,8 @@ public static class Program
         if(scenario=="--private-image") { store.Journal=copyPath; await lab.SeedImage(Samples("343-incerta")); lab.LinkOffline=true; }
         if(scenario=="--first-room") { store.Journal=copyPath; lab.PrepareOpening(); }
         MainView Open()=>new(lab.Instance,store,lab.Browser,lab) {
-            RoomOpeningV1=true,
+            RoomOpeningV1=scenario!="--mai-reply-ui",
+            MaiReplies=scenario=="--mai-reply-ui",
             ReplyRequests=scenario is "--s2-start" or "--explicit-reply" or "--first-answer"?lab.RequestPort:null,
             PastWork=scenario is "--work-history" or "--late-answer"?lab.HistoryPort():null,
             Management=scenario is "--paged-work" or "--agent-evidence" or "--handover" or "--context-tools" or "--management-host" or "--candidates" or "--team-choice" or "--assign-human" or "--progress-status" or "--approval-status" or "--agent-directory" or "--agent-state" or "--cycle-status" or "--agent-options" or "--agent-workload" or "--rename-open" or "--guidance" or "--result-review" ? (b,end)=>selected?.Invoke(b,end) : scenario is "--open-mission" or "--resume-open"?lab.CreationBoard:scenario is "--work-status" or "--mission-file"?lab.ReadOnlyBoard:(_,ended)=>{ sessionEnd=ended; return adapterReady?lab.Board:null; },
@@ -180,6 +184,29 @@ public static class Program
             for(int n=0;n<6;n++){AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); await Task.Delay(8);}
             using var frame=window.CaptureRenderedFrame();
             frame!.Save(Path.Combine(dir,name+".png"),PngBitmapEncoderOptions.Default);
+        }
+        if(scenario=="--mai-reply-ui")
+        {
+            window.Width=360; window.Height=704;
+            await Wait(()=>Has("Connect"),"sign in");
+            Tap("Connect"); await Wait(()=>Has("Conversation"),"direct room");
+            Tap("Conversation"); await Wait(()=>Has("AskReply") && Get<TextBox>("Draft").IsEnabled,"verified offer");
+            Check(Get<Button>("AskReply").Content is TextBlock { Text:"Perguntar à IA · Agenda" } &&
+                Get<Button>("Send").Content is TextBlock { Text:"Só enviar" },"separate explicit actions");
+            Get<TextBox>("Draft").Text="Mensagem sem pedido";
+            Tap("Send"); await Wait(()=>Body("Mensagem sem pedido") && Get<TextBox>("Draft").IsEnabled,"plain");
+            Check(lab.Queued==0,"plain post does not run a model");
+            const string question="Qual o primeiro compromisso?";
+            Get<TextBox>("Draft").Text=question;
+            await Shot("356-ia-escolha");
+            Tap("AskReply"); await Wait(()=>Has("OrderDetails") && Body(question),"one order");
+            await Task.Run(()=>lab.FinishTextOnly(question));
+            view.SetActive(false); view.SetActive(true);
+            await Wait(()=>Body("Café na praça às 8h."),"visible answer");
+            await Shot("357-ia-resposta");
+            Check(lab.ReceiptCount==1 && lab.Queued==0,"one final receipt");
+            Console.WriteLine("PASS Mai UI 360dp: synthetic account, explicit HTTP, plain message, one scripted reply shown");
+            view.Dispose(); window.Close(); return true;
         }
         if(scenario=="--first-room")
         {

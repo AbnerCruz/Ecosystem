@@ -232,7 +232,8 @@ public sealed class AgentRunner(Platform p)
         var calls = msg["tool_calls"] as JsonArray;
         // This obligation accepts exactly the final text. Tool requests,
         // incomplete output and silence are not progress or permission to retry.
-        var mismatch=p.LoopbackReply && (reply.ServedModel!=model || reply.ReportedCost is not (null or 0));
+        var mismatch=(p.LoopbackReply && reply.ServedModel!=model) ||
+            (p.LocalReply!=null && reply.ReportedCost is not (null or 0));
         var unavailable=p.LocalReply!=null && (mismatch || calls is {Count:>0} || reply.FinishReason!="stop" ||
             msg["role"]?.ToString()!="assistant" || msg["content"] is not JsonValue value ||
             !value.TryGetValue<string>(out var answer) || string.IsNullOrWhiteSpace(answer) || answer.Length>100000);

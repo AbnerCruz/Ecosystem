@@ -2,9 +2,9 @@ using System.Text.Json.Nodes;
 
 namespace Mai.Client;
 
-// Proposed scoped capability, absent in the Android host and Messages v1.
+// Scoped capability over the MAI profile, independent of a plain send.
 // A restored target identifies an attempt. It never supplies authority.
-internal sealed record ReplyTarget(string Agent,string Name,long Revision);
+internal sealed record ReplyTarget(string Agent,string Name,long Revision,string? Policy=null);
 internal sealed record ReplyPort(MessagesBinding Account,string Room,ReplyTarget Target,CancellationToken Revoked,
     Func<string,string,CancellationToken,Task<JsonNode>> Request);
 public sealed partial class MainView

@@ -1,0 +1,139 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-institution-mai-resposta-http",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T02:40:15Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "mai/resposta-http-v1",
+  "base_commit": "8ed921f789f537c508b5d9ba55b44d6c16f47ed2",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/deploy/messages/mai-replies.caddy.example",
+    "apps/institution/src/Institution.Core/Application/MessageWorker.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Server/MaiReplyHttp.cs",
+    "apps/institution/src/Institution.Server/MessagesAuthority.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/src/Mai.Android/DeviceAccount.cs",
+    "apps/institution/src/Mai.Android/MainActivity.cs",
+    "apps/institution/src/Mai.Client/Conversation.cs",
+    "apps/institution/src/Mai.Client/Inbox.cs",
+    "apps/institution/src/Mai.Client/MaiReply.cs",
+    "apps/institution/src/Mai.Client/MainView.cs",
+    "apps/institution/src/Mai.Client/ThreadView.cs",
+    "apps/institution/tests/Mai.Tests/FirstAnswer.cs",
+    "apps/institution/tests/Mai.Tests/Fixture.cs",
+    "apps/institution/tests/Mai.Tests/LoopbackReply.cs",
+    "apps/institution/tests/Mai.Tests/Mai.Tests.csproj",
+    "apps/institution/tests/Mai.Tests/MaiReplyHttpChecks.cs",
+    "apps/institution/tests/Mai.Tests/Program.cs",
+    "apps/institution/tools/check-mai.sh",
+    "docs/governance/handoffs/HO-20261231-institution-mai-resposta-http.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data",
+      "compatibility",
+      "architecture"
+    ],
+    "reason": "Proposta de transporte de pedido ao agente por sessão de Mensagens, persistência do alvo no diário privado, opção do host isolado e projeção de catálogo para a Mai. Sem ativação de rota no host, alteração de chave ou concessão."
+  },
+  "work_completed": [
+    "Retomada da main após o #1325. Mantido o comprimento do comando antes do envio em HTTP/2. A dispensa de G2 para implementação na #1107 não equivale à aprovação do gate.",
+    "Ação Perguntar à IA separada de Só enviar em sala direta autorizada. A ligação percorre a sessão da Conta Abi, o canal de Mensagens, RequestReplyV1, o registro de comandos e o worker da Instituição. A extensão exige seleção explícita e um perfil próprio. Nenhum dado de produção foi usado.",
+    "Oferta restrita ao cliente e à audiência da Mai, vínculo ao perfil de processamento, revalidação transacional, chave de repetição e verificação antes da inferência. O servidor requer provedor local já existente e com limite rígido. A política de resposta recusa preços contraditórios e suspende pedidos e chamadas pendentes ao detectar custo no histórico de execução daquele provedor, inclusive após reinício. A proposta e o trecho de Caddy continuam inativos."
+  ],
+  "verification": [
+    {
+      "check": "Compilação local",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK 10.0.405, pacote interno de Conta com ambos os hashes verificados, restore portátil --locked-mode e MSBuild -m:1. Institution.Server, Institution.Core, Mai.Client e Mai.Tests compilados sem erro ou aviso. Servidor em compilação de desenvolvimento com artefatos separados do lock de publicação. Compilação C# das fontes Android contra referências Mono.Android e 58 pacotes com hashes conferidos, sem workload Android, manifesto processado, empacotamento ou assinatura."
+    },
+    {
+      "check": "Jornadas e guardas",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Mai.Tests em --mai-reply-http, --mai-reply-ui, --mai-reply-cost, --start, --s2-start, --explicit-reply, --receipt-http, --first-answer e --private-start. Os nove passaram com sessão e respostas de teste. O novo teste de tarifas falhou antes da correção. Dez testes Python de perfil e admissão passaram. bash -n do script portátil e git diff --check passaram."
+    },
+    {
+      "check": "Inferência real em laboratório separado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Cópia temporária do teste com adaptador IModelAdapter em CPU, LLamaSharp 0.27.0, pesos Qwen3-0.6B-Q8_0.gguf SHA-256 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031. Conta e transporte HTTP em memória sintéticos. A fila SQLite processou uma vez o pedido com perda do recibo. Outra execução mostrou a resposta real no cliente Avalonia headless 360 dp. Sem download de pesos pelo app ou dependência adicional no produto. Capturas 356-ia-escolha.png e 357-ia-resposta.png, SHA-256 c43a2c70327d8f27a72b1456f5fc354a64d32ff82873d73805efbfe8918e2fc5 e f3700f3e137bad43ed00e61d24d134fdc389e7719c7accbbed162380a200c26d."
+    },
+    {
+      "check": "Combinação oficial e Android",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Aguardar a verificação do integrador no estado combinado. Cenário legado --loopback-reply ajustado, sem execução local para não abrir uma porta TCP de teste. Árvore focal, sem Check.cs global, workload Android ou implantação real."
+    }
+  ],
+  "known_issues": [
+    "Sem sessão de produção, registro Keycloak, App Link, perfil Android ou assinatura. Nenhuma mudança de versão ou emissão. A validação do Caddy completo depende da instalação real.",
+    "O modo isolado contempla um participante, um agente e uma sala direta previamente autorizada. O transporte não fornece cadastro de sala ou gestão. Emissão da Mai depende de controlador e perfil próprios.",
+    "O teste com pesos usou um adaptador temporário, sem ligação ao endpoint real da VPS. Uma pergunta de conhecimento geral revelou resposta factual incorreta. Não há qualificação deste modelo para produção. Não houve teste em Android físico, emulador ou TalkBack."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Passar pela revisão de segurança e pelo CI oficial. Revalidar o contrato para ativação com a identidade, sala, capacidade e atendimento zero custo na infraestrutura aprovada. Preservar o fluxo do Numa."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ecosystem.json",
+    "ARCHITECTURE.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/SPEC.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/deploy/messages/README.md",
+    "docs/adr/0052-instituicao-produto-e-runtime-proprio.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/eco/15-Mai.md",
+    "docs/eco/17-Contratos.md",
+    "docs/design/linguagem-visual.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/communication.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Uma fila e um histórico na autoridade existente."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0052 aceito. A extensão HTTP é candidata e desligada por padrão. DEC-0077 não autoriza a operação da extensão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "O cliente não escolhe URL de inferência, política de acesso, pessoa ou provedor. Validação no comando e no worker existente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova real de inferência é de laboratório. A jornada da Conta e o acesso à VPS permanecem sem prova de produção."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-resposta-http",
+      "status": "product-specific",
+      "rationale": "Conecta a capacidade já existente do Product institution. Não cria runtime ou autoridade compartilhada."
+    }
+  ],
+  "cost": "Sem API de inferência paga, VPS adicional, instalação remota ou job GitHub disparado na preparação."
+}

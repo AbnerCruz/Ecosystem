@@ -85,3 +85,35 @@ nova assinatura até reconciliação. Cada nova emissão exige novo ticket e
 destinatário. Agendamento serve apenas para recuperação. A assinatura isolada
 e a aprovação do titular sobre os bytes finais continuam separadas.
 Não há gatilho, cadastro, versão oficial ou credencial de emissão nesta etapa.
+
+## Resposta de texto da Mai com intenção explícita
+
+Proposta inativa para uma sala direta da edição Conta Abi. O domínio, a fila, o registro de comandos e o histórico continuam na Instituição (ADR-0052). O transporte só leva a intenção ao comando existente por `RequestReplyV1`. O texto comum continua em `messages.send`. A edição de prévia mantém o perfil ausente. Esta implementação conserva a desativação da emissão e do App Link. As decisões sobre a operação, cadastro e perfis permanecem separadas.
+
+### Entrada no aplicativo
+
+O perfil de instalação revisado pode selecionar `MaiReplies`, falso por padrão. A sessão autenticada verifica o vínculo em `whoami`, inclusive após renovar o token. A ação **Perguntar à IA** só aparece ao listar uma conversa com oferta compatível e leitura de execuções. **Só enviar** deixa o texto no histórico sem solicitar inferência nessa sala. O nome completo permanece disponível ao leitor de tela. O botão usa o estilo v2 local da Mai, com altura mínima 48, cor de ação sobre superfície de destaque e corte de texto longo na largura disponível.
+
+A oferta é uma dica de interface, sem poder de acesso. A sessão termina com a conta. O cliente grava o alvo e a chave do envio no diário privado antes de transmitir. Uma perda de confirmação pode ser reconciliada com a mesma chave e o mesmo alvo. Uma mudança de política impede transformar o envio anterior em pedido para outro modelo. Retirar o perfil ou a oferta oculta a ação. Uma revogação no servidor bloqueia o próximo comando mesmo antes de uma nova leitura da lista.
+
+### Contrato interno candidato v1
+
+| Elemento | Regra |
+|---|---|
+| Origem | Somente `https://conta.abicruz.com.br`, emissor do realm `eco`, cliente `eco-mai-mensagens`, audiência única `abi-mensagens-mai-v1`, humano ativo vinculado à instância. |
+| GET autenticado em `/api/v1/catalog` | Mantém `data` e pode acrescentar `mai_reply` com `version=1`, `conversation_id`, `agent_id`, `name`, `revision` e `policy`. O resumo de política serve para comparação. O catálogo não escolhe URL, credencial ou provedor no dispositivo. |
+| POST em `/api/v1/commands/mai.reply` | Corpo JSON de até 524288 bytes, sem compressão, parâmetros, campos extras ou duplicados. Campos exatos `conversation_id`, `agent_id`, `revision`, `policy` e `body` de até 100000 caracteres. Uma chave `Idempotency-Key` igual ao GUID da intenção em formato N minúsculo. |
+| Sucesso | HTTP 200 com o recibo em `data` incluindo mensagem, conversa, sequência, execução, agente e revisão. Só confirma a admissão. A resposta é lida no histórico. O estado de processamento vem de `executions.list`. |
+| Recusa | 400 para dados inválidos, 401 para sessão inválida, 403 para ausência de autorização, 404 sem o modo selecionado, 409 em conflito. Em perda da resposta, não reenviar automaticamente. |
+
+### Limites de instalação
+
+Apenas no host isolado de [Mensagens](deploy/messages/README.md), com política e sessões independentes, socket Unix existente, `--messages-deliveries` e `--mai-replies` seguido do SHA-256 previamente admitido de `<perfil>.mai-worker`. O arquivo usa os campos de `MessageWorkerProfile` e tem seu próprio vínculo com o perfil de autoridade e a revisão do participante. A opção é incompatível com `--messages-worker`. Não substituir um worker operacional por outro nem ocupar uma sala já usada por outra política.
+
+Exige sala direta criada anteriormente por `OpenParticipantRoomV1`, com recibo verificável e participação ativa, dois integrantes, concessões diretas e limite rígido em tokens. O serviço não cria esses vínculos nem deriva identidade do nome. Uma instância sem essa preparação permanece fechada. O provedor precisa ser um serviço de inferência existente e comprovadamente local, sem encaminhamento a terceiros ou cobrança. A declaração `declared_free` sozinha é insuficiente. O adaptador só admite endpoint exato em loopback, sem segredo, proxy, redirecionamento ou ferramentas. As tarifas de entrada e saída devem estar ausentes ou ser um zero decimal explícito. O worker rejeita resposta de outro modelo e custo informado diferente de zero. Um relato de custo permanece no histórico da execução e suspende novos pedidos e chamadas pendentes da Mai para o provedor, inclusive após reinício. Conciliar o incidente e revisar a origem e uma nova configuração de provedor antes de retomar, sem apagar registros. Nenhuma porta adicional deve ser aberta.
+
+[Exemplo de borda](deploy/messages/mai-replies.caddy.example) para análise junto com as seis rotas de Mensagens. Manter fora da configuração ativa até confirmar instância, política, revogação, perfil de Conta Abi e recursos. Em retirada, suspender a política, remover o bloco extra e reverter apenas as opções desta implantação. Preservar o diário, os recibos, a fila e o histórico. Uma chamada em curso pode terminar após a retirada. Conciliar o resultado antes de reativar.
+
+### Verificação
+
+Os cenários portáteis `--mai-reply-http`, `--mai-reply-ui` e `--mai-reply-cost` usam identidade e modelo sintéticos, com SQLite e execução do worker. O primeiro cobre o limite de conta, revogação, perda do recibo, reenvio pela mesma chave e recusa de parâmetros do servidor no corpo. O segundo percorre a interface em 360 dp. O terceiro verifica recusa de tarifas contraditórias e suspensão persistente. Os testes não instalam um modelo nem validam a capacidade da VPS.

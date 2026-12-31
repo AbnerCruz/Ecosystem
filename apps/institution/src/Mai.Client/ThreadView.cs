@@ -40,7 +40,7 @@ internal sealed partial class ThreadView : UserControl, IDisposable
     private ReplyPort? ReplyAccess()
     {
         if(!_inbox.CanReadWork || _inbox.Ended.IsCancellationRequested || _disposed) return null;
-        var port=_host.ReplyRequests?.Invoke(_inbox.BoundAccount,_room,_inbox.Ended);
+        var port=_host.ReplyRequests is {} resolver ? resolver(_inbox.BoundAccount,_room,_inbox.Ended) : _inbox.ReplyFor(_room);
         return port is {Revoked.CanBeCanceled:true,Revoked.IsCancellationRequested:false} &&
             port.Room==_room && port.Account==_inbox.BoundAccount && port.Target.Revision>0 &&
             MessagesInbox.KeyPart(port.Target.Agent) && Creation.Printable(port.Target.Name,200) ? port : null;
@@ -295,8 +295,12 @@ internal sealed partial class ThreadView : UserControl, IDisposable
         _ask.IsEnabled=_send.IsEnabled && !_confirmedUnsaved;
         if(_ask.IsVisible)
         {
-            var label="Enviar e pedir resposta a "+target!.Name;
-            _ask.Content=Label(label,15,Accent,true,wrap:true);
+            var label=target!.Policy!=null ? "Perguntar à IA · "+target.Name : "Enviar e pedir resposta a "+target.Name;
+            var caption=Label(label,15,Accent,true);
+            _ask.HorizontalAlignment=HorizontalAlignment.Stretch;
+            _ask.Background=Tint;
+            _ask.Margin=new(0,0,0,6);
+            _ask.Content=caption;
             AutomationProperties.SetName(_ask,label);
         }
         if(_ask.IsVisible != (_send.Content is TextBlock))

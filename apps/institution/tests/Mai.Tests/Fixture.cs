@@ -586,8 +586,10 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         if(path=="/api/v1/catalog")
         {
             if (DuplicateDeclaration) caps.Add(new {name="conversations.create",auth="grant",mode="mutate"});
-            return Json(new {data=caps,room_opening=CreationEnabled?"room-opening-v1":null});
+            return Json(new {data=caps,room_opening=CreationEnabled?"room-opening-v1":null,
+                mai_reply=httpWorker==null?null:Institution.Server.MaiReplyHttp.Offer(db,me,registration,httpWorker,CheckSession)});
         }
+        if(httpWorker!=null && path=="/api/v1/commands/mai.reply") return await SubmitHttp(req,ct);
         if (RosterUnavailable && path=="/api/v1/commands/conversations.list") return new(HttpStatusCode.ServiceUnavailable);
         var command=path.Split('/').Last();
         var key=req.Headers.TryGetValues("Idempotency-Key",out var values)?values.Single():null;

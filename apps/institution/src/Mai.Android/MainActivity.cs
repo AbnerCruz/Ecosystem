@@ -27,7 +27,8 @@ public sealed class MaiApplication : AvaloniaAndroidApplication<MaiApp>
                 DeviceAccount.OpenBrowserAsync)
             {
                 Management = ManagementHost.Select(profile.Instance, profile.Management),
-                FinalReplies = profile.FinalReplies
+                FinalReplies = profile.FinalReplies,
+                MaiReplies = profile.MaiReplies
             };
         };
     }

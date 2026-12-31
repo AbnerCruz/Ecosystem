@@ -18,7 +18,7 @@ internal sealed partial class MessagesInbox : IDisposable
 {
     internal sealed record Entry(string Id,string Title,string Participants);
     internal sealed record Work(string ExecutionId,string AgentId,string Agent,string State,bool CanCancel=false);
-    private sealed record Capabilities(bool Work,bool Cancel,bool Files,bool Creation);
+    private sealed record Capabilities(bool Work,bool Cancel,bool Files,bool Creation,ReplyOffer? Reply=null);
     private Capabilities _caps=new(false,false,false,false);
     private readonly Func<CancellationToken,Task<AuthenticationHeaderValue?>> _authorize;
     private readonly HttpClient _http;
@@ -66,7 +66,7 @@ internal sealed partial class MessagesInbox : IDisposable
         string? key,CancellationToken ct,Action? dispatching=null)
     {
         // No URL, command, credential or scope is sourced from a catalog or chat.
-        var change=route is "commands/messages.send" or "commands/conversations.create" or "commands/executions.cancel";
+        var change=route is "commands/mai.reply" or "commands/messages.send" or "commands/conversations.create" or "commands/executions.cancel";
         if (route is not ("openapi.json" or "catalog" or "commands/conversations.list" or
             "commands/conversations.contacts" or "commands/messages.list" or "commands/executions.list" or
             "commands/artifacts.read") && !change || (access==null)!=(route=="openapi.json") ||
@@ -114,7 +114,8 @@ internal sealed partial class MessagesInbox : IDisposable
         bool work=Offers("executions.list");
         return new(work,work && Offers("executions.cancel","mutate","grant"),work && Offers("artifacts.read"),
             RoomOpeningV1 && StringField(catalog,"room_opening")=="room-opening-v1" &&
-            Offers("conversations.contacts") && Offers("conversations.create","mutate"));
+            Offers("conversations.contacts") && Offers("conversations.create","mutate"),
+            MaiReplies && work ? ReadReplyOffer(catalog) : null);
     }
 
     internal IReadOnlyList<Entry> Entries {get;private set;}=[];

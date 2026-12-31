@@ -39,7 +39,11 @@ switch (cli.Command)
 }
 
 var isolated = cli.Has("--messages-socket") || cli.Has("--messages-sessions");
-var messageWorker = cli.Has("--messages-worker");
+var explicitReplies = cli.Has("--mai-replies");
+if(explicitReplies && (cli.Has("--messages-worker") || args.Count(x=>x=="--mai-replies")!=1))
+    throw new InvalidOperationException("Expected one isolated worker policy");
+var messageWorker = cli.Has("--messages-worker") || explicitReplies;
+MessageWorkerProfile? maiWorker = null;
 var deliveries = cli.Has("--messages-deliveries");
 var cancelOwn = cli.Has("--messages-cancel-own");
 if (cancelOwn && !messageWorker) throw new InvalidOperationException("Cancellation requires isolated Message worker");
@@ -72,7 +76,8 @@ if (cli.Has("--messages-profile"))
     if (allowRemote || cli.Get("--messages-profile") is not { } path)
         throw new InvalidOperationException("Messages requires a local upstream and explicit profile");
     messages = new MessagesAuthority(path, platform, sessions);
-    if (messageWorker) messages.BindWorker(platform, path, cli.Get("--messages-worker"));
+    if (explicitReplies) maiWorker=messages.BindWorker(platform,path,cli.Get("--mai-replies"),maiReplies:true);
+    else if (messageWorker) messages.BindWorker(platform, path, cli.Get("--messages-worker"));
 }
 
 var builder = WebApplication.CreateSlimBuilder();
@@ -93,6 +98,7 @@ if (isolated)
                 "/api/v1/commands/messages.list" or "/api/v1/commands/messages.send" ||
             deliveries && req.Method == "POST" && req.Path.Value is
                 "/api/v1/commands/executions.list" or "/api/v1/commands/artifacts.read" ||
+            maiWorker!=null && req.Method=="POST" && req.Path.Value==MaiReplyHttp.Path ||
             cancelOwn && req.Method == "POST" && req.Path.Value == "/api/v1/commands/executions.cancel";
         if (!allowed || req.QueryString.HasValue)
         {
@@ -186,6 +192,17 @@ api.MapPost("/commands/{name}", async (HttpContext ctx, string name) =>
 {
     var (actor, grant) = await Participant(ctx);
     if (actor == null) return Err("unauthenticated", "Missing or invalid token", 401);
+    if(name=="mai.reply")
+    {
+        if(maiWorker==null || grant==null) return Results.NotFound();
+        try { return Ok(await MaiReplyHttp.SubmitAsync(ctx.Request,platform,actor,grant.Identity,maiWorker,
+            grant.Validate,ctx.RequestAborted)); }
+        catch(Exception e) when(e is InvalidDataException or EndOfStreamException or System.Text.Json.JsonException)
+        { return Err("invalid_request","Invalid reply request",400); }
+        catch(DomainException e) { return Err(e.Code,"Reply unavailable",e.Status); }
+        catch(Exception e) when(e is UnauthorizedAccessException or ApprovalRequiredException)
+        { return Err("forbidden","Reply unavailable",403); }
+    }
     JsonObject args;
     try { args = (ctx.Request.ContentLength is > 0 || ctx.Request.Headers.TransferEncoding.Count > 0 ? await JsonNode.ParseAsync(ctx.Request.Body) as JsonObject : null) ?? new(); }
     catch { return Err("invalid_json", "Body must be a JSON object", 400); }
@@ -207,10 +224,15 @@ api.MapGet("/catalog", async (HttpContext ctx) =>
 {
     var (actor, grant) = await Participant(ctx);
     if (actor == null) return Err("unauthenticated", "Missing or invalid token", 401);
-    return Ok(new JsonArray(platform.Commands.Values.Where(c => grant == null || Platform.IsMessagesCommand(c.Name, deliveries, cancelOwn)).OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
+    var commands = new JsonArray(platform.Commands.Values.Where(c => grant == null || Platform.IsMessagesCommand(c.Name, deliveries, cancelOwn)).OrderBy(c => c.Name).Select(c => (JsonNode)new JsonObject
     {
         ["name"] = c.Name, ["description"] = c.Description, ["mode"] = c.Mode.ToString().ToLowerInvariant(), ["auth"] = c.Auth.ToString().ToLowerInvariant(), ["agent_tool"] = c.AgentTool, ["schema"] = c.Schema.DeepClone(),
-    }).ToArray()));
+    }).ToArray());
+    if(maiWorker!=null && grant!=null &&
+        MaiReplyHttp.Offer(platform,actor,grant.Identity,maiWorker,grant.Validate) is {} offer)
+        return Results.Text(new JsonObject {["data"]=commands,["mai_reply"]=offer}.ToJsonString(),
+            "application/json",Encoding.UTF8,200);
+    return Ok(commands);
 });
 api.MapGet("/openapi.json", () => Results.Text(OpenApi.Build(platform, isolated, deliveries).ToJsonString(), "application/json"));
 api.MapGet("/events", async (HttpContext ctx) =>

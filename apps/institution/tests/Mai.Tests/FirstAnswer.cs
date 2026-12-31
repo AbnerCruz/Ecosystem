@@ -12,6 +12,7 @@ internal sealed partial class Fixture
     {
         public AdapterCapabilities Capabilities {get;}=new(false,false,false,null,false);
         internal int Calls;
+        internal decimal? ReportedCost;
         public Task<ModelReply> CompleteAsync(string model,JsonArray messages,JsonArray? tools,int maxTokens,CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -21,7 +22,7 @@ internal sealed partial class Fixture
             var prompt=messages[1]!["content"]!.ToString();
             Check(prompt is "Qual o primeiro compromisso?" or "Sem progresso","wrong input");
             return Task.FromResult(new ModelReply(new JsonObject {["role"]="assistant",
-                ["content"]=prompt=="Sem progresso"?"":"Café na praça às 8h."},18,7,null,"stop",model,1));
+                ["content"]=prompt=="Sem progresso"?"":"Café na praça às 8h."},18,7,ReportedCost,"stop",model,1));
         }
     }
     private readonly LocalText localText=new();
