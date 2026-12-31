@@ -1,4 +1,4 @@
-name: AbiHub 10 e Numa 2.0.2 · instalação conjunta no Android 13
+name: AbiHub 10 e Numa 2.0.2 · diagnóstico de abertura no Android 13
 on:
   push:
     branches: ['diagnostics/abi-piloto-10-api33-2325314c']
@@ -9,7 +9,7 @@ jobs:
   canal:
     if: github.repository_id == '1398477796' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -95,7 +95,7 @@ jobs:
               check()
           PY
 
-      - name: Instalar os dois APKs públicos e verificar a abertura em um único emulador descartável
+      - name: Medir a abertura dos dois APKs públicos com e sem suporte a Vulkan no emulador
         shell: bash
         run: |
           set -euo pipefail
@@ -105,17 +105,59 @@ jobs:
           echo '8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23  Hub-check.apk' | sha256sum -c -
           apksigner verify --print-certs Hub-check.apk > "$RUNNER_TEMP/hub-signers"
           grep -iF 'certificate SHA-256 digest: 3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e' "$RUNNER_TEMP/hub-signers"
+          python3 -ISB - <<'PY'
+          import os
+          from pathlib import Path
+          source=Path("tools/numa-return/android-pair.sh").read_text()
+          key='  emulator -avd "numa$port"'
+          if source.count(key)!=1:
+              raise SystemExit("Missing exact AVD command")
+          ab='''  extra=()
+            if [[ "$port" == 5556 ]]; then extra=(-feature -Vulkan); fi
+            emulator "${extra[@]}" -avd "numa$port"'''
+          Path(os.environ["RUNNER_TEMP"],"pair-ab.sh").write_text(source.replace(key,ab))
+          PY
           cat > "$RUNNER_TEMP/together.sh" <<'SH'
           set -euo pipefail
-          export ANDROID_SERIAL="$NUMA_PAIR_A"
-          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
-          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 33
-          adb shell input keyevent KEYCODE_HOME
+          for ANDROID_SERIAL in "$NUMA_PAIR_A" "$NUMA_PAIR_B"; do
+            export ANDROID_SERIAL
+            test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 33
+            adb shell input keyevent KEYCODE_HOME
+          done
           sleep 40
-          adb install Hub-check.apk
-          adb install Numa-check.apk
+          for ANDROID_SERIAL in "$NUMA_PAIR_A" "$NUMA_PAIR_B"; do
+            export ANDROID_SERIAL
+            echo "Guest $ANDROID_SERIAL (A default, B -feature -Vulkan)"
+            adb shell pm list features | grep -Ei 'vulkan|opengles' || true
+            adb install Hub-check.apk
+            adb install Numa-check.apk
+          done
           set -E
-          trap 'echo "failure at line $LINENO"; adb shell dumpsys activity exit-info com.abicruz.numa | grep -E "reason=|subreason=" | head -5 || true' ERR
+          trap 'echo "failure at line $LINENO"' ERR
+          diagnose() {
+            local pkg=$1 pid=$2
+            echo "Startup telemetry $ANDROID_SERIAL $pkg pid=$pid"
+            timeout 7 adb shell dumpsys activity activities "$pkg" |
+              grep -E 'mState=|state=|mResumedActivity|topResumedActivity|reportedDrawn=|allDrawn=|nowVisible=|mVisibleRequested=' |
+              cut -c1-180 | head -15 || true
+            timeout 7 adb shell dumpsys SurfaceFlinger --list | grep -F "$pkg" | cut -c1-150 | head -5 || true
+            if [[ "$pid" =~ ^[1-9][0-9]*$ ]]; then
+              timeout 8 adb shell ps -T -p "$pid" -o PID,TID,S,NAME,WCHAN | head -22 || true
+              timeout 8 adb shell top -H -b -n 1 -p "$pid" | head -21 | cut -c1-140 || true
+              timeout 9 adb shell dumpsys gfxinfo "$pkg" 2>&1 |
+                grep -Ei 'Total frames rendered|timeout|timed out|error' | head -4 || true
+              timeout 8 adb logcat -b main -b system -b crash --pid="$pid" -d -v threadtime |
+                grep -Ei 'monodroid|[.]NET|mono-rt|mono-gc|libc *:|Avalonia|Skia|EGL|OpenGL|vulkan|nativebridge|AndroidRuntime|ndk_translation|UnsatisfiedLinkError|FATAL|Fatal signal|JNI|SIGSEGV|SIGILL|SIGABRT|linker|RuntimeException|Choreographer|ClassNotFound|ExceptionInInitializerError|art *:' |
+                grep -Eiv 'https?:|password|secret|bearer|token|cookie|Authorization|@|[A-Za-z0-9_/-]{64}' |
+                cut -c1-220 | tail -55 || true
+            fi
+            timeout 8 adb logcat -b events -d | grep -F "$pkg" |
+              grep -E 'wm_on_(create|start|resume|pause|stop)_called|am_proc_start|am_proc_bound|wm_activity_launch_time|am_crash|am_anr|am_proc_died' |
+              cut -c1-175 | tail -16 || true
+            timeout 7 adb shell dumpsys activity exit-info "$pkg" | grep -E 'reason=|subreason=' | head -5 || true
+            timeout 7 adb shell dumpsys activity lastanr | grep -Ei 'ANR in |Reason:|No ANR|no focused window' | cut -c1-180 | head -4 || true
+          }
           verify_app() {
             local pkg=$1 file=$2 code=$3 path launcher start pid
             echo "Inspecting $pkg $code"
@@ -135,18 +177,21 @@ jobs:
               adb logcat -c
               start=$(timeout 90 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r')
               grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' <<<"$start" || true
-              pid=$(adb shell pidof "$pkg" || true)
+              pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
               local cap=20 stable=0
-              if grep -Fq 'Status: timeout' <<<"$start"; then cap=95; fi
+              if grep -Fq 'Status: timeout' <<<"$start"; then cap=40; fi
               for ((j=1;j<=cap;j+=5)); do
                 sleep 5
-                if [[ ! "$pid" =~ ^[1-9][0-9]*$ || "$(adb shell pidof "$pkg" || true)" != "$pid" ]]; then
+                if [[ ! "$pid" =~ ^[1-9][0-9]*$ || "$(adb shell pidof "$pkg" | tr -d '\r' || true)" != "$pid" ]]; then
                   echo "Process missing or restarted"
                   break
                 fi
                 adb shell dumpsys window > "$RUNNER_TEMP/focus"
                 adb shell dumpsys activity activities > "$RUNNER_TEMP/initial"
-                adb shell dumpsys gfxinfo "$pkg" > "$RUNNER_TEMP/frames" || true
+                : > "$RUNNER_TEMP/frames"
+                if grep 'mCurrentFocus=' "$RUNNER_TEMP/focus" | grep -Fq "$pkg/"; then
+                  timeout 8 adb shell dumpsys gfxinfo "$pkg" > "$RUNNER_TEMP/frames" || true
+                fi
                 grep -E 'mCurrentFocus=|mFocusedApp=' "$RUNNER_TEMP/focus" | head -2 || true
                 grep 'Total frames rendered:' "$RUNNER_TEMP/frames" | head -1 || true
                 if grep 'mCurrentFocus=' "$RUNNER_TEMP/focus" | grep -Fq "$pkg/" &&
@@ -160,20 +205,37 @@ jobs:
               done
               adb logcat -d -s ActivityTaskManager:I ActivityManager:I | grep -F "$pkg" | grep -E 'Displayed |ANR in |has died|crash' | cut -c1-160 | tail -8 || true
               adb logcat -b events -d | grep -F "$pkg" | grep -E 'am_anr|am_crash|wm_activity_launch_time' | cut -c1-140 | tail -6 || true
+              if [[ "$stable" -lt 15 ]] || ! grep -Fxq 'Status: ok' <<<"$start"; then
+                diagnose "$pkg" "$pid"
+              fi
               if [[ "$stable" -ge 15 ]]; then
                 echo "Rendered and focused for three samples $pkg on Android 13"
                 if grep -Fxq 'Status: ok' <<<"$start" && grep -Fxq 'LaunchState: COLD' <<<"$start"; then good=$((good+1)); fi
+              else
+                adb shell am force-stop "$pkg"
+                break
               fi
             done
             echo "Strict cold starts observed for $pkg: $good of 2"
             echo "$good" > "$RUNNER_TEMP/$pkg.starts"
           }
-          verify_app io.ecosystem.hub.pilot Hub-check.apk 10
-          verify_app com.abicruz.numa Numa-check.apk 2000086
-          for pkg in com.abicruz.numa io.ecosystem.hub.pilot; do
-            adb shell pm get-app-links "$pkg" | tr -d '\r' | grep -F 'conta.abicruz.com.br: verified'
+          failed=0
+          for ANDROID_SERIAL in "$NUMA_PAIR_A" "$NUMA_PAIR_B"; do
+            export ANDROID_SERIAL
+            echo "Testing $ANDROID_SERIAL"
+            verify_app io.ecosystem.hub.pilot Hub-check.apk 10
+            verify_app com.abicruz.numa Numa-check.apk 2000086
+            for pkg in com.abicruz.numa io.ecosystem.hub.pilot; do
+              if ! adb shell pm get-app-links "$pkg" | tr -d '\r' | grep -F 'conta.abicruz.com.br: verified'; then
+                echo "FAIL $ANDROID_SERIAL links $pkg"
+                failed=1
+              fi
+              if [[ "$(cat "$RUNNER_TEMP/$pkg.starts")" != 2 ]]; then
+                echo "FAIL $ANDROID_SERIAL cold launch $pkg"
+                failed=1
+              fi
+            done
           done
-          test "$(cat "$RUNNER_TEMP/io.ecosystem.hub.pilot.starts")" -eq 2
-          test "$(cat "$RUNNER_TEMP/com.abicruz.numa.starts")" -eq 2
+          exit "$failed"
           SH
-          bash tools/numa-return/android-pair.sh bash "$RUNNER_TEMP/together.sh"
+          bash "$RUNNER_TEMP/pair-ab.sh" bash "$RUNNER_TEMP/together.sh"
