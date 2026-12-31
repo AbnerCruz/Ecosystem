@@ -1,0 +1,292 @@
+name: Numa · localizar a etapa de abertura em prévias descartáveis API 33
+on:
+  push:
+    branches: ['diagnostics/numa-preview-inicio-ea95a567']
+    paths: ['.github/workflows/numa-preview-inicio-ea95a567.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.repository_id == '1398477796' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 33
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [arm64, x64, arm64-software]
+    env:
+      FLAVOR: ${{ matrix.flavor }}
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ea95a56786281840a3f36460646ae67b7b8f4bca
+          persist-credentials: false
+          sparse-checkout: |
+            apps/urbe
+            tools/numa-return
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Instrumentar somente a cópia temporária da prévia sem conta
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = ea95a56786281840a3f36460646ae67b7b8f4bca
+          work=$(mktemp -d "$RUNNER_TEMP/preview.XXXXXXXX")
+          echo "LAB_ROOT=$work" >>"$GITHUB_ENV"
+          cp -a apps/urbe "$work/urbe"
+          cd "$work/urbe"
+          python3 -ISB - "$FLAVOR" <<'PATCH'
+          from hashlib import sha256
+          from pathlib import Path
+          import sys
+
+          flavor=sys.argv[1]
+          if flavor not in ('arm64','x64','arm64-software'):raise SystemExit('Bad flavor')
+          pins={
+              'Directory.Build.props':'9b663f18945eaa0ffbc12eb91eedc1f80aefc94ee4d6bf664b099d69a5cb3a52',
+              'src/Urbe.Android/MainActivity.cs':'2a7e35bbc716db962ecfcb05bb81f04702a8872cff67c2ed95e92559dbe38559',
+              'src/Urbe.Android/Urbe.Android.csproj':'77a6c82ecdfc044993252ffc2ac3144a120f810b678d63644c58b8b012604822',
+              'src/Urbe.Client/MainView.cs':'47a92bf3c54b1a9457e55dd4a75972ad35d78c4ee77fbe73becd58a062fef90a',
+              'src/Urbe.Client/UrbeApp.cs':'0d63a977e660f673cdcb4a9adcfa9ac5257e6fedeb267762d1982e12bdcc1a8f',
+          }
+          root=Path("csharp")
+          for name,h in pins.items():
+              if sha256((root/name).read_bytes()).hexdigest()!=h:raise SystemExit('Source mismatch')
+
+          def change(text,old,new):
+              if text.count(old)!=1:raise SystemExit('Unexpected source marker')
+              return text.replace(old,new)
+
+          def observe(text,at,label,after=False):
+              marker='UrbeApp.LabStage?.Invoke("'+label+'");'
+              return change(text,at,at+'\n        '+marker if after else marker+'\n        '+at)
+
+          project=root/'src/Urbe.Android/Urbe.Android.csproj'
+          host=root/'src/Urbe.Android/MainActivity.cs'
+          client=root/'src/Urbe.Client/UrbeApp.cs'
+          main=root/'src/Urbe.Client/MainView.cs'
+          p=change(project.read_text(),'<ApplicationId>app.urbe.nativepreview</ApplicationId>','<ApplicationId>invalid.local.numalaunch</ApplicationId>')
+          # Keep URBE_EMULATOR off on both ABIs. Only the disposable host selects a RID.
+          if flavor=='x64':p=change(p,'>android-arm64</RuntimeIdentifiers>','>android-x64</RuntimeIdentifiers>')
+          a=client.read_text()
+          a=change(a,'public sealed class UrbeApp : Application\n{','''public sealed class UrbeApp : Application
+          {
+              public static Action<string>? LabStage { get; set; }''')
+          a=observe(a,'RequestedThemeVariant = ThemeVariant.Dark;','initialize-enter')
+          a=observe(a,'Ui.TextActions.Install();','initialize-exit',True)
+          a=observe(a,'CrashLog.Install();','framework-enter')
+          a=observe(a,'UiStallWatch.Start();','watch-started',True)
+          a=observe(a,'base.OnFrameworkInitializationCompleted();','framework-exit',True)
+          a=observe(a,'var view = new MainView();','view-new')
+          a=observe(a,'ActiveView = view;','view-created')
+          a=observe(a,'_ = view.InitializeAsync();','initialize-async-return',True)
+          h=host.read_text()
+          h=change(h,'        UrbeApp.VaultStorageFactory = () => new AndroidVaultStorage();','''        UrbeApp.LabStage = stage => { global::Android.Util.Log.Info("NumaLab", stage); };
+                  UrbeApp.LabStage?.Invoke("application-enter");
+                  global::Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, _) => UrbeApp.LabStage?.Invoke("unhandled");
+                  UrbeApp.VaultStorageFactory = () => new AndroidVaultStorage();''')
+          addition='''
+              public override void OnCreate()
+              {
+                  UrbeApp.LabStage?.Invoke("application-create");
+                  base.OnCreate();
+                  UrbeApp.LabStage?.Invoke("application-ready");
+              }
+          '''
+          if flavor=='arm64-software':
+              addition+='''
+              protected override global::Avalonia.AppBuilder CustomizeAppBuilder(global::Avalonia.AppBuilder builder)
+              {
+                  UrbeApp.LabStage?.Invoke("software-requested");
+                  return base.CustomizeAppBuilder(builder).With(new global::Avalonia.AndroidPlatformOptions
+                  {
+                      RenderingMode = new[] { global::Avalonia.AndroidRenderingMode.Software }
+                  });
+              }
+          '''
+          h=change(h,'    public UrbeAndroidApplication(',addition+'    public UrbeAndroidApplication(')
+          h=observe(h,'Current = this;','activity-enter')
+          h=observe(h,'base.OnCreate(savedInstanceState);','before-base')
+          h=observe(h,'base.OnCreate(savedInstanceState);','after-base',True)
+          h=observe(h,'AudioDecoder.Install(ApplicationContext ?? this);','voice-ready')
+          h=observe(h,'VoiceNoteWidget.Refresh(this, VoiceNoteService.IsRecording);','widget-ready',True)
+          h=change(h,'        HandleTestIntent(Intent);\n    }','''        HandleTestIntent(Intent);
+                  UrbeApp.LabStage?.Invoke("activity-exit");
+              }''')
+          h=observe(h,'base.OnResume();','resume-enter')
+          h=observe(h,'base.OnResume();','resume-base-done',True)
+          v=main.read_text()
+          for at,stage in [
+              ('_vault = storage ?? UrbeApp.VaultStorageFactory?.Invoke();','view-body'),
+              ('Explorer = new NotesExplorer { State = ExplorerState };','explorer-new'),
+              ('Editor = new EditorOverlay {','editor-new'),
+              ('WireSemantics();','semantics'),
+              ('Editor.CreateLinked = name =>','links'),
+              ('Explorer.TitleMark = _vaultDot;','explorer-actions'),
+              ('WireWorkspace();','workspace'),
+              ('InstallAssistantLauncher();','assistant'),
+              ('Customize = new CustomizePanel(Customization, Dialogs);','customize'),
+              ('BuildRail();','rail'),
+              ('Search = new SearchFeature(this,','search'),
+              ('WatchErrors();','watch-errors'),
+              ('WireSplit();','split'),
+              ('Explorer.Opening = Workspace.Opening = true;\n','vault-enter'),
+              ('var snapshot = await _vault.RestoreAsync();','vault-restore'),
+              ('await LoadAsync([]);','empty-vault-load'),
+              ('    DeviceVaultReady();','vault-ready')]:
+              v=observe(v,at,stage)
+          v=observe(v,'WireSplit();','view-exit',True)
+          for path,text in [(project,p),(client,a),(main,v),(host,h)]:
+              path.write_text(text)
+          PATCH
+      - name: Compilar a prévia Release AOT com assinatura local temporária do SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test -d "$LAB_ROOT/urbe/csharp"
+          cd "$LAB_ROOT/urbe/csharp"
+          export NUGET_PACKAGES="$LAB_ROOT/nuget"
+          export ANDROID_USER_HOME="$LAB_ROOT/avd-home"
+          mkdir -p "$ANDROID_USER_HOME"
+          dotnet workload install android --skip-manifest-update --verbosity quiet
+          dotnet publish src/Urbe.Android/Urbe.Android.csproj -c Release -p:UrbeChannel= \
+            -p:NumaIdentityPilot=false -p:NumaIdentityRelease=false -p:UrbeEmulatorBuild=false \
+            -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk -p:AndroidPackageFormats=apk \
+            -p:RunAOTCompilation=true -p:AndroidEnableProfiledAot=false \
+            -p:AndroidEnableSGenConcurrent=true -p:EmbedAssembliesIntoApk=true \
+            -p:AndroidUseSharedRuntime=false --output "$LAB_ROOT/out" --verbosity minimal
+          mapfile -t packages < <(find "$LAB_ROOT/out" -type f -name '*-Signed.apk')
+          test "${#packages[@]}" = 1
+          cp -- "${packages[0]}" "$RUNNER_TEMP/preview.apk"
+          bt=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt2 -type f | sort -V | tail -1)
+          export PATH="${bt%/*}:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          apksigner verify --print-certs preview.apk > "$LAB_ROOT/signers.txt"
+          grep -Fq 'CN=Android Debug' "$LAB_ROOT/signers.txt"
+          test "$(apkanalyzer manifest application-id preview.apk)" = invalid.local.numalaunch
+          test "$(apkanalyzer manifest debuggable preview.apk)" = false
+          apkanalyzer manifest print preview.apk > "$LAB_ROOT/manifest.xml"
+          if grep -Eiq 'conta[.]abicruz|com[.]abicruz[.]numa|app[.]urbe[.]csharp' "$LAB_ROOT/manifest.xml"; then exit 12; fi
+          aapt2 dump badging preview.apk > "$LAB_ROOT/badging.txt"
+          abi=arm64-v8a
+          if [[ "$FLAVOR" == x64 ]]; then abi=x86_64; fi
+          grep -Ex "native-code: '$abi'[[:space:]]*" "$LAB_ROOT/badging.txt"
+          echo "Verified disposable preview, $FLAVOR, Release, no account, no upload."
+          dotnet build-server shutdown >/dev/null
+          case "$LAB_ROOT" in "$RUNNER_TEMP"/preview.????????) rm -rf -- "$LAB_ROOT";; *) exit 14;; esac
+      - name: Medir as etapas no Android 13 sem exportar logs ou aplicativos
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '37791eb7b8ca6e3c4d5185cb00651a28d88a3bcf6742e02de5520076100a51cb  tools/numa-return/android-pair.sh' | sha256sum -c -
+          python3 -ISB - <<'SINGLE'
+          from pathlib import Path
+          import os
+          source=Path('tools/numa-return/android-pair.sh').read_text()
+          for before,after,count in [('for port in 5554 5556; do','for port in 5554; do',2),
+                                    ('hw.ramSize=2048','hw.ramSize=3072',1),
+                                    ('-memory 2048','-memory 3072',1)]:
+              if source.count(before)!=count:raise SystemExit('Unexpected emulator configuration')
+              source=source.replace(before,after)
+          Path(os.environ['RUNNER_TEMP'],'single.sh').write_text(source)
+          SINGLE
+          cat > "$RUNNER_TEMP/observer.py" <<'OBSERVER'
+          """Process-only observation of disposable preview. No APK, raw logs, screenshots or user data exported."""
+          from pathlib import Path
+          import os, hashlib, re, subprocess, sys, time
+          PKG='invalid.local.numalaunch'
+          KNOWN=set('''application-enter application-create application-ready software-requested initialize-enter initialize-exit
+          framework-enter watch-started framework-exit activity-enter before-base view-new view-body explorer-new editor-new
+          semantics links explorer-actions workspace assistant customize rail search watch-errors split view-exit view-created
+          vault-enter vault-restore empty-vault-load vault-ready initialize-async-return after-base voice-ready widget-ready
+          activity-exit resume-enter resume-base-done unhandled'''.split())
+          SERIAL='emulator-5554'
+          FLAGS=('-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+
+          def require(ok,reason):
+              if not ok:raise SystemExit('STOP '+reason)
+          def call(*args,soft=False,limit=12):
+              try:
+                  p=subprocess.run(['adb','-s',SERIAL,*args],stdin=subprocess.DEVNULL,capture_output=True,timeout=limit)
+              except subprocess.TimeoutExpired:
+                  if soft:return ''
+                  raise SystemExit('STOP timeout')
+              if soft and p.returncode:return ''
+              require(p.returncode==0,'adb')
+              return p.stdout.decode('utf8','replace').replace('\r','').strip()
+          def sh(*args,**kw):return call('shell',*args,**kw)
+          def stages(pid):
+              raw=call('logcat','--pid='+pid,'-d','-v','raw','-s','NumaLab:I','*:S',soft=True)
+              return [l for l in raw.splitlines() if l in KNOWN][:85]
+          def app(pid,activity):
+              return sh('pidof',PKG,soft=True)==pid and any('mCurrentFocus=' in row and activity in row for row in sh('dumpsys','window').splitlines())
+          def verify():
+              require(os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('NUMA_PAIR_A')==SERIAL,'environment')
+              flavor=os.environ.get('FLAVOR')
+              require(flavor in ('x64','arm64','arm64-software'),'flavor')
+              abi='x86_64' if flavor=='x64' else 'arm64-v8a'
+              for k,v in [('ro.kernel.qemu','1'),('ro.build.version.sdk','33'),('ro.product.cpu.abi','x86_64'),('ro.dalvik.vm.native.bridge','libndk_translation.so')]:
+                  require(sh('getprop',k)==v,'emulator')
+              require(not sh('pm','list','packages','-u',PKG),'preexisting')
+              apk=Path(os.environ['RUNNER_TEMP'])/'preview.apk'
+              require(call('install',str(apk),limit=130).splitlines()[-1]=='Success','install')
+              path=sh('pm','path',PKG)
+              require(re.fullmatch(r'package:/data/app/[a-zA-Z0-9_./~+=-]+/base\.apk',path) and '..' not in path,'package-path')
+              require(sh('sha256sum',path[8:]).split()[0]==hashlib.sha256(apk.read_bytes()).hexdigest(),'digest')
+              require(re.search(r'(?:^|\s)primaryCpuAbi='+re.escape(abi)+r'(?:\s|$)',sh('dumpsys','package',PKG)),'installed-abi')
+              activity=sh('cmd','package','resolve-activity','--brief',*FLAGS,PKG).splitlines()[-1]
+              require(re.fullmatch(re.escape(PKG)+r'/[a-zA-Z0-9_.]+MainActivity',activity),'launcher')
+              print('Preview only',flavor,'installed ABI',abi,flush=True)
+              call('logcat','-c')
+              begin=time.monotonic()
+              result=sh('am','start','-W',*FLAGS,'-n',activity,limit=50)
+              pid=sh('pidof',PKG,soft=True)
+              require(re.fullmatch(r'[1-9][0-9]*',pid),'process')
+              ok='Status: ok' in result.splitlines() and 'LaunchState: COLD' in result.splitlines() and 'Activity: '+activity in result.splitlines()
+              print('Strict COLD start',int(ok),flush=True)
+              previous=[]
+              samples=0
+              last=-1
+              while time.monotonic()-begin<80:
+                  observed=stages(pid)
+                  if observed!=previous:
+                      print('STAGES',','.join(observed),flush=True)
+                      previous=observed
+                  require(sh('pidof',PKG,soft=True)==pid,'process-ended')
+                  focused=app(pid,activity)
+                  resumed=any(re.search(r'(mResumedActivity|topResumedActivity|ResumedActivity)[:=]',r) and activity in r for r in sh('dumpsys','activity','activities').splitlines())
+                  frames=focused and bool(re.search(r'(?m)^\s*Total frames rendered: [1-9][0-9]*\b',sh('dumpsys','gfxinfo',PKG,limit=8,soft=True)))
+                  samples=samples+1 if frames and resumed else 0
+                  elapsed=int(time.monotonic()-begin)
+                  if last!=elapsed//15 or samples:
+                      print(f't={elapsed} focus={int(focused)} resumed={int(resumed)} frames={int(frames)}',flush=True)
+                      last=elapsed//15
+                  if samples>=4:break
+                  time.sleep(4)
+              final=stages(pid)
+              print('FINAL',flavor,','.join(final) if final else 'no-observable-stages',flush=True)
+              if not final:
+                  require(False,'missing-markers')
+              require('unhandled' not in final,'managed-unhandled')
+              require(samples>=4 and app(pid,activity),'no-stable-first-frame')
+              required=['application-enter','initialize-enter','framework-exit','activity-enter','before-base',
+                        'view-new','view-created','after-base','activity-exit','resume-base-done']
+              require(all(stage in final for stage in required),'missing-stage')
+              require(('software-requested' in final)==flavor.endswith('software'),'rendering-selection')
+              require(ok,'delayed-first-frame')
+              print('PASS disposable preview',flavor)
+          if __name__=='__main__':
+              try:verify()
+              except Exception as e:sys.exit('STOP '+type(e).__name__)
+          OBSERVER
+          bash "$RUNNER_TEMP/single.sh" python3 -ISB "$RUNNER_TEMP/observer.py"
