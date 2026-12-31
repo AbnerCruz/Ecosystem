@@ -1,0 +1,164 @@
+name: Abihub 10 · metadados de instalação no Android 13 sem conta
+on:
+  push:
+    branches: ['diagnostics/abihub-10-metadados']
+    paths: ['.github/workflows/abihub-10-metadados.yml']
+permissions:
+  contents: read
+jobs:
+  prova:
+    if: github.repository_id == '1398477796' && github.actor_id == '64279184' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ea95a56786281840a3f36460646ae67b7b8f4bca
+          persist-credentials: false
+          sparse-checkout: |
+            apps/abi-site
+            tools/numa-return
+      - name: Conferir as leituras do Android no piloto público sem login
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ea95a56786281840a3f36460646ae67b7b8f4bca
+          echo '41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc  apps/abi-site/check-pilot-launch.sh' | sha256sum -c -
+          echo '37791eb7b8ca6e3c4d5185cb00651a28d88a3bcf6742e02de5520076100a51cb  tools/numa-return/android-pair.sh' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0' >/dev/null; fi
+          export PATH="$bt:$ANDROID_HOME/platform-tools:$PATH"
+          test "$(curl -fsS --proto '=https' --max-time 90 --max-filesize 5927167 -H 'Accept-Encoding: identity' -o Hub-check.apk -w '%{http_code}' https://abicruz.com.br/Abihub.apk)" = 200
+          echo '8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23  Hub-check.apk' | sha256sum -c -
+          cat > "$RUNNER_TEMP/current.sh" <<'SH'
+          set -euo pipefail
+          export ANDROID_SERIAL="$NUMA_PAIR_A"
+          adb shell input keyevent KEYCODE_HOME
+          sleep 45
+          python3 -EsB apps/abi-site/publish.py Hub-check.apk "$RUNNER_TEMP/reconstruction" > "$RUNNER_TEMP/proof.json"
+          python3 -ISB - "$RUNNER_TEMP/proof.json" <<'PY'
+          import sys,json
+          e=json.load(open(sys.argv[1]))
+          assert e["version_code"]==10 and e["version_name"]=="0.0.1-alpha.1" and len(e["starts"])==2
+          assert e["sha256"]=="8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23"
+          assert e["probe_sha256"]=="41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc"
+          assert e["site_sha256"]=="1aca84f15ebb2b06bc9f8e29e3ed8d2684ae89dafe7e840dcae1470d789cdcb4"
+          print("PASS pilot 10 current probe, same site, no registry changes")
+          PY
+          python3 -ISB - <<'READ'
+          # Disposable Android 13 emulator. No login, no application files or UI output.
+          from hashlib import sha256
+          import os, re, subprocess, time, xml.etree.ElementTree as ET
+
+          pkg='io.ecosystem.hub.pilot'
+          serial=os.environ['ANDROID_SERIAL']
+          digest='8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23'
+          def must(ok,label):
+              if not ok:
+                  raise SystemExit('Inconclusive: '+label)
+          def run(*args):
+              r=subprocess.run(['adb','-s',serial,*args],capture_output=True,timeout=40,stdin=subprocess.DEVNULL)
+              must(r.returncode==0,'adb query '+args[0])
+              return r.stdout
+          def shell(*args):
+              return run('shell',*args).decode().strip()
+          def one(text,rx):
+              matches=re.findall(rx,text,re.M)
+              return matches[0] if len(matches)==1 else ''
+          def app_link():
+              inside=False
+              rows=[]
+              for line in shell('pm','get-app-links',pkg).splitlines():
+                  line=line.strip()
+                  if line==pkg+':':
+                      inside='package'
+                  elif line=='Domain verification state:' and inside=='package':
+                      inside='domains'
+                  elif line.endswith(':'):
+                      inside=False
+                  elif inside=='domains' and line.startswith('conta.abicruz.com.br:'):
+                      rows.append(line)
+              return rows==['conta.abicruz.com.br: verified']
+          def identity():
+              idrow=shell('pm','list','packages','-U',pkg)
+              uid=one(idrow,r'^package:'+re.escape(pkg)+r' uid:([1-9][0-9]*)$')
+              text=shell('dumpsys','package',pkg)
+              user=one(text,r'^\s*User 0: ([^\n]+)$')
+              inode=one(user,r'\bceDataInode=([1-9][0-9]*)\b')
+              directory=one(text,r'^\s*dataDir=(\S+)$')
+              stamp=one(text,r'^\s*firstInstallTime=([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})\s*$')
+              flags=dict(uid=bool(uid) and int(uid)>=10000,user='installed=true' in user,
+                         inode=bool(inode),directory=directory in ('/data/user/0/'+pkg,'/data/data/'+pkg),
+                         firstInstallTime=bool(stamp),appLink=app_link())
+              print('Package metadata:',flags,flush=True)
+              return (uid,inode,directory,stamp),all(flags.values())
+          def foreground():
+              return re.search(r'(?m)^\s*(?:mResumedActivity|topResumedActivity)[:=].*?\bu0 '+
+                               re.escape(pkg)+r'/[^\s]*MainActivity\b',shell('dumpsys','activity','activities')) is not None
+          def installed():
+              line=shell('pm','path',pkg)
+              must(re.fullmatch(r'package:/data/app/[a-zA-Z0-9_./~+=-]+/base\.apk',line) and '..' not in line,'base apk')
+              data=run('exec-out','cat',line.removeprefix('package:'))
+              must(len(data)==5927167 and sha256(data).hexdigest()==digest,'installed public apk')
+          def read_screen(method,command):
+              # Only login controls on a new emulator. Never retain XML or screenshots.
+              if not foreground():
+                  print('No foreground '+method,flush=True)
+                  return False
+              try:
+                  r=subprocess.run(['adb','-s',serial,*command],capture_output=True,timeout=26,stdin=subprocess.DEVNULL)
+                  raw=r.stdout
+                  start=raw.find(b'<?xml')
+                  end=raw.find(b'</hierarchy>')
+                  if not (r.returncode==0 and 0<=start<end and len(raw)<=2097152):
+                      print('No XML '+method,flush=True)
+                      return False
+                  data=ET.fromstring(raw[start:end+len(b'</hierarchy>')])
+              except (subprocess.TimeoutExpired, ET.ParseError):
+                  print('No usable XML '+method,flush=True)
+                  return False
+              items=list(data.iter('node'))
+              must(not any(n.get('password')=='true' for n in items),'unexpected credential screen')
+              labels=[n for n in items if n.get('package')==pkg]
+              login=any(n.get('text')=='Entrar ou criar Conta Abi' and n.get('enabled')=='true' and
+                        n.get('clickable')=='true' for n in labels)
+              isolated=all(n.get('package') in (pkg,'com.android.systemui') for n in items)
+              library=any(n.get('text')=='Biblioteca' for n in labels)
+              print('UI read',method,'login',login,'isolated',isolated,'library',library,flush=True)
+              must(not any(n.get('text')=='Encerrar sessão' and n.get('enabled')=='true' for n in labels),'unexpected account')
+              return login
+          def main():
+              must(serial==os.environ['NUMA_PAIR_A']=='emulator-5554' and os.environ['RUNNER_ENVIRONMENT']=='github-hosted' and
+                   shell('getprop','ro.kernel.qemu')=='1' and shell('getprop','ro.build.version.sdk')=='33' and
+                   shell('am','get-current-user')=='0','dedicated emulator')
+              installed()
+              prior,valid=identity()
+              print('Foreground',foreground(),flush=True)
+              current=read_screen('exec-tty',['exec-out','uiautomator','dump','/dev/tty'])
+              pty=read_screen('shell-tty',['shell','-tt','uiautomator','dump','/dev/tty'])
+              std=read_screen('shell-stdout',['shell','-T','uiautomator','dump','/dev/stdout'])
+              if not (current or pty or std):
+                  print('No in-memory method supported',flush=True)
+              previous=shell('pidof',pkg)
+              must(previous.isdigit(),'first process')
+              flags=['-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER']
+              launcher=shell('cmd','package','resolve-activity','--brief',*flags,pkg).splitlines()[-1]
+              must(re.fullmatch(re.escape(pkg)+r'/[a-zA-Z_0-9.]*MainActivity',launcher),'activity')
+              shell('am','force-stop',pkg)
+              stopped=subprocess.run(['adb','-s',serial,'shell','pidof',pkg],capture_output=True,timeout=20,stdin=subprocess.DEVNULL)
+              must(stopped.returncode==1 and not stopped.stdout.strip() and not stopped.stderr.strip(),'stopped process query')
+              text=shell('am','start','-W',*flags,'-n',launcher)
+              for key,expected in [('Status','ok'),('LaunchState','COLD'),('Activity',launcher)]:
+                  must([r for r in text.splitlines() if r.startswith(key+':')]==[key+': '+expected],key)
+              pid=shell('pidof',pkg)
+              time.sleep(12)
+              must(pid.isdigit() and pid!=previous and shell('pidof',pkg)==pid and foreground(),'new foreground process')
+              after,stable=identity()
+              installed()
+              must(valid and stable and prior==after,'data footprint between cold starts')
+              print('PASS public 10 only. Stable package metadata after a cold start. No account or upgrade.',flush=True)
+              must(current or pty or std,'no live read method')
+          main()
+          READ
+          SH
+          bash tools/numa-return/android-pair.sh bash "$RUNNER_TEMP/current.sh"
