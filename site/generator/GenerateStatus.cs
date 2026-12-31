@@ -180,7 +180,9 @@ foreach (var (id, c) in eco["components"]!.AsObject())
     // Depois da migração, a autoridade do código é o caminho canônico no Ecosystem; source.repository é apenas proveniência/canal quando declarado.
     var repoLink = inMonorepo ? Tree(path) : sourceRepo;
     var channels = currentProfile?["entries"]?.AsArray().FirstOrDefault(e => S(e?["component"]) == id)?["channels"]?.AsArray();
-    var releaseChannel = channels?.FirstOrDefault(ch => S(ch?["kind"]) == "github-release");
+    // A declaração Android direta nunca permite ressuscitar releases GitHub de origem ou de outro artefato.
+    var abiAndroid = channels?.Any(ch => S(ch?["kind"]) == "abi-android-https") == true;
+    var releaseChannel = abiAndroid ? null : channels?.FirstOrDefault(ch => S(ch?["kind"]) == "github-release");
     var locationFrom = S(releaseChannel?["locationFrom"]);
     var releaseLocation = locationFrom switch
     {
@@ -192,7 +194,7 @@ foreach (var (id, c) in eco["components"]!.AsObject())
     var releaseRepo = releaseLocation?.TrimEnd('/');
     if (releaseRepo?.EndsWith("/releases", StringComparison.Ordinal) == true) releaseRepo = releaseRepo[..^9];
     // As origens legadas continuam disponíveis quando não há perfil; um canal explícito prevalece sobre a origem.
-    if (releaseChannel is null) releaseRepo = sourceRepo;
+    if (releaseChannel is null && !abiAndroid) releaseRepo = sourceRepo;
     var releases = releaseRepo is not null ? $"{releaseRepo}/releases" : null;
     // Tags de releases no próprio monorepo são <component-id>-v..., conforme o canal de desenvolvimento do Hub.
     var tagPrefix = releaseRepo == repo.TrimEnd('/') ? id + "-v" : null;
@@ -359,6 +361,11 @@ if (currentProfile is not null)
                 {
                     "source.repository" => S(comp["source"]?["repository"]),
                     "ecosystem.repository" => repo,
+                    "ecosystem.abiAndroidOrigin" when cid is "urbe" or "institution"
+                        && S(prof["status"]) == "current" && S(ch["kind"]) == "abi-android-https"
+                        && S(e["availability"]) == "bundled" && S(e["visibility"]) == "public"
+                        && S(eco["ecosystem"]?["abiAndroidOrigin"]) == "https://abicruz.com.br/abi/" =>
+                        $"{S(eco["ecosystem"]?["abiAndroidOrigin"])}{cid}/current/catalog.json",
                     "publicUrl" => S(comp["publicUrl"]),
                     _ => null,
                 },
