@@ -170,28 +170,6 @@ prepare() {
   { echo "action=evaluate"; echo "main_tested=${MAIN}"; echo "combined=${combined}"; echo "trusted=${trusted_result}"; echo "trusted_failures=${failures}"; } >> "$out"
 }
 
-# Projeção do filtro push de hub-release.yml; a simulação confere igualdade com a autoridade.
-HUB_RELEASE_PATHS=(
-  'apps/hub/src/**'
-  'platform/text-inspection/**'
-  'apps/hub/VERSION'
-  'apps/hub/Directory.Build.props'
-  'apps/hub/tools/**'
-  '.github/workflows/hub-release.yml'
-)
-
-dispatch_hub_release() {
-  local paths=() path result=0
-  for path in "${HUB_RELEASE_PATHS[@]}"; do paths+=(":(glob)$path"); done
-  # O diff é do estado EXATO testado, inclusive na execução land com checkout separado do prepare.
-  git diff --quiet "$MAIN" "$COMBINED" -- "${paths[@]}" || result=$?
-  case "$result" in
-    0) return 0 ;;  # docs/testes isolados e outros Products não criam release do Hub (NN-014)
-    1) gh workflow run hub-release.yml --repo "$repo" --ref "${DEFAULT_BRANCH:-main}" -f "source_sha=${COMBINED}" ;;
-    *) echo "Não foi possível verificar os arquivos do Hub no estado integrado." >&2; return 1 ;;
-  esac
-}
-
 # GITHUB_TOKEN merges never trigger downstream on:push workflows.
 # The *native* Urbe 2.0 beta channel is versioned by its canonical Android csproj.
 # Select the trusted main's publication policy before the selective automatic
@@ -318,13 +296,6 @@ land() {
   gh workflow run pages.yml --repo "$repo" --ref "${DEFAULT_BRANCH:-main}" >/dev/null || true
   gh workflow run consistency.yml --repo "$repo" --ref "${DEFAULT_BRANCH:-main}" >/dev/null || true
   local publication_result=0
-  if ! dispatch_hub_release; then
-    publication_result=1
-    echo "::error::Código integrado, mas dispatch de hub-release falhou; publicação do APK pendente."
-    echo >> "$body"
-    echo "**Publicação do APK pendente:** falhou o dispatch de hub-release. O código foi integrado; execute o workflow na main e confira a release antes de declarar publicação." >> "$body"
-    comment "$PR" "$body"
-  fi
   if ! dispatch_lunet_release; then
     publication_result=1
     echo "::error::Código integrado, mas dispatch de lunet2d-release falhou."
