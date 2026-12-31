@@ -2,6 +2,21 @@
 
 [DEC-0077](../../../../docs/governance/responses/DEC-0077.md) estabelece um histórico compartilhado e autoridade de Mensagens. [DEC-0078](../../../../docs/governance/responses/DEC-0078.md) trata de Conta Abi e Sync. Reutilizar a instalação para Mensagens requer autorização operacional própria. Nenhum comando a seguir está autorizado para o host real por este documento.
 
+## Proposta de cliente da Mai
+
+Na raiz do Ecosystem, execute `python3 -ISB apps/institution/deploy/messages/mai_client.py`
+para inspecionar o JSON público do cliente desativado `eco-mai-mensagens`.
+A proposta fixa PKCE S256, audiência única `abi-mensagens-mai-v1`, validade
+de 300 segundos e retorno `https://conta.abicruz.com.br/mai/account/callback`.
+O gerador recusa argumentos e alterações na representação canônica até revisão.
+O script `client.py` continua reservado ao Numa.
+
+A saída corresponde somente ao campo `client` do contrato de identidade.
+O perfil completo ainda depende de instância confirmada, certificado próprio
+e App Link conferido. Não gravar a saída como `Account.review.json`.
+A rotina portátil executa os testes de identidade e de admissão sem cadastrar
+cliente, abrir conexão com o realm ou emitir APK.
+
 ## Composição proposta
 
 | Campo | Valor e condição |

@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-mai-pkce-proposta",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T04:47:44Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-pkce-proposta",
+  "base_commit": "8debaca99670b523b42da2b68aeedb996eeabdd1",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/deploy/messages/README.md",
+    "apps/institution/deploy/messages/mai_client.py",
+    "apps/institution/tools/check-mai.sh",
+    "apps/institution/tools/test_mai_identity.py",
+    "docs/governance/handoffs/HO-20261231-mai-pkce-proposta.json"
+  ],
+  "work_completed": [
+    "Gerar somente a proposta pública desativada do cliente PKCE da Mai. Reutilizar o construtor existente e as constantes do contrato de identidade. Preservar o gerador do Numa.",
+    "Fixar a representação completa para recusar desvios e testar a correspondência com a aplicação nativa. Incluir a suíte Python de identidade e admissão na rotina portátil.",
+    "A dispensa de G2 de 10/12 na #1107 cobre o início da implementação e dos testes. G2 segue sem aprovação."
+  ],
+  "verification": [
+    {
+      "check": "Identidade e admissão da Mai",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Os dez testes existentes passaram na base. Os três novos testes falharam antes da implementação. Depois da mudança os treze passaram em Python isolado. A proposta coincide com o contrato, recusa sete mutações e não serve sozinha como perfil de instalação."
+    },
+    {
+      "check": "Saída e integração na rotina portátil",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A CLI imprime somente o cliente desativado e recusa argumentos sem imprimir JSON. A sintaxe do script foi conferida com bash -n. A etapa Python da rotina portátil passou depois da validação dos dois arquivos de identidade."
+    }
+  ],
+  "known_issues": [
+    "A compilação .NET completa e os checks de consistência do repositório ainda dependem do CI. A execução local ficou limitada à parte Python da rotina portátil.",
+    "A proposta não comprova a instalação, o App Link, a autenticação no aparelho ou uma publicação. Nenhum cadastro, certificado, perfil de instalação ou APK foi gerado."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir o CI combinado e a revisão crítica da proposta. Manter a ativação separada até confirmar a instalação, o certificado da Mai, o App Link e as autorizações operacionais correspondentes."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/ROADMAP.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A proposta importa cliente, audiência e retorno do contrato de identidade da Mai e reutiliza a representação PKCE existente."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Os arquivos, a base e os resultados da bancada ficam registrados neste handoff."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhum cadastro ou autorização adicional. A proposta recusa ativação, origens extras e escopos opcionais."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Os testes usam somente dados sintéticos em memória. O funcionamento no aparelho permanece sem comprovação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-proposta-pkce",
+      "status": "product-specific",
+      "rationale": "A proposta vincula o cliente, o retorno e a audiência exclusivos da Mai. A construção dos campos comuns já é compartilhada."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "A definição do cliente de Conta Abi determina fluxos de autenticação, escopos e destinos de retorno, mesmo antes de qualquer ativação."
+  }
+}
