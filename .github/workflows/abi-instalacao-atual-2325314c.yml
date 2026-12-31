@@ -9,7 +9,7 @@ jobs:
   canal:
     if: github.repository_id == '1398477796' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -128,36 +128,52 @@ jobs:
             launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
             [[ "$launcher" == "$pkg/"* ]]
             echo "PASS resolve $launcher"
-            adb shell am force-stop "$pkg"
-            start=$(timeout 90 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r')
-            grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' <<<"$start"
-            if grep -Fxq "Status: timeout" <<<"$start"; then
-              echo "Android timed out waiting for first frame. Observe the same process for 60s before a second cold start."
-              pid=$(adb shell pidof "$pkg")
-              [[ "$pid" =~ ^[1-9][0-9]*$ ]]
-              sleep 60
-              test "$(adb shell pidof "$pkg")" = "$pid"
-              adb shell dumpsys activity activities > "$RUNNER_TEMP/initial"
-              grep -E '(mResumedActivity|topResumedActivity|ResumedActivity):' "$RUNNER_TEMP/initial" | grep -F "$pkg/"
-              adb shell dumpsys window > "$RUNNER_TEMP/focus"
-              grep 'mCurrentFocus=' "$RUNNER_TEMP/focus" | grep -F "$pkg/"
+            local trial good=0
+            for trial in 1 2; do
+              echo "Cold trial $trial $pkg"
               adb shell am force-stop "$pkg"
+              adb logcat -c
               start=$(timeout 90 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r')
-              grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' <<<"$start"
-            fi
-            grep -Fx 'Status: ok' <<<"$start"
-            grep -Fx 'LaunchState: COLD' <<<"$start"
-            pid=$(adb shell pidof "$pkg")
-            [[ "$pid" =~ ^[1-9][0-9]*$ ]]
-            sleep 15
-            test "$(adb shell pidof "$pkg")" = "$pid"
-            adb shell dumpsys activity activities > "$RUNNER_TEMP/views"
-            grep -E '(mResumedActivity|topResumedActivity|ResumedActivity):' "$RUNNER_TEMP/views" | grep -F "$pkg/" >/dev/null
-            echo "PASS foreground $pkg $code on API 33, exact installed bytes, 15s stable"
+              grep -E '^(Status|Activity|LaunchState|TotalTime|WaitTime):' <<<"$start" || true
+              pid=$(adb shell pidof "$pkg" || true)
+              local cap=20 stable=0
+              if grep -Fq 'Status: timeout' <<<"$start"; then cap=95; fi
+              for ((j=1;j<=cap;j+=5)); do
+                sleep 5
+                if [[ ! "$pid" =~ ^[1-9][0-9]*$ || "$(adb shell pidof "$pkg" || true)" != "$pid" ]]; then
+                  echo "Process missing or restarted"
+                  break
+                fi
+                adb shell dumpsys window > "$RUNNER_TEMP/focus"
+                adb shell dumpsys activity activities > "$RUNNER_TEMP/initial"
+                adb shell dumpsys gfxinfo "$pkg" > "$RUNNER_TEMP/frames" || true
+                grep -E 'mCurrentFocus=|mFocusedApp=' "$RUNNER_TEMP/focus" | head -2 || true
+                grep 'Total frames rendered:' "$RUNNER_TEMP/frames" | head -1 || true
+                if grep 'mCurrentFocus=' "$RUNNER_TEMP/focus" | grep -Fq "$pkg/" &&
+                   grep -E '(mResumedActivity|topResumedActivity|ResumedActivity):' "$RUNNER_TEMP/initial" | grep -Fq "$pkg/" &&
+                   grep -Eq 'Total frames rendered: [1-9]' "$RUNNER_TEMP/frames"; then
+                    stable=$((stable+5))
+                    if [[ "$stable" -ge 15 ]]; then break; fi
+                else
+                    stable=0
+                fi
+              done
+              adb logcat -d -s ActivityTaskManager:I ActivityManager:I | grep -F "$pkg" | grep -E 'Displayed |ANR in |has died|crash' | cut -c1-160 | tail -8 || true
+              adb logcat -b events -d | grep -F "$pkg" | grep -E 'am_anr|am_crash|wm_activity_launch_time' | cut -c1-140 | tail -6 || true
+              if [[ "$stable" -ge 15 ]]; then
+                echo "Rendered and focused for three samples $pkg on Android 13"
+                if grep -Fxq 'Status: ok' <<<"$start" && grep -Fxq 'LaunchState: COLD' <<<"$start"; then good=$((good+1)); fi
+              fi
+            done
+            echo "Strict cold starts observed for $pkg: $good of 2"
+            echo "$good" > "$RUNNER_TEMP/$pkg.starts"
           }
           verify_app io.ecosystem.hub.pilot Hub-check.apk 10
           verify_app com.abicruz.numa Numa-check.apk 2000086
-          adb shell pm get-app-links com.abicruz.numa | tr -d '\r' | grep -F 'conta.abicruz.com.br: verified'
-          adb shell pm get-app-links io.ecosystem.hub.pilot | tr -d '\r' | grep -F 'conta.abicruz.com.br: verified'
+          for pkg in com.abicruz.numa io.ecosystem.hub.pilot; do
+            adb shell pm get-app-links "$pkg" | tr -d '\r' | grep -F 'conta.abicruz.com.br: verified'
+          done
+          test "$(cat "$RUNNER_TEMP/io.ecosystem.hub.pilot.starts")" -eq 2
+          test "$(cat "$RUNNER_TEMP/com.abicruz.numa.starts")" -eq 2
           SH
           bash tools/numa-return/android-pair.sh bash "$RUNNER_TEMP/together.sh"
