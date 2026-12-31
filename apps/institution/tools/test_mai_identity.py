@@ -1,6 +1,8 @@
 import hashlib
 import json
 import runpy
+import subprocess
+import sys
 import unittest
 from xml.etree import ElementTree
 import check_mai_identity as m
@@ -70,3 +72,45 @@ class MaiIdentity(unittest.TestCase):
                     m.check(doc)
         with self.assertRaises(ValueError):
             json.loads('{"client":null,"client":null}', object_pairs_hook=m.unique)
+
+    def test_mai_client_matches_review_but_is_not_an_installation(self):
+        tool = m.APP / "deploy/messages/mai_client.py"
+        client = runpy.run_path(str(tool))["proposal"]()
+        candidate = self.proposal()
+        candidate["client"] = client
+        m.check(candidate)
+        with self.assertRaisesRegex(ValueError, "public projection"):
+            m.check(client)
+        self.assertFalse(client["enabled"])
+        self.assertTrue(client["publicClient"] and client["standardFlowEnabled"])
+        self.assertEqual(client["clientId"], m.CLIENT)
+        self.assertEqual(client["redirectUris"], [m.REDIRECT])
+        self.assertEqual(client["attributes"]["pkce.code.challenge.method"], "S256")
+        self.assertEqual(client["attributes"]["access.token.lifespan"], "300")
+        self.assertEqual(client["optionalClientScopes"], [])
+        self.assertEqual(client["webOrigins"], [])
+        self.assertNotIn("numa", json.dumps(client).lower())
+        maps = m.mappers(client["protocolMappers"])
+        self.assertEqual(maps["oidc-hardcoded-claim-mapper"][1]["claim.value"], m.CLIENT)
+        self.assertEqual(maps["oidc-audience-mapper"][1]["included.custom.audience"], m.AUDIENCE)
+
+    def test_mai_proposal_refuses_drift_in_public_fields(self):
+        tool = runpy.run_path(str(m.APP / "deploy/messages/mai_client.py"))
+        client = tool["proposal"]()
+        for change in ({"enabled": True}, {"publicClient": False}, {"redirectUris": ["*"]},
+                       {"optionalClientScopes": ["offline_access"]}, {"attributes": {}},
+                       {"protocolMappers": []}, {"extra": "unsupported"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                tool["validate"](dict(client, **change))
+
+    def test_mai_proposal_cli_emits_only_the_disabled_client(self):
+        tool = m.APP / "deploy/messages/mai_client.py"
+        def invoke(*args):
+            return subprocess.run([sys.executable, "-ISB", str(tool), *args], capture_output=True,
+                                  text=True, stdin=subprocess.DEVNULL, timeout=10)
+        printed = invoke()
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        self.assertEqual(json.loads(printed.stdout, object_pairs_hook=m.unique), runpy.run_path(str(tool))["proposal"]())
+        rejected = invoke("--enable")
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertEqual(rejected.stdout, "")

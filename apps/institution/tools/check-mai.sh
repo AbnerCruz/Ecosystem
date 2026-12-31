@@ -27,6 +27,9 @@ cp -- "$feed/Ecosystem.Identity.Client.0.1.0.nupkg" "$out/Ecosystem.Identity.Cli
 303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81  Ecosystem.Identity.Client.0.1.0.nupkg
 PINS
 )
+if [[ $1 == portable ]]; then
+  python3 -ISB -m unittest discover -s tools -p 'test_mai_*.py'
+fi
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 opts=(--artifacts-path "$out/build" -p:EcoIdentityVerifiedProps="$out/IdentityPackage.props"
       -p:EcoIdentityFeed="$out" -p:CustomAfterMicrosoftCommonTargets="$PWD/tools/MaiBuild.targets")
