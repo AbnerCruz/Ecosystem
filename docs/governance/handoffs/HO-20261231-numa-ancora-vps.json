@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-numa-ancora-vps",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T12:43:00Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/numa-ancora-vps",
+  "base_commit": "95398c4ad117792efcd2d28f2aed36a2a2215398",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/architecture/distribution.md",
+    "tests/consistency/Check.cs",
+    "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
+    "docs/distribution/current.profile.json",
+    "ecosystem.json",
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/src/Hub.Core/AbiDistribution.cs",
+    "docs/governance/handoffs/HO-20261231-numa-ancora-vps.json"
+  ],
+  "work_completed": [
+    "A dispensa de G2 para trabalho em ramo da #1107 cobre a preparação do candidato. A revisão do contrato #1332 e a retirada da automação de releases #1330 continuam independentes.",
+    "Registrar os hashes do primeiro catálogo da origem Abi, da identidade já aprovada do Numa e de sua decisão. Vincular o perfil Android e o leitor do próximo piloto à mesma primeira geração. Preservar os demais produtos e os canais de Windows e PWA.",
+    "Verificar a edição publicada 2.0.2 (2000086) e a recusa dos códigos 2000087 e 2000088. Manter a Mai fora do piloto até sua própria aprovação."
+  ],
+  "verification": [
+    {
+      "check": "Leitura externa por HTTPS em 31/12/2026",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "GET de índice, catálogo, APK, catálogo e índice com retorno 200. Catálogo bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb. O APK de 49494643 bytes coincide com a referência da DEC-0088. Identidade com.abicruz.numa e certificado anterior conferidos com aapt2 e apksigner do SDK 37. Assinaturas v2 e v3 válidas e alinhamento verificado."
+    },
+    {
+      "check": "Projeção do perfil candidato",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Passaram os esquemas do manifesto e do perfil, a projeção local dos cinco documentos, a verificação da identidade e da decisão e os testes de rejeição. O índice público observado ainda declara o perfil histórico."
+    },
+    {
+      "check": "Candidato do AbiHub no SDK .NET 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "393 testes de Hub.Tests passaram, nenhum ignorado. Conferência adicional em bancada do recurso carregado por Pilot com produto, pacote, código mínimo, URL e hash exato do catálogo observado."
+    },
+    {
+      "check": "Consistência dirigida e gerador do portal",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Quatro perfis e seis testes específicos do controle Android passaram. O portal local projetou 14 componentes, preservou os canais separados e emitiu dois avisos CS8620. Nenhuma implantação do portal."
+    }
+  ],
+  "known_issues": [
+    "Ramo de revisão baseado em uma combinação local de #1332 com a main 69d65f9c. A bateria global de consistência ainda não foi executada para este candidato.",
+    "Alterar o perfil em produção sem preparar o sucessor compatível do piloto e a renovação do índice pode interromper o acesso do cliente anterior. A inscrição exige corte coordenado. Não há prova da instalação do piloto em Android."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Aguardar a integração autorizada de #1330 e #1332. Reconciliar o ramo, validar o estado combinado e obter a revisão crítica do titular.",
+    "Validar o piloto sucessor assinado, atualizar os hashes de controle na janela autorizada e conferir a origem HTTPS antes de liberar a admissão da 2000089. Preservar o aceite separado dos bytes finais."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0067-origem-abi.md",
+    "docs/architecture/distribution.md",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/hub-android-recovery.json",
+    "docs/governance/decisions.json",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro separado da combinação experimental e das verificações realizadas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "O contrato de distribuição e a confiança Android preservam a aprovação da identidade e a continuidade do pacote."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem chave privada, mudança de acesso ou concessão de assinatura no ramo."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A bancada valida a projeção e o leitor. A instalação Android continua pendente."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "extreme",
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Há mudança do registro de observações no próprio verificador, do perfil e do vínculo no piloto. Requer a revisão do titular antes de integrar."
+  }
+}

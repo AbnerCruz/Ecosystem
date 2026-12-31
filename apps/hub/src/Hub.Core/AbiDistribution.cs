@@ -44,9 +44,11 @@ public sealed class AbiDistribution
     long _latestIssued;
     string? _latestDigest;
 
-    // Intentionally empty until the server and the signed pilot upgrade have been verified.
     // Bind each reviewed product to its original verified catalog, never a value supplied by the profile.
-    static readonly Dictionary<string, (long Minimum, string FirstCatalogSha256)> Enrolled = new(StringComparer.Ordinal);
+    static readonly Dictionary<string, (long Minimum, string FirstCatalogSha256)> Enrolled = new(StringComparer.Ordinal)
+    {
+        ["urbe"] = (2000086, "bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb")
+    };
     public static AbiDistribution? Pilot()
     {
         if (Enrolled.Count == 0) return null;
