@@ -147,11 +147,15 @@ def _validate_approval(digest, approval):
     return approval
 
 
-def _current_approval(digest, lookup):
+def _require_current_probe(evidence):
     # The old probe and the cold-start probe emit identical PASS lines.
-    approval = _validate_approval(digest, lookup(digest))
-    if approval.evidence.probe_sha256 != _sha(PROBE.read_bytes()):
+    if evidence.probe_sha256 != _sha(PROBE.read_bytes()):
         raise Refused('Different Android launch probe')
+
+
+def _current_approval(digest, lookup):
+    approval = _validate_approval(digest, lookup(digest))
+    _require_current_probe(approval.evidence)
     return approval
 
 
@@ -385,6 +389,10 @@ def activate(base, incoming, approval, lookup, get, *, read_last_verified=None):
                     evidence.upgrade_approval_reference != approval.reference or
                     approval.reference == prior.reference):
                 raise Refused('No update proof from the active APK')
+            # Do not displace an approved site if this receiver already knows it
+            # cannot restore it. The rollback itself still rechecks the live
+            # approval before the exchange and after external verification.
+            _require_current_probe(prior.evidence)
 
         if current != files:
             staged = clean.parent / 'next'

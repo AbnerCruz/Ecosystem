@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-abi-site-retorno-sonda",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T13:18:29Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/abi-site-retorno-sonda",
+  "base_commit": "69d65f9c767c3ae842635347b10a95541db678b7",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/publish.py",
+    "apps/abi-site/test_rollback_probe.py",
+    "docs/governance/handoffs/HO-20261231-abi-site-retorno-sonda.json"
+  ],
+  "work_completed": [
+    "Conferir antes da substituição do piloto se a aprovação vigente permite o retorno com a sonda Android atual. Preservar a instalação aprovada e recusar a troca quando a divergência já for conhecida.",
+    "Manter a reconsulta independente durante a recuperação, a confirmação das três páginas e do APK e a retirada por revogação explícita. Documentar a transição sem modificar os recibos históricos."
+  ],
+  "verification": [
+    {
+      "check": "Falha reproduzida e coberta por testes de recuperação e registro",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A versão original falhou em dois casos do piloto sintético 10 para 11. Com a correção passaram os oito casos de test_rollback_probe e os nove de test_approval_registry. A troca incompatível não altera a árvore e a recuperação compatível confere os quatro GETs."
+    }
+  ],
+  "known_issues": [
+    "Os testes locais usam árvores temporárias e respostas sintéticas. O registro protegido do piloto público permanece a fonte da revisão efetivamente usada. Nenhuma implantação, aprovação, emissão ou operação sobre os APKs reais."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar o CI completo do site. Na operação, comparar a prova já registrada com a sonda vigente antes da troca e conservar toda aprovação e prova compatíveis."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/TEMPORIZADOR.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A aprovação permanece exclusivamente no registro protegido."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "A verificação específica do piloto preserva o certificado de referência e o isolamento dos demais produtos."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "As provas do receptor usam APKs de teste e leituras locais, sem confundir com publicação."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A conferência adicional não emite autorização e mantém a verificação independente de recuperação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abi-site-retorno-sonda",
+      "status": "product-specific",
+      "rationale": "A ativação do piloto e a recuperação usam a mesma função de conferência do vínculo da sonda com a evidência aprovada."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution",
+      "security"
+    ],
+    "reason": "Proteção da distribuição do AbiHub contra troca sem retorno compatível."
+  }
+}
