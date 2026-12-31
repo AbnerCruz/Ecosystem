@@ -251,7 +251,7 @@ public sealed class AbiDistribution
                 var channel = new ReleaseChannel(repo, route.Index, pin.TagPrefix);
                 var edition = AccountEdition.For(id);
                 if (edition is not null && !edition.Approved(channel, pins, sources[Decisions])) continue;
-                // The repository still calls this component Urbe. Use the product label
+                // Use the product label instead of the historical registry name
                 // only after matching the private identity approved for the direct client.
                 var displayName = edition?.Name ?? (pin.ApprovalDecision == "DEC-0079" ? "Numa" : null);
                 if (displayName is not null) product = product with { Name = Datum<string>.From(displayName, route.Index) };

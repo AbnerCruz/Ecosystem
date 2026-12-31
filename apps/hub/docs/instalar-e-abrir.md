@@ -97,7 +97,7 @@ relatado pelo proprietário.
 Na edição App Link, a oferta da Conta reconhecida pela
 [DEC-0079](../../../docs/governance/responses/DEC-0079.md)
 aparece como **Numa** na Biblioteca, na seleção de download e na confirmação
-de instalação. O identificador técnico `urbe` continua nos caminhos, no registro
+de instalação. O identificador técnico original continua nos caminhos, no registro
 e nas referências de migração. O nome apresentado não intervém na validação
 da assinatura, da versão, do pacote ou dos bytes. A oferta exige o
 [canal Android da Abi](../../../docs/architecture/distribution.md#12-catálogo-android-na-origem-abi).
