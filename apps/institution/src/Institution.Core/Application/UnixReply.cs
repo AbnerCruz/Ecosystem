@@ -35,14 +35,16 @@ public sealed partial class Platform
     public void BindUnixReply(MessageWorkerProfile profile,Func<bool> current)
     {
         ArgumentNullException.ThrowIfNull(current);
-        if(profile.BaseUrl!=UnixReplyOrigin || profile.UnixSocket is not {} path || !RestrictedSocket(path))
+        if(profile.MaxOutputTokens is <1 or >256 || profile.BaseUrl!=UnixReplyOrigin ||
+           profile.UnixSocket is not {} path || !RestrictedSocket(path))
             throw new InvalidDataException("Private inference socket required");
 
         // The reviewed path is part of the policy, never taken from a request,
         // URL, environment variable or redirect. Do not reuse a stale connection.
         var handler=new SocketsHttpHandler
         {
-            UseProxy=false,UseCookies=false,AllowAutoRedirect=false,PooledConnectionLifetime=TimeSpan.Zero,
+            UseProxy=false,UseCookies=false,AllowAutoRedirect=false,MaxResponseDrainSize=0,
+            PooledConnectionLifetime=TimeSpan.Zero,
             ConnectCallback=async (context,ct)=>{
                 if(context.InitialRequestMessage.Method!=HttpMethod.Post ||
                    context.InitialRequestMessage.RequestUri?.AbsoluteUri!=UnixReplyOrigin+"/chat/completions" ||

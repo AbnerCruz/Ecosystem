@@ -640,8 +640,14 @@ public sealed class AgentRunner(Platform p)
         var now = p.Clock.Now;
         var active = FencedModelSettlement(lease, (c, tx, running) =>
         {
-            if (dispatched && ex.Kind == ProviderFailure.UnknownOutcome) SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
+            if (dispatched && ex.Kind is ProviderFailure.UnknownOutcome or ProviderFailure.CostUnverified)
+                SettleUnreported(c, tx, lease.ExecutionId, holds, provider);
             else p.ReleaseHolds(c, tx, holds);
+            // No invented monetary charge. Preserve the hold on new Mai calls,
+            // including after restart or cancellation during a completed request.
+            if (dispatched && p.LocalReply!=null && ex.Kind is ProviderFailure.CostUnverified or ProviderFailure.NoCredits)
+                Db.Exec(c, tx, "UPDATE executions SET usage=json_set(usage,'$.local_cost_block',1) WHERE id=$id",
+                    ("$id",lease.ExecutionId));
             if (!running) return;
             if (p.LoopbackReply && ex.Kind != ProviderFailure.UnknownOutcome)
                 Db.Exec(c,tx,"UPDATE executions SET checkpoint=json_remove(checkpoint,'$.local_inflight') WHERE id=$i",
@@ -670,6 +676,7 @@ public sealed class AgentRunner(Platform p)
         }
         switch (ex.Kind)
         {
+            case ProviderFailure.CostUnverified: Wait(lease, "delivery_provider"); break;
             case ProviderFailure.Auth: Wait(lease, "provider_auth: credentials rejected (401/403); update the secret or provider"); break;
             case ProviderFailure.NoCredits: Wait(lease, "provider_no_credits: the provider reports insufficient credits (402); no paid fallback is attempted"); break;
             case ProviderFailure.BadRequest: Complete(lease, "failed", null, "provider_rejected_request: " + Platform.Truncate(ex.Message, 400)); break;

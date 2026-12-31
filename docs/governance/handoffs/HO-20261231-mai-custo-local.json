@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-mai-custo-local",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T04:19:52Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-zero-local",
+  "base_commit": "7dfeeb8c05cd5dbcfe5c3afa2b9c066336493ebf",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/src/Institution.Core/Application/MessageWorker.cs",
+    "apps/institution/src/Institution.Core/Application/UnixReply.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/ChatCompletionsAdapter.cs",
+    "apps/institution/src/Institution.Server/MessagesListener.cs",
+    "apps/institution/src/Institution.Server/Program.cs",
+    "apps/institution/tests/Institution.Tests/MaiLocalCostTests.cs",
+    "apps/institution/tests/Mai.Tests/Mai.Tests.csproj",
+    "apps/institution/tests/Mai.Tests/MaiReplyHttpChecks.cs",
+    "apps/institution/tests/Mai.Tests/UnixPolicy.cs",
+    "docs/governance/handoffs/HO-20261231-mai-custo-local.json"
+  ],
+  "work_completed": [
+    "Restringir o adaptador local a custo decimal explícito e igual a zero. Impedir valores positivos que arredondariam para zero, campos ausentes, duplicados, negativos ou em texto.",
+    "Preservar o bloqueio no histórico da Mai para custo positivo, valor sem comprovação e HTTP 402, inclusive ao reabrir e ao processar tarefas já enfileiradas. Distinguir bloqueio de valor monetário conhecido.",
+    "Alinhar o limite de resposta por socket Unix a 1–256 tokens. A configuração do fornecedor de serviço não é alterada. A compilação Android permanece separada da distribuição.",
+    "Limitar a entrada de Mensagens a um socket Unix no modo isolado, sem herdar endpoints do ambiente. Preservar saída da Conta Abi por HTTPS. Tratar HTTP 402 nos cabeçalhos, limitar tempo e tamanho das respostas e repetir apenas a recusa prévia conhecida para o motor Unix."
+  ],
+  "verification": [
+    {
+      "check": "Reprodução e teste de regressão do adaptador",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1e-50, -1e-90 e null eram tratados como gratuitos na base. A correção barra os três. 0 e 0.000 numéricos passam. Teste do adaptador com xUnit v3 4.0.4 local sem alteração de dependências."
+    },
+    {
+      "check": "Suíte portátil",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Compilação e provas --mai-reply-cost, --mai-reply-http, --mai-reply-ui e --start passaram. Provedores de teste e SQLite. Inclui reinício e fila após HTTP 402."
+    },
+    {
+      "check": "Recusas HTTP e seleção de endpoints",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Reprodução negativa seguida de cinco verificações de adaptador, dois cenários com SQLite e compilação local sem avisos do servidor e da suíte portátil. A seleção do Kestrel foi capturada em memória. A execução no host real é pendente."
+    }
+  ],
+  "known_issues": [
+    "A suíte oficial e o socket Unix real exigem CI Linux. A bancada não comprova inferência no serviço ou implantação. Sem cobrança habilitada, tráfego real nem modificação da versão instalada."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Aguardar a incorporação de #1331, executar a validação combinada com o runtime e o xUnit fixados e comprovar o funcionamento com o motor local na infraestrutura autorizada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "A revisão e as provas de bancada estão registradas neste handoff."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem transferência de credenciais ou aumento de escopo. A troca de canal requer aprovação dos bytes e continuidade da identidade."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "CI e execução local não demonstram atualização no aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "A cobrança exige bloqueio persistente quando um provedor local informa custo não verificável. A configuração de saída Unix deve ser compatível com o limite do motor local."
+  }
+}
