@@ -1,0 +1,17 @@
+# Proposed companion to routes.caddy at the existing HTTPS origin.
+# Do not overlap an existing executions.list matcher.
+@maiText {
+    method POST
+    path /api/v1/commands/mai.reply /api/v1/commands/executions.list
+}
+handle @maiText {
+    log_skip
+    header Cache-Control "no-store"
+    request_body {
+        max_size 524288
+    }
+    reverse_proxy unix//run/abi-messages/service.sock {
+        header_up Host {host}
+        header_up X-Abi-Peer {remote_host}
+    }
+}

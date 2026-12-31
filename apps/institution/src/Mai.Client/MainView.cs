@@ -168,6 +168,7 @@ public sealed partial class MainView : UserControl, IDisposable
             _inbox = await _identity.ConnectAsync(interactive,_end.Token);
             if (_disposed) return;
             _inbox.RoomOpeningV1=RoomOpeningV1;
+            _inbox.MaiReplies=MaiReplies;
             _reconnectDelay=2;
             _rosterReady=false;
             _rosterStatus.Text="Carregando conversas…";

@@ -9,7 +9,12 @@ namespace Institution.Core.Application;
 // the profile does not create a provider, authorize a participant or fund a job.
 public sealed record MessageWorkerProfile(string AuthoritySha256, string Participant, long Revision,
     string Conversation, string Organization, string Agent, string Provider, string BaseUrl, string Model,
-    int MaxSteps, int MaxOutputTokens, DateTimeOffset Expires);
+    int MaxSteps, int MaxOutputTokens, DateTimeOffset Expires)
+{
+    // Omit absent values so existing policy hashes and queued jobs remain valid.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnixSocket { get; init; }
+}
 
 public sealed partial class Platform
 {
@@ -17,7 +22,7 @@ public sealed partial class Platform
     internal string? WorkerPin { get; private set; }
     private Func<bool>? _current;
 
-    // Inactive participant-room proposal. A room receipt is never execution
+    // Explicit participant-room replies. A room receipt is never execution
     // authority. A separately approved in-process adapter has no HTTP fallback.
     internal Runtime.IModelAdapter? LocalReply {get;private set;}
 
@@ -71,7 +76,7 @@ public sealed partial class Platform
             { DirectLocal = true },true);
     }
 
-    private void BindReply(MessageWorkerProfile profile, Func<bool> current, Runtime.IModelAdapter? localReply, bool loopback)
+    private void BindReply(MessageWorkerProfile profile, Func<bool> current, Runtime.IModelAdapter? localReply, bool loopback, bool unix=false)
     {
         ArgumentNullException.ThrowIfNull(current);
         if (WorkerPin != null || profile.Revision < 1 || profile.Expires <= Clock.Now ||
@@ -79,7 +84,8 @@ public sealed partial class Platform
             profile.AuthoritySha256.Length != 64 || !profile.AuthoritySha256.All(char.IsAsciiHexDigit) ||
             new[] { profile.Participant, profile.Conversation, profile.Organization, profile.Agent, profile.Provider, profile.Model }
                 .Any(string.IsNullOrWhiteSpace) ||
-            !LocalModelEndpoint(profile.BaseUrl) || !current())
+            (unix ? !loopback || profile.UnixSocket==null || profile.BaseUrl!=UnixReplyOrigin :
+                profile.UnixSocket!=null || !LocalModelEndpoint(profile.BaseUrl)) || !current())
             throw new InvalidDataException("Invalid Messages worker profile");
         if(localReply!=null && !Db.Read(c=>CurrentDirectRoom(c,null,profile)))
             throw new InvalidDataException("Participant room unavailable");
@@ -87,7 +93,7 @@ public sealed partial class Platform
         LocalReply=localReply;
         HttpHandlerFactory = LocalModelHandler;
         _current = current;
-        WorkerPin = Ids.Sha256((loopback?"loopback-reply-v1:":localReply==null?"":"local-reply-v1:")+JsonSerializer.Serialize(profile));
+        WorkerPin = Ids.Sha256((unix?"unix-reply-v1:":loopback?"loopback-reply-v1:":localReply==null?"":"local-reply-v1:")+JsonSerializer.Serialize(profile));
         MessageWorker = profile;
     }
 
@@ -98,7 +104,24 @@ public sealed partial class Platform
         { return false; }
     }
 
-    // Proposed local entry only. The host supplies the approved profile and
+    // Optional hint in the authenticated catalog. Check active membership and
+    // current grants before returning even the name, and again for each request.
+    public string? ReplyAgentNameV1(Actor actor,MessageWorkerProfile approved,Action<Ctx> validate)
+    {
+        if(actor is not {Kind:"human",IsOwner:false,ExecutionId:null} || actor.PrincipalId!=approved.Participant)
+            return null;
+        return Db.Read(c=>{
+            using var tx=c.BeginTransaction(deferred:true);
+            var x=new Ctx(this,actor,c,tx);
+            validate(x);
+            var name=RequireReplyRequest(x,approved);
+            if(RequireWorkerBudget(c,tx,approved.Agent)!=null) return null;
+            validate(x);
+            return name;
+        });
+    }
+
+    // The host supplies the approved profile and
     // revalidates the authenticated binding under the transaction, even on replay.
     // No user-provided field in messages.send v1 can opt in.
     public JsonNode RequestReplyV1(Actor actor,MessageWorkerProfile approved,string body,string key,Action<Ctx> validate)
@@ -119,12 +142,21 @@ public sealed partial class Platform
         catch(Exception e) when(e is DomainException or UnauthorizedAccessException) { return false; }
     }
 
-    private void RequireReplyRequest(Ctx x,MessageWorkerProfile w)
+    private string RequireReplyRequest(Ctx x,MessageWorkerProfile w)
     {
         if(LocalReply==null || MessageWorker!=w || !CurrentWorker() || !CurrentDirectRoom(x.C,x.Tx,w) ||
            !CanReadReply(x,w.Organization) || !DirectGrant(x,"artifacts.read",w.Organization) ||
            !DirectGrant(new Ctx(this,new Actor(w.Agent,false,"agent"),x.C,x.Tx),"artifacts.create",w.Organization))
             throw new UnauthorizedAccessException();
+        var provider=Db.Row(x.C,x.Tx,"""
+            SELECT p.*, h.name AS display_name FROM providers p
+            JOIN agents a ON a.provider_id=p.id AND a.id=$agent AND a.max_steps<=$steps
+            JOIN principals h ON h.id=a.id AND h.kind='agent' AND h.state='active'
+            WHERE p.id=$p AND COALESCE(a.model,p.default_model)=$model
+            """,("$agent",w.Agent),("$steps",w.MaxSteps),("$p",w.Provider),("$model",w.Model));
+        if(provider==null || !WorkerProvider(provider,w.Model) || PreviouslyCharged(x.C,x.Tx,w.Provider) ||
+            provider["display_name"] is not string name) throw new UnauthorizedAccessException();
+        return name;
     }
 
     private JsonObject ReplyReceipt(Ctx x,JsonObject receipt,JsonNode? prior)
@@ -196,8 +228,22 @@ public sealed partial class Platform
             : LocalMissions is { } m && row["id"] as string == m.Provider && model == m.Model && row["base_url"] as string == m.BaseUrl;
         // A bound direct reply has an empty tool catalog and rejects tool calls.
         // The mission and legacy delivery paths still need tool support.
-        return matches && LocalProviderAllowed(row, textOnly: MessageWorker!=null && LocalReply!=null);
+        return matches && LocalProviderAllowed(row, textOnly: MessageWorker!=null && LocalReply!=null) &&
+            (LocalReply==null || (NoTariff(row["price_in_per_mtok"]) && NoTariff(row["price_out_per_mtok"])));
     }
+
+    // Reject contradictory or ambiguous prices. Decimal rounding must not turn
+    // a very small nonzero tariff into zero.
+    private static bool NoTariff(object? price) => price==null || price is string {Length:<=40} s &&
+        System.Text.RegularExpressions.Regex.IsMatch(s,@"\A0+(?:\.0+)?\z");
+
+    // Settlement persists the decimal report even after cancellation. A new
+    // request or a restart must not clear the hold on this provider.
+    private static bool PreviouslyCharged(SqliteConnection c,SqliteTransaction? tx,string provider) =>
+        Db.Scalar(c,tx,"""
+            SELECT 1 FROM executions WHERE provider_id=$p
+              AND CAST(json_extract(usage,'$.reported_cost') AS REAL)<>0 LIMIT 1
+            """,("$p",provider))!=null;
 
     private static bool LocalProviderAllowed(Dictionary<string, object?> row, bool textOnly=false) =>
             row["kind"] as string == "openai-chat" &&
@@ -219,6 +265,7 @@ public sealed partial class Platform
             """,("$me",w.Participant),("$id",execution),("$rev",w.Revision))==null) return "reply_intent_required";
         if (Db.Scalar(c, tx, "SELECT 1 FROM providers WHERE id=$p AND version=$v",
             ("$p", w.Provider), ("$v", version)) == null) return "delivery_provider_changed";
+        if(LocalReply!=null && PreviouslyCharged(c,tx,w.Provider)) return "delivery_provider";
         return RequireWorkerBudget(c, tx, w.Agent);
     }
 

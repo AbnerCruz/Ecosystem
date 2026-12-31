@@ -60,6 +60,8 @@ elif [[ $1 == android || $1 == account ]]; then
   dotnet build "$project" --no-restore "${opts[@]}" -t:Compile
 else
   dotnet build "$project" --no-restore "${opts[@]}" -p:CopyLocalLockFileAssemblies=false
-  dotnet exec --additionalprobingpath "${NUGET_PACKAGES:-$HOME/.nuget/packages}" \
-    "$out/build/bin/Mai.Tests/debug/Mai.Tests.dll" --start
+  for scenario in --start --mai-reply-http --mai-reply-ui --mai-reply-cost --mai-unix-policy; do
+    dotnet exec --additionalprobingpath "${NUGET_PACKAGES:-$HOME/.nuget/packages}" \
+      "$out/build/bin/Mai.Tests/debug/Mai.Tests.dll" "$scenario"
+  done
 fi

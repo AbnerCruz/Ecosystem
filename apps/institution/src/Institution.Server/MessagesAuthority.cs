@@ -95,9 +95,9 @@ internal sealed class MessagesAuthority
         }
     }
 
-    internal void BindWorker(Platform platform, string path, string? pin)
+    internal MessageWorkerProfile BindWorker(Platform platform, string path, string? pin, bool maiReplies=false)
     {
-        var file = path + ".worker";
+        var file = path + (maiReplies ? ".mai-worker" : ".worker");
         byte[] Read()
         {
             if (new FileInfo(file) is not { LinkTarget: null, Length: > 0 and <= 4096 })
@@ -108,8 +108,16 @@ internal sealed class MessagesAuthority
         if (_sessions == null || pin != Ids.Sha256(bytes) ||
             JsonSerializer.Deserialize<MessageWorkerProfile>(bytes, Strict) is not { } w ||
             w.AuthoritySha256 != _digest) throw new InvalidDataException("Unbound worker");
-        platform.BindMessageWorker(w, () => Ids.Sha256(Read()) == pin &&
-            _sessions.CurrentRevision(w.Participant, w.Revision));
+        bool Current() => Ids.Sha256(Read()) == pin && _sessions.CurrentRevision(w.Participant, w.Revision);
+        if(maiReplies)
+        {
+            if(!_pairs.TryGetValue(MaiReplyHttp.Client,out var audience) || audience!=MaiReplyHttp.Audience ||
+                _host!="conta.abicruz.com.br") throw new InvalidDataException("Mai registration unavailable");
+            if(w.UnixSocket!=null) platform.BindUnixReply(w,Current);
+            else platform.BindLoopbackReply(w,Current);
+        }
+        else platform.BindMessageWorker(w,Current);
+        return w;
     }
 
     private Grant[] ReadGrants()
