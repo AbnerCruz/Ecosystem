@@ -1,0 +1,143 @@
+name: AbiHub 10 e Numa 2.0.2 · instalação conjunta no Android 13
+on:
+  push:
+    branches: ['diagnostics/abi-piloto-10-api33-2325314c']
+    paths: ['.github/workflows/abi-instalacao-atual-2325314c.yml']
+permissions:
+  contents: read
+jobs:
+  canal:
+    if: github.repository_id == '1398477796' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 2325314c20673c027bd67946ef4e2925c85b02c0
+          persist-credentials: false
+          sparse-checkout: |
+            docs/distribution
+            docs/architecture
+            docs/governance
+            tools/numa-return
+      - name: Conferir cinco leituras HTTPS, manifesto, certificado e alinhamento Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 2325314c20673c027bd67946ef4e2925c85b02c0
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0' >/dev/null; fi
+          export PATH="$bt:$PATH"
+          python3 -ISB - <<'PY'
+          from pathlib import Path
+          import json, time, hashlib, http.client, re, subprocess
+          def require(condition, message):
+              if not condition:
+                  raise RuntimeError(message)
+          def fields(items):
+              require(len(items)==len(dict(items)), 'duplicate key')
+              return dict(items)
+          def parse(b):
+              return json.loads(b.decode('utf-8'), object_pairs_hook=fields)
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+          def read(endpoint,limit,kind='application/json'):
+              c=http.client.HTTPSConnection('abicruz.com.br',timeout=60)
+              try:
+                  c.request('GET', '/abi/'+endpoint, headers={'Accept-Encoding':'identity','Cache-Control':'no-store'})
+                  r=c.getresponse()
+                  h=r.headers
+                  require(r.status==200 and len(h.get_all('Content-Length',[]))==1 and h['Content-Length'].isdigit(),'response')
+                  require(0<int(h['Content-Length'])<=limit and not any(x in h for x in ('Location','Content-Encoding','Content-Range','Transfer-Encoding')),'framing')
+                  require(len(h.get_all('Cache-Control',[]))==1 and 'no-store' in [s.strip().lower() for s in h['Cache-Control'].split(',')], 'cache')
+                  require(len(h.get_all('Content-Type',[]))==1 and h.get_content_type()==kind,'mime')
+                  b=r.read(limit+1)
+                  require(len(b)==int(h['Content-Length']),'size')
+                  print('GET',r.status,endpoint,len(b),sha(b),flush=True)
+                  return b
+              finally:
+                  c.close()
+          index='control/current/index.json'
+          path='urbe/current/'
+          catalog=path+'catalog.json'
+          names=["ecosystem.json","docs/distribution/current.profile.json","docs/distribution/automatic-releases.json","docs/architecture/hub-android-products.json","docs/governance/decisions.json"]
+          def verify(raw):
+              data=parse(raw)
+              require(set(data)=={'commit','files','schema','issued','expires'} and data['schema']==1 and type(data['schema'])==int,'schema')
+              require(data['commit']=='2325314c20673c027bd67946ef4e2925c85b02c0' and set(data['files'])==set(names),'revision')
+              i,e=data['issued'],data['expires']
+              require(type(i)==type(e)==int and i<=time.time()+300 and time.time()<e<=i+86400 and i<e,'lifetime')
+              for key in names:
+                  require(data['files'][key].encode()==Path(key).read_bytes(),key)
+              require(parse(data['files'][names[2]].encode())['products']['hub']['publication']=='vps-only','Hub publication')
+          def check():
+              raw=read(index,1048576)
+              verify(raw)
+              before=read(catalog,4096)
+              require(sha(before)=='bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb','generation 1')
+              meta=parse(before)
+              require((meta['package'],meta['version'],meta['code'],meta['generation'])==('com.abicruz.numa','2.0.2',2000086,1),'identity')
+              apk=read(path+meta['sha256']+'.apk',49494643,'application/vnd.android.package-archive')
+              require(len(apk)==meta['size'] and sha(apk)==meta['sha256'],'APK')
+              require(read(catalog,4096)==before and read(index,1048576)==raw,'changed during observation')
+              verify(raw)
+              Path('Numa-check.apk').write_bytes(apk)
+              report=subprocess.check_output(['apksigner','verify','--verbose','--print-certs','Numa-check.apk'],text=True)
+              digests=[l.split(': ')[-1] for l in report.splitlines() if 'certificate sha-256 digest:' in l.lower()]
+              require(digests==[meta['certificate']] and 'Number of signers: 1' in report.splitlines(),'signer')
+              for n in (2,3):
+                  require(re.search(rf'^Verified using v{n} scheme [^\n]+: true$',report,flags=re.M),'APK signature')
+              line=subprocess.check_output(['aapt2','dump','badging','Numa-check.apk'],text=True).splitlines()[0]
+              require(line.startswith("package: name='com.abicruz.numa' versionCode='2000086' versionName='2.0.2'"),'manifest')
+              subprocess.run(['zipalign','-c','-P','16','4','Numa-check.apk'],check=True)
+              print('PASS Numa 2.0.2 + v2/v3 + manifest + alignment')
+          if __name__=='__main__':
+              check()
+          PY
+
+      - name: Instalar os dois APKs públicos e verificar a abertura em um único emulador descartável
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '37791eb7b8ca6e3c4d5185cb00651a28d88a3bcf6742e02de5520076100a51cb  tools/numa-return/android-pair.sh' | sha256sum -c -
+          export PATH="$ANDROID_HOME/build-tools/37.0.0:$ANDROID_HOME/platform-tools:$PATH"
+          test "$(curl -fsS --proto '=https' --max-time 90 --max-filesize 5927167 -H 'Accept-Encoding: identity' -o Hub-check.apk -w '%{http_code}' https://abicruz.com.br/Abihub.apk)" = 200
+          echo '8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23  Hub-check.apk' | sha256sum -c -
+          apksigner verify --print-certs Hub-check.apk > "$RUNNER_TEMP/hub-signers"
+          grep -iF 'certificate SHA-256 digest: 3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e' "$RUNNER_TEMP/hub-signers"
+          cat > "$RUNNER_TEMP/together.sh" <<'SH'
+          set -euo pipefail
+          export ANDROID_SERIAL="$NUMA_PAIR_A"
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 33
+          adb shell input keyevent KEYCODE_HOME
+          sleep 40
+          adb install Hub-check.apk
+          adb install Numa-check.apk
+          verify_app() {
+            local pkg=$1 file=$2 code=$3 path launcher start pid
+            path=$(adb shell pm path "$pkg" | tr -d '\r')
+            [[ "$path" =~ ^package:/data/app/[[:alnum:]_./~+=-]+/base\.apk$ ]]
+            test "$(adb exec-out cat "${path#package:}" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$file" | cut -d' ' -f1)"
+            adb shell dumpsys package "$pkg" > "$RUNNER_TEMP/pkg-info"
+            grep -Eq "versionCode=$code([[:space:]]|$)" "$RUNNER_TEMP/pkg-info"
+            launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
+            [[ "$launcher" == "$pkg/"* ]]
+            adb shell am force-stop "$pkg"
+            start=$(timeout 90 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r')
+            grep -Fx 'Status: ok' <<<"$start"
+            grep -Fx 'LaunchState: COLD' <<<"$start"
+            pid=$(adb shell pidof "$pkg")
+            [[ "$pid" =~ ^[1-9][0-9]*$ ]]
+            sleep 15
+            test "$(adb shell pidof "$pkg")" = "$pid"
+            adb shell dumpsys activity activities > "$RUNNER_TEMP/views"
+            grep -E '(mResumedActivity|topResumedActivity|ResumedActivity):' "$RUNNER_TEMP/views" | grep -F "$pkg/" >/dev/null
+            echo "PASS foreground $pkg $code on API 33, exact installed bytes, 15s stable"
+          }
+          verify_app io.ecosystem.hub.pilot Hub-check.apk 10
+          verify_app com.abicruz.numa Numa-check.apk 2000086
+          adb shell pm get-app-links com.abicruz.numa | tr -d '\r' | grep -F 'conta.abicruz.com.br: verified'
+          adb shell pm get-app-links io.ecosystem.hub.pilot | tr -d '\r' | grep -F 'conta.abicruz.com.br: verified'
+          SH
+          bash tools/numa-return/android-pair.sh bash "$RUNNER_TEMP/together.sh"
