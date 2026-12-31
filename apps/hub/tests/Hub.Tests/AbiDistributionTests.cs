@@ -21,6 +21,43 @@ public sealed class AbiDistributionTests
     static readonly string Fingerprint = new('a', 64);
     static CancellationToken T => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData(2000085, "2.0.2", false)]
+    [InlineData(2000086, "2.0.2", true)]
+    [InlineData(2000086, "2.0.3", false)]
+    [InlineData(2000087, "2.0.3", false)]
+    [InlineData(2000088, "2.0.3", false)]
+    [InlineData(2000089, "2.0.3", true)]
+    [InlineData(2000089, "2.0.4", false)]
+    [InlineData(2000090, "2.0.3", false)]
+    [InlineData(2000090, "2.0.4", true)]
+    public void RecoveryCodesAreBoundToTheirRelease(long code, string version, bool eligible)
+    {
+        const string anchor = "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe";
+        Assert.Equal(eligible, AbiDistribution.PublishedLine("urbe", code, version, 49494643, code == 2000086 ? anchor : Digest));
+        Assert.False(AbiDistribution.PublishedLine("urbe", 2000086, "2.0.2", 49494643, Digest));
+        Assert.False(AbiDistribution.PublishedLine("urbe", 2000086, "2.0.2", 1, anchor));
+        Assert.True(AbiDistribution.PublishedLine(Product, code, version, 1, Digest));
+    }
+
+    [Theory]
+    [InlineData(2000087)]
+    [InlineData(2000088)]
+    public void LegacySelectionAlsoRejectsAnInterruptedNuma(long code)
+    {
+        const string package = "com.abicruz.numa";
+        const string prefix = "urbe-account-v";
+        var tag = prefix + "2.0.3";
+        var pin = new AndroidProductTrust("urbe", package, Repo.FullName, prefix, Fingerprint, "DEC-9000", "", "fixture", false);
+        pin = pin with { ApprovalOption = InstallationPolicy.ApprovalOptionFor(pin) };
+        var releases = "https://github.com/" + Repo.FullName + "/releases";
+        var asset = new ReleaseAssetInfo("Numa-signed.apk", releases + "/download/" + tag + "/Numa-signed.apk", Bytes.Length, Digest);
+        var choice = new ArtifactChoice("urbe", "Numa", new(Repo, releases, prefix), tag, asset, false);
+        var apk = new AndroidPackageEvidence(package, code, "2.0.3", [Fingerprint]);
+        Assert.True(InstallationPolicy.Evaluate(pin, choice, apk with { VersionCode = 2000089 }, null, true).Allowed);
+        Assert.False(InstallationPolicy.Evaluate(pin, choice, apk, null, true).Allowed);
+    }
+
     sealed class Wire : HttpMessageHandler
     {
         internal string Mode = "";
@@ -99,10 +136,12 @@ public sealed class AbiDistributionTests
                     product = Actual?.ProductId ?? Product,
                     package = Actual?.PackageId ?? Package,
                     certificate = Actual?.CertificateSha256.ToLowerInvariant() ?? Fingerprint,
-                    version = "1.2.3",
+                    version = Actual?.ProductId == "urbe" ? "2.0.3" : "1.2.3",
                     sha256 = Digest,
                     size = Bytes.Length,
-                    code = Mode == "small" ? 9 : 10,
+                    code = Actual?.ProductId == "urbe"
+                        ? Mode switch { "interrupted1" => 2000087, "interrupted2" => 2000088, _ => 2000089 }
+                        : Mode == "small" ? 9 : 10,
                     generation = Mode == "changed" ? 2 : 1
                 });
                 if (Mode == "substitution") body = body.Replace(Digest, new string('e', 64));
@@ -119,9 +158,16 @@ public sealed class AbiDistributionTests
             else if (url == Origin + "demo/current/" + Digest + ".apk")
             {
                 ok.Content = new ByteArrayContent(Mode == "corrupt" ? new byte[Bytes.Length] : Bytes);
+                ok.Content.Headers.ContentType = new(Mode == "apk-type" ? "text/plain" : "application/vnd.android.package-archive");
                 if (Mode == "moved-apk") ok.RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://example.invalid/apk");
             }
             else { Foreign++; throw new InvalidOperationException("unexpected route"); }
+            if (Mode != "cached" && !(Mode == "cached-apk" && url.EndsWith(".apk", StringComparison.Ordinal)))
+                ok.Headers.CacheControl = new() { NoStore = true };
+            if (Mode == "partial") ok.Content.Headers.ContentRange = new(0, 1, 100);
+            if (Mode == "location") ok.Headers.Location = new Uri(Origin);
+            if (Mode == "chunked") ok.Headers.TransferEncodingChunked = true;
+            if (Mode == "no-size") ok.Content.Headers.ContentLength = null;
             return Task.FromResult(ok);
         }
 
@@ -161,8 +207,11 @@ public sealed class AbiDistributionTests
             Assert.Equal(Bytes, File.ReadAllBytes(result.LocalPath!));
             wire.Mode = "corrupt";
             Assert.Equal(ArtifactDownloadError.ChecksumMismatch, (await downloader.DownloadAsync(choice, ct: T)).Error);
-            wire.Mode = "moved-apk";
-            Assert.Equal(ArtifactDownloadError.InvalidMetadata, (await downloader.DownloadAsync(choice, ct: T)).Error);
+            foreach (var invalid in new[] { "moved-apk", "apk-type", "cached-apk", "location", "partial", "chunked", "no-size" })
+            {
+                wire.Mode = invalid;
+                Assert.Equal(ArtifactDownloadError.InvalidMetadata, (await downloader.DownloadAsync(choice, ct: T)).Error);
+            }
         }
         finally { temp.Delete(true); }
         wire.Mode = "changed";
@@ -189,6 +238,12 @@ public sealed class AbiDistributionTests
         Assert.Contains(snapshot.Products, p => p.Id != wire.Actual.ProductId);
         Assert.Equal(wire.Actual.ProductId, choice.ProductId);
         Assert.Equal(wire.Actual, await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        foreach (var interrupted in new[] { "interrupted1", "interrupted2" })
+        {
+            wire.Mode = interrupted;
+            Assert.Empty(ArtifactCatalog.Choices(await wire.Loader(http).LoadLibraryAsync(T, AndroidQueries.AppLink)));
+            Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        }
         Assert.Equal(0, wire.Foreign);
     }
 
@@ -321,6 +376,11 @@ public sealed class AbiDistributionTests
     [InlineData("moved")]
     [InlineData("wrong-type")]
     [InlineData("encoded")]
+    [InlineData("partial")]
+    [InlineData("no-size")]
+    [InlineData("chunked")]
+    [InlineData("location")]
+    [InlineData("cached")]
     public async Task NeverFallsBackOrReusesTrustWhenControlOrCatalogFails(string mode)
     {
         using var wire = new Wire();

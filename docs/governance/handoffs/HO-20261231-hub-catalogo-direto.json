@@ -31,14 +31,15 @@
   ],
   "work_completed": [
     "Preparar a leitura HTTPS dos documentos de controle e dos catálogos por produto para o piloto App Link. A seleção de produtos no binário continua vazia. O canal público permanece intacto.",
-    "Revalidar a seleção após a permissão de notificação e antes de baixar. Conferir a identidade, o código Android, a versão e a oferta também antes de instalar. Avisar sobre atualizações ao abrir ou retomar a biblioteca."
+    "Revalidar a seleção após a permissão de notificação e antes de baixar. Conferir a identidade, o código Android, a versão e a oferta também antes de instalar. Avisar sobre atualizações ao abrir ou retomar a biblioteca.",
+    "Exigir respostas diretas sem cache, tamanho declarado e MIME por tipo. Fixar o predecessor na distribuição do Numa e recusar as emissões interrompidas da DEC-0088 inclusive no instalador legado."
   ],
   "verification": [
     {
       "check": "Hub.Tests com .NET SDK 10.0.405",
       "kind": "automated",
       "result": "passed",
-      "evidence": "376 testes passaram com todos os fontes de Hub.Core e Hub.Tests da base, mais a alteração. Inclui 31 novos casos de controle, catálogo, consentimento, troca de seleção e revogação."
+      "evidence": "392 testes passaram com todos os fontes de Hub.Core e Hub.Tests da base, mais a alteração. Inclui 47 novos casos de controle, catálogo, consentimento, troca de seleção, revogação, contrato HTTP e versões interrompidas."
     },
     {
       "check": "Compilação do C# do App Link e verificação dos alvos do piloto",

@@ -142,8 +142,8 @@ public sealed class ArtifactDownloader(HttpClient http, string privateDirectory,
         request.Headers.AcceptEncoding.ParseAdd("identity");
         var client = choice.Asset.Route?.Client ?? http;
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        if (choice.Asset.Route is not null && (response.RequestMessage?.RequestUri?.AbsoluteUri != choice.Asset.Url ||
-            response.Content.Headers.ContentEncoding.Any()))
+        if (choice.Asset.Route is not null &&
+            !AbiDistribution.DirectResponse(response, choice.Asset.Url, "application/vnd.android.package-archive"))
             return Failed(ArtifactDownloadError.InvalidMetadata, "O arquivo diverge do canal oficial.");
         if (response.StatusCode != HttpStatusCode.OK)
             return Failed(ArtifactDownloadError.Http, $"Download indisponível: HTTP {(int)response.StatusCode}.");

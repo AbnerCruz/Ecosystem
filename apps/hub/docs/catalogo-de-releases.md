@@ -82,3 +82,10 @@ exclusivo de Conta permanece oculto enquanto não houver oferta válida.
 Antes de enfileirar um download direto, inclusive após o diálogo de permissão
 de notificações, o cliente compara a seleção atual e reconsulta sua aprovação.
 Se o produto desaparecer, a lista volta a pedir uma escolha explícita.
+
+A leitura direta exige HTTP 200, tamanho declarado, conteúdo sem compressão,
+sem redirecionamento e com Cache-Control no-store. O índice e cada catálogo
+usam application/json. O APK usa application/vnd.android.package-archive.
+A DEC-0088 exclui as emissões 2000087 e 2000088 do Numa também no instalador
+legado. A origem direta exige a 2.0.2 com o digest e o tamanho já publicados,
+a 2.0.3 com código 2000089 ou uma versão posterior com código maior.

@@ -16,11 +16,12 @@ internal sealed record AbiRoute(AndroidProductTrust Pin, long Minimum, HttpClien
         var a = choice.Asset;
         return !choice.Stale && choice.ProductId == Pin.ProductId &&
             choice.Channel.Repository.FullName == Pin.Repository && choice.Channel.TagPrefix == Pin.TagPrefix &&
-            choice.Channel.ReleasesUrl == Index && a.DirectCode >= Minimum && a.DirectCode <= 2100000000 &&
+            choice.Channel.ReleasesUrl == Index && a.DirectCode is { } code && code >= Minimum && code <= 2100000000 &&
             a.DirectGeneration > 0 && a.Sha256 is { } hash && AbiDistribution.Digest(hash) &&
             a.Name == hash + ".apk" && a.Url == Root + a.Name &&
             choice.Tag.StartsWith(Pin.TagPrefix, StringComparison.Ordinal) &&
-            AbiDistribution.VersionOk(choice.Tag[Pin.TagPrefix.Length..]);
+            AbiDistribution.VersionOk(choice.Tag[Pin.TagPrefix.Length..]) &&
+            AbiDistribution.PublishedLine(Pin.ProductId, code, choice.Tag[Pin.TagPrefix.Length..], a.Size, hash);
     }
 }
 
@@ -83,6 +84,29 @@ public sealed class AbiDistribution
     internal static bool Digest(string s) => Regex.IsMatch(s, @"\A[a-f0-9]{64}\z") && s.Any(c => c != '0');
     internal static bool VersionOk(string s) => Regex.IsMatch(s, @"\A(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}\z");
 
+    // DEC-0088. Both interrupted codes stay unavailable even on a fresh installation.
+    internal static bool PublishedLine(string product, long code, string version, long size, string digest)
+    {
+        if (product != "urbe") return true;
+        const string anchor = "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe";
+        if (digest == anchor) return code == 2000086 && version == "2.0.2" && size == 49494643;
+        return code switch
+        {
+            2000089 => version == "2.0.3",
+            > 2000089 => Version.TryParse(version, out var parsed) && parsed > new Version(2, 0, 3),
+            _ => false
+        };
+    }
+
+    internal static bool DirectResponse(HttpResponseMessage response, string url, string mediaType)
+    {
+        var h = response.Content.Headers;
+        return response.RequestMessage?.RequestUri?.AbsoluteUri == url && h.ContentLength is > 0 &&
+            h.ContentType?.MediaType == mediaType && !h.ContentEncoding.Any() && !h.Contains("Content-Range") &&
+            response.Headers.CacheControl?.NoStore == true && !response.Headers.Contains("Transfer-Encoding") &&
+            !response.Headers.Contains("Location");
+    }
+
     async Task<(JsonDocument Document, string Digest)> ReadAsync(string url, int limit, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -93,9 +117,8 @@ public sealed class AbiDistribution
         using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token)
             .ConfigureAwait(false);
         var headers = response.Content.Headers;
-        if (response.StatusCode != HttpStatusCode.OK || response.RequestMessage?.RequestUri?.AbsoluteUri != url ||
-            headers.ContentEncoding.Any() || headers.ContentLength > limit ||
-            headers.ContentType?.MediaType != "application/json")
+        if (response.StatusCode != HttpStatusCode.OK || !DirectResponse(response, url, "application/json") ||
+            headers.ContentLength > limit)
             throw new InvalidDataException();
         await using var input = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
         var bytes = new byte[limit + 1];
@@ -249,7 +272,8 @@ public sealed class AbiDistribution
             if (m.EnumerateObject().Count() != 8 || Text(m, "product") != pin.ProductId || Text(m, "package") != pin.PackageId ||
                 Text(m, "certificate") != InstallationPolicy.NormalizeFingerprint(pin.CertificateSha256).ToLowerInvariant() ||
                 !Digest(hash) || !VersionOk(version) || size is <= 0 or > ArtifactDownloader.DefaultMaxBytes ||
-                generation <= 0 || code < route.Minimum || code > 2100000000) return null;
+                generation <= 0 || code < route.Minimum || code > 2100000000 ||
+                !PublishedLine(pin.ProductId, code, version, size, hash)) return null;
             var apk = new ReleaseAssetInfo(hash + ".apk", route.Root + hash + ".apk", size, hash)
             { DirectCode = code, DirectGeneration = generation, Route = route };
             lock (_clock)
