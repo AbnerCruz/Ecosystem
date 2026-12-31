@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Hub.Core;
 
 namespace Hub.Tests;
@@ -68,6 +69,7 @@ public sealed class AbiDistributionTests
         internal bool HoldStamp;
         internal AndroidProductTrust? Actual;
         internal string? Enrollment;
+        internal string? FirstCatalog;
         internal Dictionary<string, string>? Projection;
         internal readonly AndroidProductTrust Pin;
         internal Wire()
@@ -145,8 +147,10 @@ public sealed class AbiDistributionTests
                     code = Actual?.PackageId == RecoveryPackage
                         ? Mode switch { "interrupted1" => 2000087, "interrupted2" => 2000088, _ => 2000089 }
                         : Mode == "small" ? 9 : 10,
-                    generation = Mode == "changed" ? 2 : 1
+                    generation = Mode is "changed" or "successor" or "interrupted1" or "interrupted2" ? 2 : 1
                 });
+                if (FirstCatalog is not null && Mode is not ("interrupted1" or "interrupted2" or "successor"))
+                    body = Mode == "changed-bytes" ? FirstCatalog + " " : FirstCatalog;
                 if (Mode == "substitution") body = body.Replace(Digest, new string('e', 64));
                 if (Mode == "duplicated-code") body = body.Replace("\"code\":10", "\"code\":11,\"code\":10");
                 if (Mode == "injected-url") body = body[..^1] + ",\"url\":\"https://invalid.invalid\"}";
@@ -175,7 +179,7 @@ public sealed class AbiDistributionTests
         }
 
         internal HubLoader Loader(HttpClient http) => new(http, new HubOptions(Actual is null ? Repo : RepositoryRef.TryParse("https://github.com/" + Actual.Repository)!, Token: "not-a-credential")
-        { Distribution = new AbiDistribution(http, [(Actual ?? Pin, 10L, Enrollment)]) });
+        { Distribution = new AbiDistribution(http, FirstCatalog is null ? [(Actual ?? Pin, 10L, Enrollment)] : AbiDistribution.PilotEnrollments()) });
     }
 
     [Fact]
@@ -247,6 +251,85 @@ public sealed class AbiDistributionTests
             Assert.Empty(ArtifactCatalog.Choices(await wire.Loader(http).LoadLibraryAsync(T, AndroidQueries.AppLink)));
             Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
         }
+        Assert.Equal(0, wire.Foreign);
+    }
+
+    [Fact]
+    public async Task NumaFirstCatalogBindsRepositoryIdentityAndRejectsInterruptedCodes()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "ecosystem.json"))) root = root.Parent;
+        Assert.NotNull(root);
+        string[] paths = ["ecosystem.json", "docs/distribution/current.profile.json", "docs/distribution/automatic-releases.json",
+            "docs/architecture/hub-android-products.json", "docs/governance/decisions.json"];
+        using var wire = new Wire { Projection = paths.ToDictionary(p => p, p => File.ReadAllText(Path.Combine(root.FullName, p))) };
+        var identities = JsonSerializer.Deserialize<AndroidProductTrust[]>(wire.Projection[paths[3]])!;
+        var entry = Assert.Single(AbiDistribution.PilotEnrollments());
+        wire.Actual = identities.Single(p => p.PackageId == RecoveryPackage);
+        Assert.Equal(wire.Actual, entry.Pin);
+        var prior = AbiDistribution.Recoveries![wire.Actual.PackageId];
+        // Canonical order from the observed generation, using existing recovery metadata.
+        wire.FirstCatalog = JsonSerializer.Serialize(new
+        {
+            certificate = wire.Actual.CertificateSha256.ToLowerInvariant(), code = prior.PriorCode,
+            generation = 1, package = prior.PackageId, product = wire.Actual.ProductId,
+            sha256 = prior.PriorSha256, size = prior.PriorSize, version = prior.PriorVersion
+        });
+        Assert.Equal(prior.PriorCode, entry.Minimum);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(wire.FirstCatalog))), entry.Enrollment);
+        wire.Enrollment = entry.Enrollment;
+        using var http = new HttpClient(wire);
+        var loader = wire.Loader(http);
+
+        // The approved manifest still describes the historical delivery. The new pilot must
+        // not treat that as consent, contact the catalog, or request the APK from GitHub.
+        Assert.Empty(ArtifactCatalog.Choices(await loader.LoadLibraryAsync(T, AndroidQueries.AppLink)));
+        Assert.Equal(0, wire.Catalogs);
+        Assert.Equal(0, wire.Foreign);
+
+        // Stage only the Android channel in this in-memory copy. Nothing writes to the repository.
+        var manifest = JsonNode.Parse(wire.Projection[paths[0]])!;
+        var profile = JsonNode.Parse(wire.Projection[paths[1]])!;
+        manifest["ecosystem"]!["abiAndroidOrigin"] = Origin;
+        var product = profile["entries"]!.AsArray().Single(x => x!["component"]!.GetValue<string>() == entry.Pin.ProductId)!;
+        product["distribution"] = "first-party";
+        var channels = product["channels"]!.AsArray();
+        var previous = channels.Single(x => x!["kind"]!.GetValue<string>() == "github-release")!;
+        var assets = previous["artifacts"]!.AsArray();
+        assets.Remove(assets.Single(x => x!.GetValue<string>() == "android-apk"));
+        channels.Insert(0, new JsonObject
+        {
+            ["id"] = entry.Pin.ProductId + "-abi-android", ["kind"] = "abi-android-https", ["role"] = "primary",
+            ["locationFrom"] = "ecosystem.abiAndroidOrigin", ["artifacts"] = new JsonArray("android-apk"),
+            ["updateMechanism"] = "abi-catalog", ["enrollmentSha256"] = entry.Enrollment
+        });
+        wire.Projection[paths[0]] = manifest.ToJsonString();
+        wire.Projection[paths[1]] = profile.ToJsonString();
+        var snapshot = await loader.LoadLibraryAsync(T, AndroidQueries.AppLink);
+        var choice = Assert.Single(ArtifactCatalog.Choices(snapshot));
+        var legacy = Assert.Single(identities, p => p.PublicDevelopmentKey && p.ApprovalDecision == "DEC-0032");
+        Assert.Contains(snapshot.Products, p => p.Id == legacy.ProductId);
+        var accountOnly = Assert.Single(AndroidQueries.Direct);
+        Assert.DoesNotContain(snapshot.Products, p => p.Id == accountOnly.Product);
+        Assert.Equal(wire.Actual.ProductId, choice.ProductId);
+        Assert.Equal(prior.PriorSha256, choice.Asset.Sha256);
+        Assert.Equal(prior.PriorSize, choice.Asset.Size);
+        Assert.Equal(Origin + wire.Actual.ProductId + "/current/" + prior.PriorSha256 + ".apk", choice.Asset.Url);
+        Assert.Equal(wire.Actual, await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        foreach (var invalid in new[] { "changed-bytes", "interrupted1", "interrupted2" })
+        {
+            wire.Mode = invalid;
+            Assert.Empty(ArtifactCatalog.Choices(await wire.Loader(http).LoadLibraryAsync(T, AndroidQueries.AppLink)));
+            Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        }
+        // A synthetic next catalog invalidates the old selection. Generation one cannot return.
+        wire.Mode = "successor";
+        var next = Assert.Single(ArtifactCatalog.Choices(await loader.LoadLibraryAsync(T, AndroidQueries.AppLink)));
+        Assert.Equal(Digest, next.Asset.Sha256);
+        Assert.Equal(wire.Actual, await loader.LoadInstallationTrustAsync(next, AndroidQueries.AppLink, T));
+        Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
+        wire.Mode = "";
+        Assert.Empty(ArtifactCatalog.Choices(await loader.LoadLibraryAsync(T, AndroidQueries.AppLink)));
         Assert.Equal(0, wire.Foreign);
     }
 

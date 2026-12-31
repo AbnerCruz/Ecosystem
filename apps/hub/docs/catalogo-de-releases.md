@@ -28,8 +28,12 @@ Para a revisão em Android 13 ARM64, conferir entrada na primeira tela, retorno 
 
 ## Catálogo HTTPS do Abi para o piloto App Link
 
-O piloto pode escolher o transporte `AbiDistribution` na compilação. A lista
-`Enrolled` está vazia nesta revisão, preservando o canal atual. A ativação exige
+O piloto pode escolher o transporte `AbiDistribution` na compilação. O próximo
+piloto vincula a decisão de identidade DEC-0079 à recuperação DEC-0088, ao
+mínimo 2000086 e ao SHA-256 da primeira geração da 2.0.2. A inscrição é local
+ao binário. Se o perfil ainda aponta ao canal histórico, a nova edição não
+oferece o APK. Manter a versão pública do AbiHub enquanto o perfil e a
+atualização assinada não estiverem prontos. A ativação exige
 conferir no servidor os bytes públicos, a aprovação de cada identidade em
 `docs/architecture/hub-android-products.json`, o canal vigente e o menor código
 Android admitido para cada produto. O novo piloto precisa ser assinado com a
@@ -93,7 +97,7 @@ a 2.0.3 com código 2000089 ou uma versão posterior com código maior.
 ### Entrada do canal Android Abi
 
 O piloto assinado vincula o código mínimo e o SHA-256 do primeiro catálogo
-conferido de cada produto. A lista de admissões continua vazia. O contrato de
+conferido de cada produto. A Mai continua fora dessa lista. O contrato de
 [distribuição](../../../docs/architecture/distribution.md) mantém o domínio
 fixo em todo o caminho. Um vínculo ativo exige o canal `abi-android-https` e a
 mesma inscrição, inclusive nas gerações posteriores. A geração 1 exige também
