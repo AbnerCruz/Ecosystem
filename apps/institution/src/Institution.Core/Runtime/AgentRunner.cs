@@ -324,8 +324,9 @@ public sealed class AgentRunner(Platform p)
             var body = p.Db.Read(c => Db.Scalar(c, null, "SELECT body FROM messages WHERE id=$id AND conversation_id=$chat AND sender_id=$me",
                 ("$id", input["message_id"]?.ToString()), ("$chat", w.Conversation), ("$me", w.Participant))) as string;
             if (string.IsNullOrWhiteSpace(body)) throw new InvalidDataException("Missing request");
+            if (p.LocalReply != null) return ChatCompletionsAdapter.ReplyTurns(body);
             return new JsonArray(new JsonObject { ["role"] = "system",
-                ["content"] = p.LocalReply!=null ? "Answer the current message directly in plain text. No tools or external actions." : $"Use artifacts.create with text/plain, content and organization_id {w.Organization}, then messages.send in conversation_id {w.Conversation} with that artifact as the only ref." },
+                ["content"] = $"Use artifacts.create with text/plain, content and organization_id {w.Organization}, then messages.send in conversation_id {w.Conversation} with that artifact as the only ref." },
                 new JsonObject { ["role"] = "user", ["content"] = body });
         }
         var sb = new StringBuilder(Preamble);

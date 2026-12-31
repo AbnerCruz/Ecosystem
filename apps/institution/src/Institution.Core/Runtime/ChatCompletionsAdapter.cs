@@ -81,9 +81,24 @@ public sealed class ChatCompletionsAdapter : IModelAdapter
         return new JsonObject { ["ok"] = true, ["count"] = data.Count, ["models"] = models, ["key_configured"] = _key != null };
     }
 
+    internal static JsonArray ReplyTurns(string body) => new(
+        new JsonObject { ["role"] = "system", ["content"] = "Answer the current message directly in plain text. No tools or external actions." },
+        new JsonObject { ["role"] = "user", ["content"] = body });
+
+    private static JsonObject Envelope(string model, JsonArray messages, int maxTokens) =>
+        new() { ["model"] = model, ["messages"] = messages.DeepClone(), ["max_tokens"] = maxTokens };
+
+    // The reviewed Qwen engine bounds both UTF-16 input and the encoded JSON.
+    // Its tokenizer still makes the final context-length decision.
+    internal static bool FitsUnixReply(string model, string body, int maxTokens) =>
+        body.Length <= 6000 && !string.IsNullOrWhiteSpace(body) && !body.Contains('\0') && !body.Contains("<|") &&
+        !body.Contains("<think", StringComparison.OrdinalIgnoreCase) &&
+        !body.Contains("</think", StringComparison.OrdinalIgnoreCase) &&
+        Encoding.UTF8.GetByteCount(Envelope(model, ReplyTurns(body), maxTokens).ToJsonString()) <= 24576;
+
     public async Task<ModelReply> CompleteAsync(string model, JsonArray messages, JsonArray? tools, int maxTokens, CancellationToken ct)
     {
-        var body = new JsonObject { ["model"] = model, ["messages"] = messages.DeepClone(), ["max_tokens"] = maxTokens };
+        var body = Envelope(model, messages, maxTokens);
         if (tools is { Count: > 0 } && Capabilities.SupportsTools) { body["tools"] = tools.DeepClone(); body["tool_choice"] = "auto"; }
         if (_openRouter) body["usage"] = new JsonObject { ["include"] = true };
         var sw = Stopwatch.StartNew();

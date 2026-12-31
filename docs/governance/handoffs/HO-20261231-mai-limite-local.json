@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-mai-limite-local",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T13:08:00Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-limite-local",
+  "base_commit": "69d65f9c767c3ae842635347b10a95541db678b7",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/src/Institution.Core/Application/Platform.cs",
+    "apps/institution/src/Institution.Core/Runtime/AgentRunner.cs",
+    "apps/institution/src/Institution.Core/Runtime/ChatCompletionsAdapter.cs",
+    "apps/institution/tests/Institution.Tests/MaiLocalCostTests.cs",
+    "apps/institution/tests/Mai.Tests/UnixPolicy.cs",
+    "docs/governance/handoffs/HO-20261231-mai-limite-local.json"
+  ],
+  "work_completed": [
+    "Preparar a correção da #1107 sob a dispensa de G2 para implementação em ramo. O modelo local recusa entradas extensas antes de inferir. Validar na transação dos novos pedidos explícitos ao mesmo modelo antes de escrever mensagem, enfileirar ou reservar tokens. Preservar a consulta de recibos já salvos.",
+    "Compartilhar a montagem das duas mensagens e do corpo JSON com o adaptador local. Recusar entradas impossíveis pelo comprimento UTF-16, pelos bytes já escapados ou por marcadores reservados. Manter no motor a verificação do total de tokens.",
+    "Acrescentar casos de fronteira ao teste do adaptador e de ausência de efeito ao cenário Unix de Mensagens."
+  ],
+  "verification": [
+    {
+      "check": "Compilação de Institution.Core e restauração travada",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "SDK 10.0.405, dependências do cache local e configuração portátil. Nenhum erro ou aviso."
+    },
+    {
+      "check": "Corpo HTTP observado em memória",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Onze entradas medidas com o adaptador, inclusive 6000 e 6001 unidades UTF-16 e 24576 e 24577 bytes do envelope JSON. Sem autenticação, rede ou pesos de modelo neste teste."
+    }
+  ],
+  "known_issues": [
+    "O ambiente de bancada não oferece AF_UNIX. A asserção sobre fila vazia faz parte do cenário Unix no CI. A inferência integrada, a sessão real da Conta Abi e o dispositivo continuam sem prova neste ramo.",
+    "O tokenizador ainda pode recusar uma mensagem dentro dos limites de transporte."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir a regressão das mensagens no CI e o candidato combinado antes de integrar. Validar em separado o serviço e o transporte com sessão real na janela autorizada."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0027-unificacao-da-ia-do-ecosystem.md",
+    "docs/adr/0033-unificacao-incremental-da-ia.md",
+    "docs/architecture/audits/ai-unification-2026-10-16.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "A revisão e as provas de bancada estão registradas neste handoff."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A operação autentica a sessão antes de consultar o recibo. O limite não autoriza executar, muda permissões ou registra texto do usuário em logs."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "CI e execução local não demonstram atualização no aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "user-data"
+    ],
+    "reason": "O ponto de validação fica dentro da execução de comandos de Mensagens. Conserva autoridade, concessões, consumo de aprovação e recuperação de recibos."
+  }
+}
