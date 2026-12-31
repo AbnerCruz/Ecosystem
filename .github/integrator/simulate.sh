@@ -76,7 +76,7 @@ case "$*" in
     else exit 0; fi
     printf '{"event":"%s","label":{"name":"%s"},"actor":{"login":"github-actions[bot]"},"created_at":"%s"}\n' "$op" "$lbl" "$(tick)" >> "$S/events/$n.jsonl" ;;
   "workflow run lunet2d-release.yml"*) [ "${FAIL_LUNET_DISPATCH:-false}" != true ] || exit 1 ;;
-  "workflow run hub-release.yml"*) [ "${FAIL_HUB_DISPATCH:-false}" != true ] || exit 1 ;;
+  "workflow run hub-release.yml"*) exit 1 ;;
   "label create"*|"workflow run"*) ;;
   "api -X POST repos/"*"/statuses/"*)
     sha="${4##*/}"; desc="$(arg description "$@")"; st="$(arg state "$@")"
@@ -250,34 +250,35 @@ check "hub-ci vermelho no estado combinado: 'falhou' citando hub-ci, main intoca
 check "hub-ci vermelho: nenhum dispatch de release" '! logged "workflow run hub-release.yml"'
 prep 51 "$H"; CH="$(out combined)"; finish_eval 51 "$H" skipped success
 check "hub-ci verde: integrada automaticamente (rotina), a main vira o commit testado" 'main_is "$CH" && in_main "$H"'
-check "Hub integrado: dispara release existente na main" 'logged "workflow run hub-release.yml --repo sim/sim --ref main"'
-
-# 13b. Retry de uma intenção existente, distinguido de publicação direta por alteração de Product.
-# Exercitar a intenção criada pelo cenário 13 sobre a história real da main simulada.
+check "Hub integrado: sem pedido de publicação no GitHub" '[ "$(out release_products)" = "[]" ] && ! logged "hub-release.yml" && ! logged "release view hub-v"'
 QUEUE_REV="$(git --git-dir="$T/origin.git" rev-parse main)"
-HUB_QUEUE="$(git diff --name-only --diff-filter=A "$M13" "$QUEUE_REV" -- docs/distribution/release-queue/hub/)"
-check "Hub integrado: uma intenção nova e durável" '[ -n "$HUB_QUEUE" ] && [ "$(printf "%s\\n" "$HUB_QUEUE" | wc -l)" -eq 1 ]'
-if [ -n "$HUB_QUEUE" ] && [ "$(printf "%s\n" "$HUB_QUEUE" | wc -l)" -eq 1 ]; then
-  HUB_TAG="$(git show "$QUEUE_REV:$HUB_QUEUE" | jq -er .tag)"
-  HUB_SOURCE="$(git log --first-parent --diff-filter=A --format=%H -1 "$QUEUE_REV" -- "$HUB_QUEUE")"
-  check "origem da intenção Hub = commit integrado" '[ "$HUB_SOURCE" = "$CH" ]'
-  complete_fixture_releases "$QUEUE_REV"
-  git checkout -q -B retry-inherited "$QUEUE_REV"
-  echo "alteração independente" >> README.md
-  G add README.md; G commit -qm "mudança não-Hub para retry de intenção herdada"
-  RETRY_REV="$(git rev-parse HEAD)"
-  # Uma release com um único anexo não é completa para Hub.
-  printf '{"assets":[{"name":"fixture-parcial"}]}\n' > "$T/gh/releases/$HUB_TAG.json"
-  : > "$GHLOG"
-  python3 .github/integrator/lifecycle.py dispatch --repo sim/sim --sha "$RETRY_REV" >"$T/retry.log" 2>&1
-  check "retry parcial: exatamente um disparo Hub com SHA de origem, não o commit independente" 'grep -Fxq "gh workflow run hub-release.yml --repo sim/sim --ref main -f source_sha=$HUB_SOURCE" "$GHLOG" && [ "$(grep -c "^gh workflow run " "$GHLOG")" -eq 1 ] && [ "$HUB_SOURCE" != "$RETRY_REV" ]'
-  check "retry não cria intenção nova nem altera árvore" 'git diff --quiet "$QUEUE_REV" "$RETRY_REV" -- docs/distribution/release-queue && [ -z "$(git status --porcelain)" ]'
-  complete_fixture_releases "$QUEUE_REV"
-  : > "$GHLOG"
-  python3 .github/integrator/lifecycle.py dispatch --repo sim/sim --sha "$RETRY_REV" >"$T/retry-complete.log" 2>&1
-  check "release herdada completa: nenhum novo dispatch" '! logged "workflow run "'
-fi
+check "Hub integrado: preserva a fila histórica sem nova intenção" 'git diff --quiet "$M13" "$QUEUE_REV" -- docs/distribution/release-queue/hub/'
+check "Hub integrado: versionCode continua monotônico" '[ "$(git show "$QUEUE_REV:apps/hub/VERSION_CODE")" -gt "$(git show "$M13:apps/hub/VERSION_CODE")" ]'
 
+# 13b. Uma intenção antiga do Hub incompleta não pode ser reativada. A mesma
+# condição no Lunet ainda deve resultar em retry no commit de origem.
+complete_fixture_releases "$QUEUE_REV"
+git checkout -q -B retry-inherited "$QUEUE_REV"
+echo "alteração independente" >> README.md
+G add README.md; G commit -qm "mudança independente para retry de intenção herdada"
+RETRY_REV="$(git rev-parse HEAD)"
+for product in hub lunet2d; do
+  intent="$(git ls-tree -r --name-only "$QUEUE_REV" -- "docs/distribution/release-queue/$product/" | grep '\.json$' | tail -n 1)"
+  tag="$(git show "$QUEUE_REV:$intent" | jq -er .tag)"
+  if [ "$product" = lunet2d ]; then
+    LUNET_SOURCE="$(git log --first-parent --diff-filter=A --format=%H -1 "$QUEUE_REV" -- "$intent")"
+  fi
+  printf '{"assets":[{"name":"fixture-parcial"}]}\n' > "$T/gh/releases/$tag.json"
+done
+: > "$GHLOG"
+python3 .github/integrator/lifecycle.py dispatch --repo sim/sim --sha "$RETRY_REV" >"$T/retry.log" 2>&1
+check "Hub incompleto: sem consulta ou dispatch no GitHub" '! logged "hub-release.yml" && ! logged "release view hub-v"'
+check "Lunet parcial: exatamente um disparo no SHA de origem" 'grep -Fxq "gh workflow run lunet2d-release.yml --repo sim/sim --ref main -f source_sha=$LUNET_SOURCE" "$GHLOG" && [ "$(grep -c "^gh workflow run " "$GHLOG")" -eq 1 ] && [ "$LUNET_SOURCE" != "$RETRY_REV" ]'
+check "retry não cria intenção nova nem altera árvore" 'git diff --quiet "$QUEUE_REV" "$RETRY_REV" -- docs/distribution/release-queue && [ -z "$(git status --porcelain)" ]'
+complete_fixture_releases "$QUEUE_REV"
+: > "$GHLOG"
+python3 .github/integrator/lifecycle.py dispatch --repo sim/sim --sha "$RETRY_REV" >"$T/retry-complete.log" 2>&1
+check "release herdada completa: nenhum novo dispatch" '! logged "workflow run "'
 
 # 14. Fechamento de handoff de trabalho crítico JÁ integrado (o caso do PR #46): a criticidade é da mudança atual, não do histórico.
 #     O PR só muda estado/PR do handoff antigo (que continua declarando 'critical') → rotina → integra sozinho, sem label; as labels de
@@ -298,30 +299,9 @@ check "fechamento de handoff crítico já integrado: rotina (o histórico 'criti
 finish_eval 53 "$K14"
 check "fechamento integrado sozinho, sem label 'integrar'; labels antigas de crítico removidas" 'main_is "$C14" && in_main "$K14" && ! grep -qx critico "$T/gh/labels/53" && ! grep -qx pronto-para-integrar "$T/gh/labels/53" && ! grep -qx integrar "$T/gh/labels/53"'
 
-# 15. Seleção: mesma autoridade de push.paths; todos os caminhos positivos e docs/testes/outra app negativos.
-if python3 - <<'PYSEL'
-import re
-from pathlib import Path
-script = Path('.github/integrator/integrate.sh').read_text().split('HUB_RELEASE_PATHS=(', 1)[1].split(')', 1)[0]
-workflow = Path('.github/workflows/hub-release.yml').read_text().split('    paths:', 1)[1].split('  workflow_dispatch:', 1)[0]
-a = re.findall(r"'([^']+)'", script)
-b = re.findall(r"- '([^']+)'", workflow)
-assert a and a == b, (a, b)
-PYSEL
-then check "filtro do integrador é projeção exata do push.paths de hub-release" true
-else check "filtro do integrador divergiu do workflow de release" false; fi
+# 15. Não resta despacho especial do Hub no integrador.
 sed '/^case "${1:-}" in/,$d' .github/integrator/integrate.sh > "$T/library.sh"
-SELECT_MAIN="$(git --git-dir="$T/origin.git" rev-parse main)"
-for path in apps/hub/src/Hub.Core/Datum.cs platform/text-inspection/dispatch-fixture.cs apps/hub/VERSION apps/hub/Directory.Build.props apps/hub/tools/dispatch-fixture.md .github/workflows/hub-release.yml apps/hub/README.md apps/hub/tests/dispatch-fixture.md apps/urbe/dispatch-fixture.md; do
-  git checkout -q --detach "$SELECT_MAIN"
-  printf '\n' >> "$path"; G add "$path"; G commit -qm "seletividade $path"
-  : > "$GHLOG"
-  env MAIN="$SELECT_MAIN" COMBINED="$(git rev-parse HEAD)" bash -c '. "$1"; dispatch_hub_release' bash "$T/library.sh" >"$T/selection.log" 2>&1
-  case "$path" in
-    apps/hub/README.md|apps/hub/tests/*|apps/urbe/*) check "$path: não cria release" '! logged "workflow run hub-release.yml"' ;;
-    *) check "$path: dispatch de release" 'logged "workflow run hub-release.yml --repo sim/sim --ref main"' ;;
-  esac
-done
+check "Hub: sem função de despacho direto" '! grep -q "hub-release.yml" "$T/library.sh"'
 
 # P4-10: direct Lunet release selection and observable dispatch failure.
 if python3 - <<'PYSEL'
@@ -354,18 +334,15 @@ if env FAIL_LUNET_DISPATCH=true MAIN="$SELECT_MAIN" COMBINED="$(git rev-parse HE
 else check "direct Lunet dispatch failure must fail" true; fi
 git checkout -q main
 
-# 16. Head do Hub muda depois do teste: não publica; depois retesta, integra e torna falha de dispatch observável.
+# 16. Head novo do Hub precisa de outro teste e integra sem acionar o canal retirado.
 HD="$(branch hub-dispatch 'echo "// dispatch" >> apps/hub/src/Hub.Core/Datum.cs')"; open_pr 54 "$HD"
 prep 54 "$HD"; M16="$(git --git-dir="$T/origin.git" rev-parse main)"
 git checkout -q hub-dispatch; echo "// head novo" >> apps/hub/src/Hub.Core/Datum.cs; G commit -qam "head novo"; HD2="$(git rev-parse HEAD)"; open_pr 54 "$HD2"
 finish_eval 54 "$HD" skipped success
 check "head do Hub mudou após teste: nada integra/publica" 'main_is "$M16" && ! logged "workflow run hub-release.yml" && last_status "$HD" | grep -q "^obsoleto"'
 prep 54 "$HD2"; C16="$(out combined)"
-export FAIL_HUB_DISPATCH=true
-if finish_eval 54 "$HD2" skipped success; then check "dispatch recusado precisa reprovar o job" false
-else check "dispatch recusado reprova o job" true; fi
-unset FAIL_HUB_DISPATCH
-check "dispatch recusado: código continua integrado, falha de publicação explícita, fila continua" 'main_is "$C16" && last_status "$HD2" | grep -q "^integrado" && grep -q "::error::Código integrado" "$T/finish.log" && logged "Publicação do APK pendente" && logged "workflow run integrate.yml"'
+finish_eval 54 "$HD2" skipped success
+check "Hub retestado: código integrado, sem publicação e fila continua" 'main_is "$C16" && last_status "$HD2" | grep -q "^integrado" && ! logged "hub-release.yml" && logged "workflow run integrate.yml"'
 
 # 17. Novo Product: CI de Atlas Forge vermelho bloqueia o estado combinado.
 AF="$(branch atlas-forge-ci-red 'echo "// CI fixture" >> apps/atlas-forge/src/core/world.js')"; open_pr 55 "$AF"

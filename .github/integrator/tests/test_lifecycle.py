@@ -131,13 +131,13 @@ class NumaPublicationTests(unittest.TestCase):
         self.assertIn('"$apksigner" verify', workflow)
         self.assertIn('test "$expected" = "$actual"', workflow)
 
-    def test_reconcile_skips_historical_beta_but_retries_hub_at_origin(self):
+    def test_reconcile_skips_historical_beta_and_hub_but_retries_lunet_at_origin(self):
         import json
         import subprocess
         import sys
         from unittest.mock import patch
         def git(command, *args):
-            if command == 'ls-tree': return 'urbe.json\nhub.json'
+            if command == 'ls-tree': return 'urbe.json\nhub.json\nlunet2d.json'
             if command == 'show':
                 product = args[0].split(':')[1].split('.')[0]
                 return json.dumps(dict(product=product, tag=product+'-v1'))
@@ -151,7 +151,7 @@ class NumaPublicationTests(unittest.TestCase):
              patch.object(sys, 'argv', ['lifecycle.py','dispatch','--repo','test/repo','--sha','new']):
             m.main()
         self.assertEqual(len(commands), 3)
-        self.assertEqual(commands[-1], ['gh','workflow','run','hub-release.yml','--repo','test/repo',
+        self.assertEqual(commands[-1], ['gh','workflow','run','lunet2d-release.yml','--repo','test/repo',
                                         '--ref','main','-f','source_sha=original'])
 
     def test_missing_or_unknown_publication_policy_fails_closed(self):
@@ -159,3 +159,55 @@ class NumaPublicationTests(unittest.TestCase):
         for cfg in ({}, {'publication':'typo'}):
             with patch.object(m, 'config', return_value={'urbe':cfg}), self.assertRaises(ValueError):
                 m.publication_mode('urbe')
+
+class HubPublicationTests(unittest.TestCase):
+    def test_github_publication_retired(self):
+        self.assertEqual(m.publication_mode('hub'), 'vps-only')
+        self.assertNotIn('workflow', m.config()['hub'])
+        release = (m.ROOT / '.github/workflows/hub-release.yml').read_text()
+        ci = (m.ROOT / '.github/workflows/hub-ci.yml').read_text()
+        integrator = (m.ROOT / '.github/integrator/integrate.sh').read_text()
+        self.assertNotIn('hub-release.yml', integrator)
+        self.assertIn('permissions: {}', release)
+        self.assertNotIn('  push:', release)
+        self.assertNotIn('workflow_run:', release)
+        self.assertEqual([s.strip() for s in release.split('\njobs:\n')[1].splitlines()], [
+            'retired:', 'if: ${{ false }}', 'runs-on: ubuntu-latest', 'steps:', '- run: exit 1'])
+        self.assertNotRegex(release + ci, r'gh release|git push|upload-artifact|contents: write')
+        self.assertIn('workflow_call:', ci)
+        self.assertIn('dotnet test --project tests/Hub.Tests', ci)
+        self.assertIn('Hub.Android.csproj', ci)
+
+    def test_hub_policy_cannot_enable_github(self):
+        from unittest.mock import patch
+        for cfg in ({}, {'publication':'automatic'}, {'publication':'other'}):
+            with patch.object(m, 'config', return_value={'hub':cfg}), self.assertRaises(ValueError):
+                m.publication_mode('hub')
+
+    def test_hub_bumps_without_intent_and_preserves_lunet_and_stage_gate(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        paths = [m.config()[product][key] for product in ('hub','lunet2d') for key in ('versionFile','versionCodeFile')]
+        for source, expected, stage_change in [
+            ('apps/hub/src/Hub.Core/Datum.cs', [], False),
+            ('apps/hub/VERSION', [], True),
+            ('platform/text-inspection/src/Test.cs', ['lunet2d'], False)]:
+            with self.subTest(source=source), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for file in paths:
+                    (root / file).parent.mkdir(parents=True,exist_ok=True)
+                    (root / file).write_text((m.ROOT / file).read_text())
+                hub = m.config()['hub']
+                if stage_change: (root / hub['versionFile']).write_text('1.0.0\n')
+                def git(command, spec):
+                    self.assertEqual(command,'show')
+                    return (m.ROOT / spec.split(':',1)[1]).read_text().strip()
+                with patch.object(m, 'git', side_effect=git):
+                    plans, owner = m.prepare(root, 'base', 'head', [source])
+                self.assertEqual(owner, stage_change)
+                self.assertEqual([plan['product'] for plan in plans],expected)
+                self.assertFalse((root / 'docs/distribution/release-queue/hub').exists())
+                version = '1.0.0' if stage_change else m.increment(m.read_version(m.ROOT,hub))
+                self.assertEqual(m.read_version(root,hub),version)
+                code = hub['versionCodeFile']
+                self.assertEqual(int((root / code).read_text()),int((m.ROOT / code).read_text())+1)

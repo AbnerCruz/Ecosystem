@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-hub-retirada-de-releases",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T03:36:47Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/hub-vps-only",
+  "base_commit": "cc799267c07b97ba553a5313940d349e75d3a41c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/integrator/integrate.sh",
+    ".github/integrator/lifecycle.py",
+    ".github/integrator/simulate.sh",
+    ".github/integrator/tests/test_lifecycle.py",
+    ".github/workflows/hub-ci.yml",
+    ".github/workflows/hub-release.yml",
+    "docs/distribution/automatic-releases.json",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/handoffs/HO-20261231-hub-retirada-de-releases.json"
+  ],
+  "work_completed": [
+    "Retirar o despacho para o publicador legado do Hub e a criação de novas intenções nesse canal. Desconsiderar retentativas de registros históricos sem apagá-los.",
+    "Preservar incremento de versão, testes, compilação Android, validação do certificado de desenvolvimento e política de estágio. Encerrar o upload de APK de desenvolvimento pelo CI do Hub.",
+    "Conservar a automação dos demais produtos. Uma execução residual do workflow antigo não recebe permissões nem pode publicar."
+  ],
+  "verification": [
+    {
+      "check": "Ciclo de vida de releases",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "17 testes passaram para o ciclo de vida, incluindo falha fechada da política do Hub, versão e produto independente."
+    },
+    {
+      "check": "Simulação focal do integrador",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22 verificações locais com Git e respostas de teste da CLI. Inclui despacho de Lunet e ausência de despacho do Hub. A simulação integral permanece para o CI."
+    }
+  ],
+  "known_issues": [
+    "O próprio integrador exige revisão do titular para mudanças neste escopo. Não publicar o cliente atualizado com o fluxo anterior ativo.",
+    "O APK público do piloto continua dependendo da atualização pelo mesmo certificado. Não houve instalação nem promoção pública."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Exigir os controles do integrador e a aprovação prevista para mudanças de classe extreme. Conferir o estado combinado antes da troca do canal do piloto."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ARCHITECTURE.md",
+    "ecosystem.json",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/adr/0019-releases-diretas-dos-products.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/distribution/automatic-releases.json",
+    "docs/distribution/current.profile.json",
+    "docs/distribution/direct-releases.md",
+    "tests/consistency/Check.cs",
+    ".github/workflows/integrate.yml",
+    ".github/workflows/consistency.yml",
+    ".github/workflows/release-reconcile.yml",
+    ".github/workflows/pages.yml"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "A revisão e as provas de bancada estão registradas neste handoff."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem transferência de credenciais ou aumento de escopo. A troca de canal requer aprovação dos bytes e continuidade da identidade."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "CI e execução local não demonstram atualização no aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "extreme",
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Altera o despacho do integrador e retira a publicação de APK de desenvolvimento do AbiHub no GitHub."
+  }
+}

@@ -82,6 +82,11 @@ def config():
 def publication_mode(product):
     # DEC-0081: missing/unknown Numa policy must not resurrect automatic delivery.
     cfg = config()[product]
+    # The historic Hub publisher is retired even if the policy is malformed.
+    if product == 'hub':
+        if cfg.get('publication') != 'vps-only':
+            raise ValueError('Invalid Hub publication policy')
+        return 'vps-only'
     if product != 'urbe':
         return 'automatic'
     mode = cfg.get('publication')
@@ -166,7 +171,7 @@ def prepare(work, base, head, files):
             codepath = work / cfg['versionCodeFile']
             oldcode = int(git('show', f'{base}:{cfg["versionCodeFile"]}'))
             codepath.write_text(str(max(oldcode + 1, int(codepath.read_text()))) + '\n')
-        if publication_mode(product) == 'manual':
+        if publication_mode(product) != 'automatic':
             continue  # keep version, stage approval and product checks, without a release intent
         plan = {'product':product, 'version':version, 'head':head, 'workflow':cfg['workflow'], 'tag':cfg['tagPrefix']+version}
         queue = work / 'docs/distribution/release-queue' / product / (version + '.json')
@@ -204,7 +209,7 @@ def main():
     for filename in files:
         if not filename.endswith('.json'): continue
         plan = json.loads(git('show', f'{revision}:{filename}'))
-        if publication_mode(plan['product']) == 'manual':
+        if publication_mode(plan['product']) != 'automatic':
             continue  # historical intents stay immutable, including incomplete ones
         cfg = config()[plan['product']]
         view = subprocess.run(['gh','release','view',plan['tag'],'--repo',a.repo,'--json','assets'], capture_output=True, text=True)

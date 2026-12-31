@@ -4,15 +4,6 @@ run-name: Hub · publicação no GitHub encerrada
 # Compatibilidade temporária com chamadas do integrador anterior. Nenhum
 # executor é solicitado. A distribuição passa exclusivamente pelo servidor Abi.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apps/hub/src/**'
-      - 'platform/text-inspection/**'
-      - 'apps/hub/VERSION'
-      - 'apps/hub/Directory.Build.props'
-      - 'apps/hub/tools/**'
-      - '.github/workflows/hub-release.yml'
   workflow_dispatch:
     inputs:
       source_sha:

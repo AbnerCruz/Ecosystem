@@ -12,9 +12,13 @@ da raiz. Nenhum app depende do Hub. Releases têm tags prefixadas por produto.
 |---|---|---|---|
 | Lunet2D | lunet2d-release.yml | main ou dispatch, development | Mesma chave pública de desenvolvimento e pin de certificado; não é canal estável |
 | Urbe | urbe-build.yml / urbe-release.yml | tag urbe-v<package.version> | Mesma chave privada obrigatória para publicação Android; pipeline preparado |
-| Hub | hub-release.yml | política existente | Chave dev do Hub |
+| Hub | hub-ci.yml | Somente validação no CI. Distribuição reservada à VPS Abi | Certificado de depuração conferido localmente no executor, sem upload |
 | Ecosystem AI | ecosystem-ai-ci.yml | sem artefato instalável nesta fase | Não criar release fictícia |
 | Instituição | institution-release.yml | main (pré-release imutável institution-v<VERSION>) | Chave beta PÚBLICA `apps/institution/tools/institution-dev.keystore` (DEC-0071; alias `institution`, senha `institution-dev`; keystore SHA-256 `9b302e28…b5ea`; certificado SHA-256 `43:89:54:1E:78:2F:AB:C4:83:9B:17:5F:C2:15:FD:AE:86:21:60:6D:21:D0:5F:34:78:C6:C4:41:DC:F4:1D:74`). Atualiza por cima; não prova autoria. |
+
+## Hub
+
+A política `vps-only` em `automatic-releases.json` mantém os testes, a versão e o código Android monotônico. Não cria intenções de publicação no GitHub e ignora as antigas, mesmo incompletas. Os registros históricos permanecem intactos. O arquivo `hub-release.yml` recebe chamadas residuais do integrador anterior sem executar jobs ou conceder permissões. Uma integração verde não comprova disponibilidade de APK na VPS.
 
 ## Lunet
 
@@ -87,7 +91,7 @@ Baixar APK direto do Lunet, conferir versão e assinatura, atualizar por cima do
 Lunet existente sem desinstalar; reabrir um projeto, editar, executar e importar ZIP.
 Esta validação humana está pendente e não é substituída pelo CI.
 
-O perfil `current` usa `locationFrom: ecosystem.repository` para os canais GitHub Releases já reais do Lunet e do Hub, derivando a localização de `ecosystem.repository` em `ecosystem.json` sem copiar URL. O mesmo locator será usado pelo canal de releases do Urbe somente depois que uma release `urbe-v*` existir e for validada. Urbe permanece no canal antigo até P4-9.
+O perfil `current` usa `locationFrom: ecosystem.repository` para o canal GitHub Releases do Lunet e o histórico do Hub, derivando a localização de `ecosystem.repository` em `ecosystem.json` sem copiar URL. O mesmo locator será usado pelo canal de releases do Urbe somente depois que uma release `urbe-v*` existir e for validada. Urbe permanece no canal antigo até P4-9.
 
 Rastreabilidade da tarefa: **P4-10**, Issue #120, handoff
 `HO-20261003-releases-diretas`. O ID P4-8 foi usado por engano na
