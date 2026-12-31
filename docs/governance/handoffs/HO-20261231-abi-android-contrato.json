@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261231-abi-android-contrato",
   "category": "HANDOFF",
-  "timestamp": "2026-12-31T04:04:09Z",
+  "timestamp": "2026-12-31T05:23:59Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -25,7 +25,8 @@
   "work_completed": [
     "Adicionar suporte inativo a um catálogo HTTPS por produto Android do Abi. O endereço é fixo e o localizador do perfil não aceita uma URL arbitrária ou um segundo instalador.",
     "Exigir prova da primeira geração, identidade exclusiva e decisão registrada da Conta. Manter a lista de comprovações vazia e a recusa de oferta sem prova. Preservar retirada explícita, seleção por produto e os vetos de perfil vigente.",
-    "Projetar no portal apenas o endereço do catálogo quando o perfil estiver autorizado. O perfil real, os produtos públicos e a assinatura continuam intactos."
+    "Projetar no portal apenas o endereço do catálogo quando o perfil estiver autorizado. O perfil real, os produtos públicos e a assinatura continuam intactos.",
+    "Vincular a extensão de channels ao ADR-0012 e a confiança de instalação ao ADR-0018. A proposta preserva os eixos e os perfis existentes. O canal permanece indisponível até a comprovação da oferta real e da identidade aprovada."
   ],
   "verification": [
     {
@@ -58,6 +59,8 @@
   "decisions_required": [],
   "normative_sources": [
     "AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
     "docs/architecture/distribution.md",
     "docs/contracts/schemas/distribution-profile.schema.json",
     "docs/contracts/schemas/ecosystem.schema.json",
@@ -68,6 +71,10 @@
     {
       "id": "NN-008",
       "evidence": "A revisão e as provas de bancada estão registradas neste handoff."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "ADR-0012 define o perfil e separa a fonte do canal real. ADR-0018 exige identidade e assinatura aprovadas antes da instalação. Nenhuma dessas decisões autoriza a ativação ou a troca de certificado."
     },
     {
       "id": "NN-016",
