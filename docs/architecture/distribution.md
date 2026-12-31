@@ -151,3 +151,62 @@ ADD-0015 autoriza substituir o requisito de espelho por pipelines diretos por Pr
 A seção 10 registra o arranjo anterior; o corte operacional é gradual, em P4-10/P4-9.
 Enquanto não publicados e conferidos, os canais de current continuam os reais.
 Detalhes e bloqueios: [direct-releases.md](../distribution/direct-releases.md).
+
+## 12. Catálogo Android na origem Abi
+
+Extensão inativa do locator de §10.1 para o Android de Numa (`urbe`) e Mai
+(`institution`). Os eixos de ADR-0012 ficam intactos. A plataforma genérica
+`first-party-platform` continua vetada em `current`. A PWA preserva `publicUrl`.
+Este contrato não inscreve produtos, concede assinatura ou habilita o piloto.
+
+O campo opcional `ecosystem.abiAndroidOrigin` em `ecosystem.json` aceita somente
+`https://abicruz.com.br/abi/`. A distribuição ativa exige um Product ativo,
+`bundled`, `public`, `first-party`, identidade Android privada aprovada e publicação
+manual. Só um canal pode conter Android, sem espelho, fallback de instalador ou
+URL no perfil. Cada catálogo resolve em `<origem><component>/current/catalog.json`.
+O APK é o arquivo `<sha256>.apk` ao lado. O portal projeta a localização do catálogo.
+Jamais deriva desse canal uma release, um instalador ou uma consulta por tag.
+
+| Campo do canal | Valor obrigatório |
+| --- | --- |
+| `id` | `<component>-abi-android` |
+| `kind` | `abi-android-https` |
+| `role` | `primary` |
+| `locationFrom` | `ecosystem.abiAndroidOrigin` |
+| `artifacts` | Apenas `android-apk` |
+| `updateMechanism` | `abi-catalog` |
+| `enrollmentSha256` | SHA-256 minúsculo do primeiro catálogo HTTPS verificado, geração 1 |
+
+### Entrada por produto
+
+1. Conferir a autorização de identidade, recuperação, vínculo da Conta e a
+   autorização dos bytes exatos antes de qualquer exposição. Para o Numa, a
+   importação integral de 2.0.2 usa o índice anterior com a declaração histórica
+   real. Os códigos interrompidos permanecem reservados. A Mai não possui etapa
+   GitHub. A identidade aprovada e os comprovantes privados da primeira
+   publicação precedem a inscrição pública.
+2. Na origem oficial, o observador independente confere por GET o catálogo de
+   geração 1, o APK e novamente o mesmo catálogo, sem redirecionamento. Confere
+   tamanho, digest, pacote, código, versão, certificado e aprovação do assinador.
+   A Mai permite essa observação anterior ao índice pelo fluxo privado de
+   primeira publicação. Se a autorização ou a prova faltar, manter fechado.
+   Nenhuma rota nova de ensaio, credencial no perfil ou oferta fictícia.
+3. Vincular uma única vez o resultado conferido ao produto em
+   `AbiAndroidChannel.Observations`. Essa tabela revisada começa vazia.
+   `FirstCatalogSha256` cobre os bytes canônicos recebidos por HTTPS.
+   `IdentitySha256` e `DecisionSha256` cobrem os bytes UTF-8 dos objetos
+   correspondentes em `hub-android-products.json` e `decisions.json`, de
+   `{` até `}`, inclusive, conforme `JsonElement.GetRawText()`. Uma alteração
+   nesses objetos invalida o vínculo. A conferência de consistência é offline.
+   Somente o observador externo comprova os GETs. Registrar as provas na revisão
+   de entrada e manter os recibos privados fora da origem de arquivos.
+4. Registrar de forma coordenada o perfil e a origem, a identidade da Mai
+   quando aplicável, a política manual, o vínculo no piloto assinado e a
+   revisão exata dos cinco documentos autorizados. Projetar o índice e repetir
+   o GET independente do índice, catálogo, APK, catálogo e índice. A inscrição
+   histórica não comprova a disponibilidade atual nem libera APKs posteriores.
+5. Preservar o digest de entrada durante as próximas gerações. Cada edição exige
+   os controles próprios de continuidade, aprovação e integridade. Uma retirada
+   explícita usa `availability=unavailable`, preservando o canal histórico
+   comprovado. A retirada precisa chegar aos clientes mesmo com decisão revogada.
+   A reativação volta a exigir a identidade e a decisão válidas.
