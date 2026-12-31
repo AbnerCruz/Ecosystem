@@ -1,0 +1,298 @@
+name: Numa 2.0.2 · isolar abertura e ciclo de vida no Android 13
+on:
+  push:
+    branches: ['diagnostics/numa-202-inicio-ea95a567']
+    paths: ['.github/workflows/numa-202-inicio-ea95a567.yml']
+permissions:
+  contents: read
+jobs:
+  canal:
+    if: github.repository_id == '1398477796' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ea95a56786281840a3f36460646ae67b7b8f4bca
+          persist-credentials: false
+          sparse-checkout: |
+            docs/distribution
+            docs/architecture
+            docs/governance
+            tools/numa-return
+      - name: Conferir cinco leituras HTTPS, manifesto, certificado e alinhamento Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ea95a56786281840a3f36460646ae67b7b8f4bca
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0' >/dev/null; fi
+          export PATH="$bt:$PATH"
+          python3 -ISB - <<'PY'
+          from pathlib import Path
+          import json, time, hashlib, http.client, re, subprocess
+          def require(condition, message):
+              if not condition:
+                  raise RuntimeError(message)
+          def fields(items):
+              require(len(items)==len(dict(items)), 'duplicate key')
+              return dict(items)
+          def parse(b):
+              return json.loads(b.decode('utf-8'), object_pairs_hook=fields)
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+          def read(endpoint,limit,kind='application/json'):
+              c=http.client.HTTPSConnection('abicruz.com.br',timeout=60)
+              try:
+                  c.request('GET', '/abi/'+endpoint, headers={'Accept-Encoding':'identity','Cache-Control':'no-store'})
+                  r=c.getresponse()
+                  h=r.headers
+                  require(r.status==200 and len(h.get_all('Content-Length',[]))==1 and h['Content-Length'].isdigit(),'response')
+                  require(0<int(h['Content-Length'])<=limit and not any(x in h for x in ('Location','Content-Encoding','Content-Range','Transfer-Encoding')),'framing')
+                  require(len(h.get_all('Cache-Control',[]))==1 and 'no-store' in [s.strip().lower() for s in h['Cache-Control'].split(',')], 'cache')
+                  require(len(h.get_all('Content-Type',[]))==1 and h.get_content_type()==kind,'mime')
+                  b=r.read(limit+1)
+                  require(len(b)==int(h['Content-Length']),'size')
+                  print('GET',r.status,endpoint,len(b),sha(b),flush=True)
+                  return b
+              finally:
+                  c.close()
+          index='control/current/index.json'
+          path='urbe/current/'
+          catalog=path+'catalog.json'
+          names=["ecosystem.json","docs/distribution/current.profile.json","docs/distribution/automatic-releases.json","docs/architecture/hub-android-products.json","docs/governance/decisions.json"]
+          def verify(raw):
+              data=parse(raw)
+              require(set(data)=={'commit','files','schema','issued','expires'} and data['schema']==1 and type(data['schema'])==int,'schema')
+              require(data['commit']=='ea95a56786281840a3f36460646ae67b7b8f4bca' and set(data['files'])==set(names),'revision')
+              i,e=data['issued'],data['expires']
+              require(type(i)==type(e)==int and i<=time.time()+300 and time.time()<e<=i+86400 and i<e,'lifetime')
+              for key in names:
+                  require(data['files'][key].encode()==Path(key).read_bytes(),key)
+              require(parse(data['files'][names[2]].encode())['products']['hub']['publication']=='vps-only','Hub publication')
+          def check():
+              raw=read(index,1048576)
+              verify(raw)
+              before=read(catalog,4096)
+              require(sha(before)=='bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb','generation 1')
+              meta=parse(before)
+              require((meta['package'],meta['version'],meta['code'],meta['generation'])==('com.abicruz.numa','2.0.2',2000086,1),'identity')
+              apk=read(path+meta['sha256']+'.apk',49494643,'application/vnd.android.package-archive')
+              require(len(apk)==meta['size'] and sha(apk)==meta['sha256'],'APK')
+              require(read(catalog,4096)==before and read(index,1048576)==raw,'changed during observation')
+              verify(raw)
+              Path('Numa-check.apk').write_bytes(apk)
+              report=subprocess.check_output(['apksigner','verify','--verbose','--print-certs','Numa-check.apk'],text=True)
+              digests=[l.split(': ')[-1] for l in report.splitlines() if 'certificate sha-256 digest:' in l.lower()]
+              require(digests==[meta['certificate']] and 'Number of signers: 1' in report.splitlines(),'signer')
+              for n in (2,3):
+                  require(re.search(rf'^Verified using v{n} scheme [^\n]+: true$',report,flags=re.M),'APK signature')
+              line=subprocess.check_output(['aapt2','dump','badging','Numa-check.apk'],text=True).splitlines()[0]
+              require(line.startswith("package: name='com.abicruz.numa' versionCode='2000086' versionName='2.0.2'"),'manifest')
+              subprocess.run(['zipalign','-c','-P','16','4','Numa-check.apk'],check=True)
+              print('PASS Numa 2.0.2 + v2/v3 + manifest + alignment')
+          if __name__=='__main__':
+              check()
+          PY
+      - name: Medir a inicialização do APK intacto em duas máquinas virtuais Android 13
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '37791eb7b8ca6e3c4d5185cb00651a28d88a3bcf6742e02de5520076100a51cb  tools/numa-return/android-pair.sh' | sha256sum -c -
+          python3 -ISB - <<'PAIR'
+          from pathlib import Path
+          import os
+          source=Path('tools/numa-return/android-pair.sh').read_text()
+          changes=[
+              ('-ge 6291456','-ge 9437184'),
+              ('hw.ramSize=2048','hw.ramSize=3072'),
+              ('-memory 2048','-memory 3072'),
+              ('-gpu swiftshader','-gpu "$gpu"'),
+              ('  emulator -avd "numa$port"', """  gpu=swiftshader
+            if [[ "$port" == 5556 ]]; then
+              gpu_help=$(emulator -help-gpu 2>&1 || true)
+              if grep -Eiwq 'swangle' <<<"$gpu_help"; then
+                gpu=swangle
+              elif grep -Eiwq 'software' <<<"$gpu_help"; then
+                gpu=software
+              fi
+            fi
+            echo "Requested GPU for emulator-$port: $gpu"
+            emulator -avd "numa$port" """.rstrip())
+          ]
+          for before,after in changes:
+              if source.count(before)!=1:raise SystemExit('Unexpected emulator configuration')
+              source=source.replace(before,after)
+          Path(os.environ["RUNNER_TEMP"],'pair.sh').write_text(source)
+          PAIR
+          cat > "$RUNNER_TEMP/numa.py" <<'PROBE'
+          """Ephemeral Android 13 AVDs only. Never print raw adb, trace, logcat or package output."""
+          from concurrent.futures import ThreadPoolExecutor
+          import hashlib, os, re, subprocess, time
+          from pathlib import Path
+
+          PKG='com.abicruz.numa'
+          ACT=PKG+'/crc640e34e7d0af1e78d0.MainActivity'
+          DIGEST='2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe'
+          APK='Numa-check.apk'
+          FLAGS=('-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+          class Stop(Exception): pass
+
+          def require(condition,stage):
+              if not condition:raise Stop(stage)
+
+          def single(text,pattern):
+              rows=re.findall(pattern,text,re.M)
+              return rows[0] if len(rows)==1 else ''
+
+          class Android:
+              clock=staticmethod(time.monotonic)
+              sleep=staticmethod(time.sleep)
+              def __init__(self,serial):
+                  require(serial in ('emulator-5554','emulator-5556'),'serial')
+                  self.serial=serial
+              def call(self,*args,limit=10,soft=False):
+                  try:
+                      result=subprocess.run(['adb','-s',self.serial,*args],capture_output=True,stdin=subprocess.DEVNULL,timeout=limit)
+                  except subprocess.TimeoutExpired:
+                      if soft:return ''
+                      raise Stop('adb-timeout')
+                  if result.returncode!=0:
+                      if soft:return ''
+                      raise Stop('adb-status')
+                  return result.stdout.decode('utf8','replace').replace('\r','').strip()
+              def sh(self,*args,**options):
+                  return self.call('shell',*args,**options)
+              def emit(self,msg):
+                  print(self.serial,msg,flush=True)
+              def exact(self):
+                  path=self.sh('pm','path',PKG)
+                  require(re.fullmatch(r'package:/data/app/[a-zA-Z0-9_./~+=-]+/base\.apk',path) and '..' not in path,'package-path')
+                  require(self.sh('sha256sum',path[8:]).split()[0]==DIGEST,'installed-digest')
+                  info=self.sh('dumpsys','package',PKG)
+                  for k,v in [('versionCode','2000086'),('versionName','2.0.2'),('primaryCpuAbi','arm64-v8a')]:
+                      require(re.search(r'(?m)(?:^|\s)'+k+'='+re.escape(v)+r'(?:\s|$)',info),'installed-'+k)
+              def verified(self):
+                  end=self.clock()+65
+                  while self.clock()<end:
+                      info=self.sh('pm','get-app-links',PKG)
+                      states=info.partition('Domain verification state:')[2].split('User 0:')[0]
+                      if PKG+':' in info and single(states,r'^\s*conta\.abicruz\.com\.br: (\w+)\s*$')=='verified':return
+                      self.sleep(2)
+                  raise Stop('app-link')
+              def pid(self):
+                  return self.sh('pidof',PKG,soft=True)
+              def events(self,pid):
+                  entries=self.call('logcat','-b','events','-d','-v','brief',soft=True)
+                  own=[r for r in entries.splitlines() if PKG in r or 'crc640e34e7d0af1e78d0.MainActivity' in r]
+                  markers={'create':'wm_on_create_called','start':'wm_on_start_called','resume':'wm_on_resume_called',
+                           'displayed':'wm_activity_launch_time','anr':'am_anr','crash':'am_crash','death':'am_proc_died'}
+                  result={key:any(tag in row for row in own) for key,tag in markers.items()}
+                  self.emit('lifecycle available='+str(int(bool(own)))+' '+' '.join(f'{k}={int(v)}' for k,v in result.items()))
+                  if re.fullmatch('[1-9][0-9]*',pid):
+                      lines=self.call('logcat','-b','main','-b','system','-b','crash','--pid='+pid,'-d','-v','brief',soft=True)
+                      tokens={'bridge':'Initialized NDK translation','dotnet':'AndroidCryptoNative_InitLibraryOnLoad',
+                              'choreographer':'AChoreographer_postFrameCallback64','egl':'libEGL_emulation.so',
+                              'missingSymbol':'UnsatisfiedLinkError','fatal':'FATAL EXCEPTION','signal':'Fatal signal'}
+                      self.emit('startup '+' '.join(f'{k}={int(v in lines)}' for k,v in tokens.items()))
+                  return not (result['crash'] or result['anr'] or result['death'])
+              def trace(self,pid):
+                  raw=self.sh('atrace','--async_stop','am','wm','view',limit=20,soft=True)
+                  rows=[row.split('B|'+pid+'|',1)[1] for row in raw.splitlines() if 'B|'+pid+'|' in row]
+                  stages=('bindApplication','activityCreate','activityStart','activityResume','performCreate','performResume',
+                          'performTraversals','Choreographer#doFrame','draw')
+                  self.emit('trace available='+str(int(bool(rows)))+' '+' '.join(f'{k}={int(any(k in r for r in rows))}' for k in stages))
+              def postmortem(self,pid):
+                  # Only after the independent 110 second observation, with no rendered UI.
+                  # Standard debuggerd backtrace only. No root, app data, addresses or caller names in logs.
+                  if not re.fullmatch('[1-9][0-9]*',pid) or self.pid()!=pid:return
+                  self.emit('gfx-query='+str(int(bool(self.sh('dumpsys','gfxinfo',PKG,limit=7,soft=True)))))
+                  stack=self.sh('debuggerd','-b',pid,limit=20,soft=True)
+                  frames=[row for row in stack.splitlines() if re.match(r'^\s*#[0-9]+\s+pc ',row)]
+                  families={'translation':'libndk_translation.so','egl':'libEGL','graphics':'libGLES','skia':'libSkiaSharp',
+                            'mono':'libmonosgen','sched':'futex','activityCreate':'performCreate','appCreate':'callApplicationOnCreate',
+                            'initialize':'bindApplication','launch':'performLaunchActivity','choreographer':'Choreographer',
+                            'render':'RenderThread','poll':'epoll','wait':'ConditionVariable'}
+                  self.emit('backtrace usable='+str(int(bool(frames)))+' '+' '.join(f'{k}={int(any(v in f for f in frames))}' for k,v in families.items()))
+              def trial(self,number,previous):
+                  self.sh('am','force-stop',PKG)
+                  require(not self.pid(),'previous-process')
+                  self.call('logcat','-c')
+                  self.sh('atrace','--async_start','-b','8192','am','wm','view',soft=True)
+                  begin=self.clock()
+                  response=self.sh('am','start','-W',*FLAGS,'-n',ACT,limit=60)
+                  status=single(response,r'^Status: (.*)$')
+                  cold=single(response,r'^LaunchState: (.*)$')=='COLD'
+                  require(single(response,r'^Activity: (.*)$')==ACT,'wrong-activity')
+                  pid=self.pid()
+                  require(re.fullmatch(r'[1-9][0-9]*',pid) and pid!=previous,'new-process')
+                  strict=status=='ok' and cold
+                  self.emit(f'trial={number} ok={int(status=="ok")} cold={int(cold)} timeout={int(status=="timeout")}')
+                  samples=0
+                  last=-1
+                  while self.clock()-begin<110:
+                      self.sleep(5)
+                      if self.pid()!=pid:
+                          self.trace(pid)
+                          self.events(pid)
+                          raise Stop('process-ended')
+                      window=self.sh('dumpsys','window')
+                      focus=any('mCurrentFocus=' in row and ACT in row for row in window.splitlines())
+                      activity=self.sh('dumpsys','activity','activities')
+                      resumed=any(re.search(r'(?:mResumedActivity|topResumedActivity|ResumedActivity)[:=]',row) and ACT in row for row in activity.splitlines())
+                      drawn=False
+                      if focus and resumed:
+                          gfx=self.sh('dumpsys','gfxinfo',PKG,limit=8,soft=True)
+                          drawn=bool(re.search(r'(?m)^\s*Total frames rendered: [1-9][0-9]*\b',gfx))
+                      samples=samples+1 if drawn and focus and resumed else 0
+                      elapsed=int(self.clock()-begin)
+                      if elapsed//20!=last or samples:
+                          self.emit(f't={elapsed} focus={int(focus)} resumed={int(resumed)} frames={int(drawn)}')
+                          last=elapsed//20
+                      if samples>=3:break
+                  stable=samples>=3 and self.pid()==pid
+                  intact=self.events(pid)
+                  self.trace(pid)
+                  self.emit(f'stable={int(stable)} late={int(stable and status=="timeout")}')
+                  if not stable:self.postmortem(pid)
+                  self.exact()
+                  return strict and stable and intact,pid
+              def run(self):
+                  for name,value in [('ro.kernel.qemu','1'),('ro.build.version.sdk','33'),('ro.product.cpu.abi','x86_64'),('ro.dalvik.vm.native.bridge','libndk_translation.so')]:
+                      require(self.sh('getprop',name)==value,'avd-prerequisite')
+                  mem=single(self.sh('cat','/proc/meminfo'),r'^MemTotal:\s+([0-9]+) kB$')
+                  require(mem and int(mem)>2500000,'memory')
+                  require(not self.sh('pm','list','packages','-u',PKG),'preexisting')
+                  require(self.call('install',APK,limit=120).splitlines()[-1]=='Success','install')
+                  self.exact()
+                  self.verified()
+                  self.emit('APK=2000086 digest=verified arm64=translated app-link=verified')
+                  require(self.sh('cmd','package','resolve-activity','--brief',*FLAGS,PKG).splitlines()[-1]==ACT,'launcher')
+                  pid=None
+                  for trial in (1,2):
+                      ok,pid=self.trial(trial,pid)
+                      if not ok:return False
+                  self.verified()
+                  self.emit('PASS cold=2/2')
+                  return True
+
+          def verify(serial):
+              device=Android(serial)
+              try:
+                  result=device.run()
+                  if not result:device.emit('FAIL strict-launch')
+                  return result
+              except Stop as e:device.emit('STOP '+str(e))
+              except Exception as e:device.emit('STOP '+type(e).__name__)
+              return False
+
+          if __name__=='__main__':
+              if os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted' or os.environ.get('RUNNER_OS')!='Linux':raise SystemExit('environment')
+              serials=(os.environ.get('NUMA_PAIR_A'),os.environ.get('NUMA_PAIR_B'))
+              if serials!=('emulator-5554','emulator-5556'):raise SystemExit('serials')
+              if hashlib.sha256(Path(APK).read_bytes()).hexdigest()!=DIGEST:raise SystemExit('digest')
+              with ThreadPoolExecutor(max_workers=2) as pool:
+                  results=list(pool.map(verify,serials))
+              if not all(results):raise SystemExit('Incomplete Android launch evidence')
+          PROBE
+          bash "$RUNNER_TEMP/pair.sh" python3 -ISB "$RUNNER_TEMP/numa.py"
