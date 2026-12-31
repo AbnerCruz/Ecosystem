@@ -1658,7 +1658,14 @@ static class AbiAndroidChannel
     // Um registro por produto, somente após GET do catálogo, do APK validado e do mesmo catálogo.
     // O perfil nunca fornece esta tabela, nem opções de execução para substituí-la.
     internal sealed record VerifiedGet(string FirstCatalogSha256, string IdentitySha256, string DecisionSha256);
-    static readonly IReadOnlyDictionary<string, VerifiedGet> Observations = new Dictionary<string, VerifiedGet>(StringComparer.Ordinal);
+    static readonly IReadOnlyDictionary<string, VerifiedGet> Observations = new Dictionary<string, VerifiedGet>(StringComparer.Ordinal)
+    {
+        // Generation 1, 2.0.2/2000086. Independent HTTPS + APK check: Ecosystem/actions/runs/52995190089.
+        ["urbe"] = new(
+            "bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb",
+            "0262196db8bca9afa1331f81f3b13680b37be20791d73886c788e0633b6a63c0",
+            "30b6a7df99ebb1865019af216264145b99dd5e60da8e6dbf23ac967efc59bc81")
+    };
 
     public static bool UsesContract(JsonElement channel) =>
         channel.Str("kind") == "abi-android-https" || channel.Str("locationFrom") == "ecosystem.abiAndroidOrigin"

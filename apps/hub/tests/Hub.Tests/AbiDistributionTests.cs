@@ -179,7 +179,8 @@ public sealed class AbiDistributionTests
         }
 
         internal HubLoader Loader(HttpClient http) => new(http, new HubOptions(Actual is null ? Repo : RepositoryRef.TryParse("https://github.com/" + Actual.Repository)!, Token: "not-a-credential")
-        { Distribution = new AbiDistribution(http, FirstCatalog is null ? [(Actual ?? Pin, 10L, Enrollment)] : AbiDistribution.PilotEnrollments()) });
+        { Distribution = new AbiDistribution(http, FirstCatalog is null ? [(Actual ?? Pin, 10L, Enrollment)] :
+            AbiDistribution.PilotEnrollments().Where(e => e.Pin == Actual)) });
     }
 
     [Fact]
@@ -227,6 +228,22 @@ public sealed class AbiDistributionTests
         Assert.Equal(0, wire.Foreign);
     }
 
+    // The legacy case must remain testable after the Android channel migrates. Never
+    // substitute a URL, identity, certificate or decision in the production projection.
+    static void UseHistoricalProfile(Dictionary<string, string> files, string id)
+    {
+        var profile = JsonNode.Parse(files[DistributionReader.ProfilePath])!;
+        var product = profile["entries"]!.AsArray().Single(x => x!["component"]!.GetValue<string>() == id)!;
+        var channels = product["channels"]!.AsArray();
+        var direct = channels.SingleOrDefault(c => c!["kind"]!.GetValue<string>() == "abi-android-https");
+        if (direct is null) return;
+        channels.Remove(direct);
+        var previous = channels.Single(x => x!["kind"]!.GetValue<string>() == "github-release")!;
+        previous["artifacts"]!.AsArray().Insert(0, "android-apk");
+        product["distribution"] = "external-channel";
+        files[DistributionReader.ProfilePath] = profile.ToJsonString();
+    }
+
     [Fact]
     public async Task ControlProjectionUsesRepositoryIdentityWithoutPublishingAnApk()
     {
@@ -238,6 +255,7 @@ public sealed class AbiDistributionTests
         using var wire = new Wire { Projection = paths.ToDictionary(p => p, p => File.ReadAllText(Path.Combine(root.FullName, p))) };
         wire.Actual = JsonSerializer.Deserialize<AndroidProductTrust[]>(wire.Projection[paths[3]])!
             .Single(p => !p.PublicDevelopmentKey && p.MigrationTagPrefix is not null);
+        UseHistoricalProfile(wire.Projection, wire.Actual.ProductId);
         using var http = new HttpClient(wire);
         var loader = wire.Loader(http);
         var snapshot = await loader.LoadLibraryAsync(T, AndroidQueries.AppLink);
@@ -264,7 +282,7 @@ public sealed class AbiDistributionTests
             "docs/architecture/hub-android-products.json", "docs/governance/decisions.json"];
         using var wire = new Wire { Projection = paths.ToDictionary(p => p, p => File.ReadAllText(Path.Combine(root.FullName, p))) };
         var identities = JsonSerializer.Deserialize<AndroidProductTrust[]>(wire.Projection[paths[3]])!;
-        var entry = Assert.Single(AbiDistribution.PilotEnrollments());
+        var entry = Assert.Single(AbiDistribution.PilotEnrollments(), e => e.Pin.PackageId == RecoveryPackage);
         wire.Actual = identities.Single(p => p.PackageId == RecoveryPackage);
         Assert.Equal(wire.Actual, entry.Pin);
         var prior = AbiDistribution.Recoveries![wire.Actual.PackageId];
@@ -281,30 +299,38 @@ public sealed class AbiDistributionTests
         using var http = new HttpClient(wire);
         var loader = wire.Loader(http);
 
-        // The approved manifest still describes the historical delivery. The new pilot must
-        // not treat that as consent, contact the catalog, or request the APK from GitHub.
+        // Reproduce the historical state first. A signed enrollment must reject it even
+        // if the manifest already names the Abi origin for another product.
+        var original = wire.Projection[paths[1]];
+        UseHistoricalProfile(wire.Projection, entry.Pin.ProductId);
         Assert.Empty(ArtifactCatalog.Choices(await loader.LoadLibraryAsync(T, AndroidQueries.AppLink)));
         Assert.Equal(0, wire.Catalogs);
         Assert.Equal(0, wire.Foreign);
 
-        // Stage only the Android channel in this in-memory copy. Nothing writes to the repository.
-        var manifest = JsonNode.Parse(wire.Projection[paths[0]])!;
-        var profile = JsonNode.Parse(wire.Projection[paths[1]])!;
-        manifest["ecosystem"]!["abiAndroidOrigin"] = Origin;
-        var product = profile["entries"]!.AsArray().Single(x => x!["component"]!.GetValue<string>() == entry.Pin.ProductId)!;
-        product["distribution"] = "first-party";
-        var channels = product["channels"]!.AsArray();
-        var previous = channels.Single(x => x!["kind"]!.GetValue<string>() == "github-release")!;
-        var assets = previous["artifacts"]!.AsArray();
-        assets.Remove(assets.Single(x => x!.GetValue<string>() == "android-apk"));
-        channels.Insert(0, new JsonObject
+        // Exercise the exact repository projection once enrolled. Until then, stage
+        // the same Android-only change in memory. The historical exercise is retained.
+        if (original != wire.Projection[paths[1]])
+            wire.Projection[paths[1]] = original;
+        else
         {
-            ["id"] = entry.Pin.ProductId + "-abi-android", ["kind"] = "abi-android-https", ["role"] = "primary",
-            ["locationFrom"] = "ecosystem.abiAndroidOrigin", ["artifacts"] = new JsonArray("android-apk"),
-            ["updateMechanism"] = "abi-catalog", ["enrollmentSha256"] = entry.Enrollment
-        });
-        wire.Projection[paths[0]] = manifest.ToJsonString();
-        wire.Projection[paths[1]] = profile.ToJsonString();
+            var manifest = JsonNode.Parse(wire.Projection[paths[0]])!;
+            var profile = JsonNode.Parse(wire.Projection[paths[1]])!;
+            manifest["ecosystem"]!["abiAndroidOrigin"] = Origin;
+            var product = profile["entries"]!.AsArray().Single(x => x!["component"]!.GetValue<string>() == entry.Pin.ProductId)!;
+            product["distribution"] = "first-party";
+            var channels = product["channels"]!.AsArray();
+            var previous = channels.Single(x => x!["kind"]!.GetValue<string>() == "github-release")!;
+            var assets = previous["artifacts"]!.AsArray();
+            assets.Remove(assets.Single(x => x!.GetValue<string>() == "android-apk"));
+            channels.Insert(0, new JsonObject
+            {
+                ["id"] = entry.Pin.ProductId + "-abi-android", ["kind"] = "abi-android-https", ["role"] = "primary",
+                ["locationFrom"] = "ecosystem.abiAndroidOrigin", ["artifacts"] = new JsonArray("android-apk"),
+                ["updateMechanism"] = "abi-catalog", ["enrollmentSha256"] = entry.Enrollment
+            });
+            wire.Projection[paths[0]] = manifest.ToJsonString();
+            wire.Projection[paths[1]] = profile.ToJsonString();
+        }
         var snapshot = await loader.LoadLibraryAsync(T, AndroidQueries.AppLink);
         var choice = Assert.Single(ArtifactCatalog.Choices(snapshot));
         var legacy = Assert.Single(identities, p => p.PublicDevelopmentKey && p.ApprovalDecision == "DEC-0032");

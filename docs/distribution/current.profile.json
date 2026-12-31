@@ -4,7 +4,7 @@
   "id": "current-distribution",
   "name": "Distribuição atual dos Products (transitória)",
   "status": "current",
-  "description": "Canal operacional do Lunet2D exclusivamente nas Releases do Ecosystem, sem origem/espelho paralelo (DEC-0064). Urbe e Hub também publicam a partir do Ecosystem. Plataforma first-party é uma direção futura, não canal atual.",
+  "description": "O Numa para Android usa o catálogo da Abi. O Lunet2D mantém as releases no Ecosystem (DEC-0064). A inscrição do Numa preserva os demais canais.",
   "decisions": [
     "DEC-0008",
     "DEC-0009",
@@ -13,7 +13,8 @@
     "DEC-0029",
     "DEC-0031",
     "DEC-0039",
-    "DEC-0064"
+    "DEC-0064",
+    "DEC-0079"
   ],
   "entries": [
     {
@@ -39,16 +40,26 @@
       "component": "urbe",
       "availability": "bundled",
       "visibility": "public",
-      "distribution": "external-channel",
+      "distribution": "first-party",
       "commercialModel": "undecided",
       "channels": [
+        {
+          "id": "urbe-abi-android",
+          "kind": "abi-android-https",
+          "role": "primary",
+          "locationFrom": "ecosystem.abiAndroidOrigin",
+          "artifacts": [
+            "android-apk"
+          ],
+          "updateMechanism": "abi-catalog",
+          "enrollmentSha256": "bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb"
+        },
         {
           "id": "urbe-ecosystem-release",
           "kind": "github-release",
           "role": "primary",
           "locationFrom": "ecosystem.repository",
           "artifacts": [
-            "android-apk",
             "windows-installer"
           ],
           "updateMechanism": "none"
