@@ -1,0 +1,108 @@
+name: Abi · conferir índice renovado, catálogo, Numa e piloto vigente
+on:
+  push:
+    branches: ['diagnostics/abi-indice-ea95a567']
+    paths: ['.github/workflows/abi-indice-ea95a567.yml']
+permissions:
+  contents: read
+jobs:
+  canal:
+    if: github.repository_id == '1398477796' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ea95a56786281840a3f36460646ae67b7b8f4bca
+          persist-credentials: false
+          sparse-checkout: |
+            docs/distribution
+            docs/architecture
+            docs/governance
+            tools/numa-return
+      - name: Conferir cinco leituras HTTPS, manifesto, certificado e alinhamento Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ea95a56786281840a3f36460646ae67b7b8f4bca
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0' >/dev/null; fi
+          export PATH="$bt:$PATH"
+          python3 -ISB - <<'PY'
+          from pathlib import Path
+          import json, time, hashlib, http.client, re, subprocess
+          def require(condition, message):
+              if not condition:
+                  raise RuntimeError(message)
+          def fields(items):
+              require(len(items)==len(dict(items)), 'duplicate key')
+              return dict(items)
+          def parse(b):
+              return json.loads(b.decode('utf-8'), object_pairs_hook=fields)
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+          def read(endpoint,limit,kind='application/json'):
+              c=http.client.HTTPSConnection('abicruz.com.br',timeout=60)
+              try:
+                  c.request('GET', '/abi/'+endpoint, headers={'Accept-Encoding':'identity','Cache-Control':'no-store'})
+                  r=c.getresponse()
+                  h=r.headers
+                  require(r.status==200 and len(h.get_all('Content-Length',[]))==1 and h['Content-Length'].isdigit(),'response')
+                  require(0<int(h['Content-Length'])<=limit and not any(x in h for x in ('Location','Content-Encoding','Content-Range','Transfer-Encoding')),'framing')
+                  require(len(h.get_all('Cache-Control',[]))==1 and 'no-store' in [s.strip().lower() for s in h['Cache-Control'].split(',')], 'cache')
+                  require(len(h.get_all('Content-Type',[]))==1 and h.get_content_type()==kind,'mime')
+                  b=r.read(limit+1)
+                  require(len(b)==int(h['Content-Length']),'size')
+                  print('GET',r.status,endpoint,len(b),sha(b),flush=True)
+                  return b
+              finally:
+                  c.close()
+          index='control/current/index.json'
+          path='urbe/current/'
+          catalog=path+'catalog.json'
+          names=["ecosystem.json","docs/distribution/current.profile.json","docs/distribution/automatic-releases.json","docs/architecture/hub-android-products.json","docs/governance/decisions.json"]
+          def verify(raw):
+              data=parse(raw)
+              require(set(data)=={'commit','files','schema','issued','expires'} and data['schema']==1 and type(data['schema'])==int,'schema')
+              require(data['commit']=='ea95a56786281840a3f36460646ae67b7b8f4bca' and set(data['files'])==set(names),'revision')
+              i,e=data['issued'],data['expires']
+              require(type(i)==type(e)==int and i<=time.time()+300 and time.time()<e<=i+86400 and i<e,'lifetime')
+              for key in names:
+                  require(data['files'][key].encode()==Path(key).read_bytes(),key)
+              require(parse(data['files'][names[2]].encode())['products']['hub']['publication']=='vps-only','Hub publication')
+          def check():
+              raw=read(index,1048576)
+              verify(raw)
+              before=read(catalog,4096)
+              require(sha(before)=='bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb','generation 1')
+              meta=parse(before)
+              require((meta['package'],meta['version'],meta['code'],meta['generation'])==('com.abicruz.numa','2.0.2',2000086,1),'identity')
+              apk=read(path+meta['sha256']+'.apk',49494643,'application/vnd.android.package-archive')
+              require(len(apk)==meta['size'] and sha(apk)==meta['sha256'],'APK')
+              require(read(catalog,4096)==before and read(index,1048576)==raw,'changed during observation')
+              verify(raw)
+              Path('Numa-check.apk').write_bytes(apk)
+              report=subprocess.check_output(['apksigner','verify','--verbose','--print-certs','Numa-check.apk'],text=True)
+              digests=[l.split(': ')[-1] for l in report.splitlines() if 'certificate sha-256 digest:' in l.lower()]
+              require(digests==[meta['certificate']] and 'Number of signers: 1' in report.splitlines(),'signer')
+              for n in (2,3):
+                  require(re.search(rf'^Verified using v{n} scheme [^\n]+: true$',report,flags=re.M),'APK signature')
+              line=subprocess.check_output(['aapt2','dump','badging','Numa-check.apk'],text=True).splitlines()[0]
+              require(line.startswith("package: name='com.abicruz.numa' versionCode='2000086' versionName='2.0.2'"),'manifest')
+              subprocess.run(['zipalign','-c','-P','16','4','Numa-check.apk'],check=True)
+              print('PASS Numa 2.0.2 + v2/v3 + manifest + alignment')
+          if __name__=='__main__':
+              check()
+          PY
+          test "$(curl -fsS --proto '=https' --max-time 90 --max-filesize 5927167 -H 'Accept-Encoding: identity' -o Hub-check.apk -w '%{http_code}' https://abicruz.com.br/Abihub.apk)" = 200
+          echo '8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23  Hub-check.apk' | sha256sum -c -
+          apksigner verify --verbose --print-certs Hub-check.apk > "$RUNNER_TEMP/hub-signers"
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' "$RUNNER_TEMP/hub-signers"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/hub-signers"
+          test "$(grep -ci 'certificate SHA-256 digest:' "$RUNNER_TEMP/hub-signers")" = 1
+          grep -iF 'certificate SHA-256 digest: 3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e' "$RUNNER_TEMP/hub-signers"
+          apksigner verify --min-sdk-version 24 --max-sdk-version 27 --verbose --print-certs Hub-check.apk > "$RUNNER_TEMP/hub-legacy"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/hub-legacy"
+          grep -iF 'certificate SHA-256 digest: 3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e' "$RUNNER_TEMP/hub-legacy"
+          zipalign -c -P 16 4 Hub-check.apk
+          echo 'PASS Abihub 10 public APK intact with v3 and v2'
