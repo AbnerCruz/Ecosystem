@@ -591,7 +591,11 @@ internal sealed partial class Fixture : HttpMessageHandler,IQueueControl,IConver
         if (RosterUnavailable && path=="/api/v1/commands/conversations.list") return new(HttpStatusCode.ServiceUnavailable);
         var command=path.Split('/').Last();
         var key=req.Headers.TryGetValues("Idempotency-Key",out var values)?values.Single():null;
-        var args2=await req.Content!.ReadFromJsonAsync<JsonObject>(ct);
+        // Inspect the header before reading the stream. Reading first could populate a missing length.
+        var declared=req.Content!.Headers.ContentLength;
+        Check(declared is > 0 && declared == (await req.Content.ReadAsByteArrayAsync(ct)).LongLength,
+            "Messages v1 must receive the exact command byte length without chunked encoding");
+        var args2=await req.Content.ReadFromJsonAsync<JsonObject>(ct);
         if (DenyRoom && command=="messages.list" && args2?["conversation_id"]?.ToString()==chat)
             return new(HttpStatusCode.Forbidden);
         // Opt-in local contract only. Real v1 ExecuteMessages excludes creation.
