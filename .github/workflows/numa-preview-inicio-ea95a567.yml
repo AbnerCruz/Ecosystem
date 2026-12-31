@@ -158,13 +158,13 @@ jobs:
           export NUGET_PACKAGES="$LAB_ROOT/nuget"
           export ANDROID_USER_HOME="$LAB_ROOT/avd-home"
           mkdir -p "$ANDROID_USER_HOME"
-          dotnet workload install android --skip-manifest-update --verbosity quiet
-          dotnet publish src/Urbe.Android/Urbe.Android.csproj -c Release -p:UrbeChannel= \
-            -p:NumaIdentityPilot=false -p:NumaIdentityRelease=false -p:UrbeEmulatorBuild=false \
-            -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk -p:AndroidPackageFormats=apk \
-            -p:RunAOTCompilation=true -p:AndroidEnableProfiledAot=false \
-            -p:AndroidEnableSGenConcurrent=true -p:EmbedAssembliesIntoApk=true \
-            -p:AndroidUseSharedRuntime=false --output "$LAB_ROOT/out" --verbosity minimal
+          printf '%s\n' '{"sdk":{"version":"10.0.405","rollForward":"disable","allowPrerelease":false}}' > "$PWD/global.json"
+          export DOTNET_ROLL_FORWARD_TO_PRERELEASE=0
+          sdk=$(dotnet --version)
+          echo "Selected .NET SDK $sdk"
+          test "$sdk" = 10.0.405
+          dotnet workload install android
+          dotnet publish src/Urbe.Android/Urbe.Android.csproj -c Release -p:AndroidPackageFormat=apk -p:AndroidCreatePackagePerAbi=false -o "$LAB_ROOT/out"
           mapfile -t packages < <(find "$LAB_ROOT/out" -type f -name '*-Signed.apk')
           test "${#packages[@]}" = 1
           cp -- "${packages[0]}" "$RUNNER_TEMP/preview.apk"
