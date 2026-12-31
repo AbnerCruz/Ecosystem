@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-abihub-primeira-conta",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T21:10:45Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/abihub-primeira-conta-2325314c",
+  "base_commit": "2325314c20673c027bd67946ef4e2925c85b02c0",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/src/Hub.Core/AbiDistribution.cs",
+    "apps/hub/tests/Hub.Tests/PilotEnrollmentTests.cs",
+    "docs/governance/handoffs/HO-20261231-abihub-primeira-conta.json"
+  ],
+  "work_completed": [
+    "Na #1107, com dispensa de G2 para iniciar a implementação e os testes, preparar no AbiHub a verificação da primeira geração de uma edição exclusiva da Conta. A tabela embutida permanece com a única inscrição real do Numa.",
+    "A primeira edição exige a origem de identidade da Conta, certificado exclusivo, opção de aprovação vinculada e ausência de antecessor. A decisão DEC-0079 do Numa continua vinculada ao piso da DEC-0088. A primeira geração exige o código mínimo exato e o digest do catálogo.",
+    "Preservar o perfil vigente, a revisão da autoridade de cada produto e a validação da decisão no carregamento e na instalação. Nenhuma autorização de assinatura, geração de identidade ou troca de canal nesta revisão."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests no SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Compilação Release do Hub.Core e Hub.Tests em árvore parcial da main. Os 394 testes anteriores e três novos passaram, sem avisos ou testes ignorados. As novas verificações usam dados sintéticos e cobrem o isolamento da recuperação, candidatos ambíguos, código e digest inválidos e alterações da identidade."
+    },
+    {
+      "check": "Compatibilidade com o perfil candidato do Numa",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Também passaram os 397 testes em bancada separada combinada com a proposta do catálogo HTTPS do Numa e sua variante dos testes do perfil. O perfil em vigor permanece intacto."
+    }
+  ],
+  "known_issues": [
+    "O ensaio usa um transporte sintético. O destinatário ainda precisa de uma revisão do piloto vinculada à identidade e à primeira geração observada da Mai. Sem APK novo ou comprovação em aparelho."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir o certificado da Mai, o registro específico da decisão do proprietário, a primeira publicação pelo fluxo da VPS e a observação HTTPS. Somente então acrescentar a inscrição à tabela do piloto e ao perfil na revisão coordenada prevista pela arquitetura."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0067-origem-abi.md",
+    "docs/architecture/distribution.md",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/hub-android-query-scope.json",
+    "docs/architecture/hub-android-recovery.json",
+    "docs/governance/decisions.json",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Este registro identifica o escopo e as verificações locais."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A identidade e o consentimento existentes permanecem obrigatórios conforme ADR-0018."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Não concede permissão de assinatura, instalação ou produção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "As provas de bancada permanecem separadas de uma instalação Android."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "distribution"
+    ],
+    "reason": "Elegibilidade local da primeira edição num piloto futuro. A lista de identidades registradas permanece inalterada."
+  }
+}
