@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-abihub-rotulo-numa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T21:14:46Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/abihub-rotulo-numa-2325314c",
+  "base_commit": "2325314c20673c027bd67946ef4e2925c85b02c0",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/instalar-e-abrir.md",
+    "apps/hub/src/Hub.Core/AbiDistribution.cs",
+    "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
+    "docs/governance/handoffs/HO-20261231-abihub-rotulo-numa.json"
+  ],
+  "work_completed": [
+    "No escopo da #1107 com dispensa de G2 para desenvolvimento, apresentar o nome Numa para a oferta direta vinculada à identidade da DEC-0079 após a validação da origem e da autorização. Preservar o ID técnico urbe, o pacote e o fluxo da Mai.",
+    "Conferir o texto da Biblioteca e o nome da seleção de download usada pela confirmação do instalador. Atualizar a documentação das edições de Conta na Biblioteca direta."
+  ],
+  "verification": [
+    {
+      "check": "Hub.Tests Release no SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A asserção da oferta direta reproduziu Urbe em vez de Numa na projeção da geração 1. Com a correção passaram 394 testes da base e 397 na bancada combinada com os candidatos #1338 e #1339, sem avisos nem testes ignorados."
+    }
+  ],
+  "known_issues": [
+    "As verificações foram executadas em árvore parcial com transporte sintético. O piloto já distribuído não se altera até a entrega de uma nova versão Android."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir a apresentação no piloto que incorporar esta revisão e o catálogo direto, mantendo a validação de identidade e a decisão de instalação no Android."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0067-origem-abi.md",
+    "docs/architecture/distribution.md",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/hub-android-query-scope.json",
+    "docs/architecture/hub-android-recovery.json",
+    "docs/governance/decisions.json",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Este registro identifica o escopo e as verificações locais."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A identidade e o consentimento existentes permanecem obrigatórios conforme ADR-0018."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Não concede permissão de assinatura, instalação ou produção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "As provas de bancada permanecem separadas de uma instalação Android."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "distribution"
+    ],
+    "reason": "A alteração apresenta um nome de produto já aprovado na Biblioteca direta. O selo, a configuração de confiança e a distribuição em produção permanecem os mesmos."
+  }
+}
