@@ -6,6 +6,9 @@
   <ItemGroup>
     <!-- Compile the cross-product query limit as data. Never read a remote allowlist. -->
     <EmbeddedResource Include="../../../../docs/architecture/hub-android-query-scope.json" LogicalName="Hub.AndroidQueries.json" />
+    <EmbeddedResource Include="../../../../docs/architecture/hub-android-products.json" LogicalName="Hub.ApprovedProducts.json" />
+    <EmbeddedResource Include="../../../../docs/architecture/hub-android-recovery.json" LogicalName="Hub.Recovery.json" />
+    <InternalsVisibleTo Include="Hub.Tests" />
     <PackageReference Include="Markdig" Version="1.4.0" />
   </ItemGroup>
 </Project>

@@ -122,6 +122,11 @@ public static class InstallationPolicy
             return Denied("APK não pertence ao Product/canal aprovado.");
         if (candidate is null || !TrustedPackage(trust, candidate))
             return Denied("Identidade, versão ou assinatura do APK não corresponde à aprovação.");
+        if (AbiDistribution.Interrupted(candidate.PackageId, candidate.VersionCode))
+            return Denied("Emissão sem autorização de instalação. Escolha uma versão publicada.");
+        if (choice.Asset.Route is { } route && (trust != route.Pin || candidate.VersionCode != choice.Asset.DirectCode ||
+            choice.Tag != trust.TagPrefix + candidate.VersionName))
+            return Denied("APK não corresponde à identidade e à versão do catálogo atual.");
         if (AccountEdition.For(trust.ProductId) is { } edition &&
             (string.IsNullOrEmpty(candidate.VersionName) || choice.Tag != edition.Prefix + candidate.VersionName))
             return Denied("Versão do APK diferente da versão publicada.");

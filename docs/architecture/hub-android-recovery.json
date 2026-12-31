@@ -1,0 +1,12 @@
+[
+  {
+    "Decision": "DEC-0088",
+    "PackageId": "com.abicruz.numa",
+    "PriorCode": 2000086,
+    "PriorVersion": "2.0.2",
+    "PriorSize": 49494643,
+    "PriorSha256": "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe",
+    "NextCode": 2000089,
+    "NextVersion": "2.0.3"
+  }
+]

@@ -22,6 +22,11 @@ public sealed record BranchInfo(string Name);
 /// <summary>Metadados informados pelo canal. SHA-256 informado não significa que os bytes foram baixados/verificados.</summary>
 public sealed record ReleaseAssetInfo(string Name, string Url, long Size, string? Sha256)
 {
+    public long? DirectCode { get; init; }
+    public long? DirectGeneration { get; init; }
+    // Never serialize the authority or HTTP client. Recreate only from verified live metadata.
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal AbiRoute? Route { get; init; }
     public bool IsAndroidApk => Name?.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) == true;
 }
 

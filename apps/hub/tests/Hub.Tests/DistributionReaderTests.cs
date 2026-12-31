@@ -63,6 +63,17 @@ public class DistributionReaderTests
     }
 
     [Fact]
+    public void GitHubWindowsChannelCannotReplaceAbiAndroid()
+    {
+        var d = Read("""
+        {"status":"current","entries":[{"component":"alpha","channels":[
+          {"kind":"abi-android-https","role":"primary","artifacts":["android-apk"]},
+          {"kind":"github-release","role":"primary","locationFrom":"ecosystem.repository","artifacts":["windows-installer"]}]}]}
+        """);
+        Assert.Equal(Availability.NotAvailable, d.Availability);
+    }
+
+    [Fact]
     public void AmbiguousPrimaryChannelsAreNotChosenArbitrarily()
     {
         var d = Read("""

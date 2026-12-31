@@ -16,7 +16,12 @@ namespace HubApp;
 public sealed partial class MainActivity : Activity
 {
     // Ponto de partida do app: o repositório do Ecosystem é a única coisa que o Hub não descobre sozinho (HubOptions).
-    static readonly HubOptions Options = new(new RepositoryRef("AbnerCruz", "Ecosystem"));
+    static readonly HubOptions Options = new(new RepositoryRef("AbnerCruz", "Ecosystem"))
+    {
+#if HUB_PILOT_APP_LINK
+        Distribution = AbiDistribution.Pilot()
+#endif
+    };
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     ScreenRenderer? _renderer;
@@ -29,6 +34,7 @@ public sealed partial class MainActivity : Activity
     bool _refreshing;
     bool _destroyed;
     bool _startupFailed;
+    long _lastDirectRefresh;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -159,6 +165,7 @@ public sealed partial class MainActivity : Activity
         UnobserveDownloads();
         HubInstaller.Changed -= InstallationChanged;
         _prepareInstall?.Cancel();
+        _checkingDownload?.Cancel();
         _installConfirmation?.Dismiss();
         _releaseNotes?.Dismiss();
         _tools?.Dismiss();
@@ -179,6 +186,11 @@ public sealed partial class MainActivity : Activity
             RenderLibrary();
             _releaseNotes?.Refresh(_snapshot, _refreshing);
             PromptPendingIpcPairing();
+            if (Options.Distribution is not null && _load is null && _checkingDownload is null &&
+                System.Environment.TickCount64 - _lastDirectRefresh >= TimeSpan.FromMinutes(15).TotalMilliseconds &&
+                !HubDownloads.Session.Status.Active && !HubInstaller.Preparing && !HubInstaller.HasOperation(this) &&
+                !_checkingInstall && _installConfirmation is null && _awaitingNotificationPermission is null)
+                Refresh();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         { HandleStartupFailure(error); }
@@ -196,6 +208,7 @@ public sealed partial class MainActivity : Activity
         if (_startupFailed || _destroyed) return;
         var cacheOnly = HubDownloads.Session.Status.Active;
         if (cacheOnly && !initial) return;
+        if (!cacheOnly && Options.Distribution is not null) _lastDirectRefresh = System.Environment.TickCount64;
         _load?.Cancel();
         // Uma atualização anterior pode terminar depois da nova. Só a atualização
         // ainda ativa pode reabilitar controles ou publicar resultados.
@@ -227,7 +240,7 @@ public sealed partial class MainActivity : Activity
 
             // Resolva o caminho na UI. A leitura em segundo plano não acessa a Activity.
             var cachePath = FilesDir?.AbsolutePath is { } dir
-                ? System.IO.Path.Combine(dir, "hub-snapshot.json") : null;
+                ? System.IO.Path.Combine(dir, Options.Distribution is null ? "hub-snapshot.json" : "hub-abi-snapshot.json") : null;
             var (fresh, choice) = await SnapshotPolicy.LoadLibraryAsync(
                 () => cachePath is null ? null : File.ReadAllText(cachePath),
                 cacheOnly ? null : token => new HubLoader(Http, Options).LoadLibraryAsync(token, VisiblePackages),

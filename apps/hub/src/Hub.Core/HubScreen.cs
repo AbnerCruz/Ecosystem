@@ -64,7 +64,14 @@ public static class HubScreenBuilder
             if (snapshot.MigrationReleaseChannels?.GetValueOrDefault(id)?.Value is { } previous)
                 detail += $"\nCanal anterior para migração: {previous.TagPrefix}. Preserve a instalação anterior e seus dados.";
             if (installed?.Invoke(id) is { } local)
+            {
                 detail += "\n" + local.StatusText;
+                if (!loading && !snapshot.Stale && history.State == ReleaseHistoryState.Loaded &&
+                    local is { State: InstalledObservationState.Verified, VersionCode: > 0 } &&
+                    history.Releases is [var current] && current.Release.Artifacts is [{ Route: not null, DirectCode: { } code }] &&
+                    code > local.VersionCode)
+                    detail += " Atualização disponível.";
+            }
             return new ScreenLine(product.Name.Value ?? id, detail, id);
         }).ToList();
 

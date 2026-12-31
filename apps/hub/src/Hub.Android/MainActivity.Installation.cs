@@ -55,10 +55,13 @@ public sealed partial class MainActivity
         // Consulta isolada: um refresh cancelado não pode publicar aprovações
         // parciais nem sobrescrever o resultado de uma requisição posterior.
         var source = new RepositoryFileSource(Http, Options.Repository, Options.Branch, Options.Token);
-        var catalog = await source.ReadTextAsync("docs/architecture/hub-android-products.json", ct);
+        var catalog = Options.Distribution is null
+            ? await source.ReadTextAsync("docs/architecture/hub-android-products.json", ct)
+            : Datum<string>.Missing("Abi");
         var approvals = new Dictionary<string, AndroidProductTrust>();
         // Metadata alone never expands Android visibility. Fetch decisions/current channel only for eligible products.
-        var ids = InstallationPolicy.VisibleProductIds(catalog, VisiblePackages);
+        var ids = Options.Distribution is null ? InstallationPolicy.VisibleProductIds(catalog, VisiblePackages)
+            : choices.Where(c => !c.Stale).Select(c => c.ProductId).ToHashSet(StringComparer.Ordinal);
         foreach (var choice in choices.Where(x => ids.Contains(x.ProductId)).DistinctBy(x => x.ProductId).Take(8))
         {
             ct.ThrowIfCancellationRequested();
@@ -67,7 +70,7 @@ public sealed partial class MainActivity
             catch (Exception) { /* no permission fallback or cached approval */ }
         }
         IReadOnlyDictionary<string, LibraryInstallationBinding> library = new Dictionary<string, LibraryInstallationBinding>();
-        if (fresh is { Stale: false, DistributionProfileUnavailable: false }
+        if (Options.Distribution is null && fresh is { Stale: false, DistributionProfileUnavailable: false }
             && ids.Any(id => !LibraryInstallationBinding.HasEligibleArtifact(id, choices)))
         {
             try
@@ -83,7 +86,7 @@ public sealed partial class MainActivity
         ClearInstallationTrust();
         foreach (var (productId, approved) in approvals) _approvedPackages[productId] = approved;
         _libraryInstallations = library;
-        UpdateInstallationControls();
+        UpdateDownloadControls();
         RenderLibrary();
     }
 
@@ -108,7 +111,7 @@ public sealed partial class MainActivity
         var choice = SelectedArtifact();
         var trust = choice is null ? null : _approvedPackages.GetValueOrDefault(choice.ProductId);
         var transfer = HubDownloads.Session.Status;
-        var busy = _installConfirmation is not null || _checkingInstall || HubInstaller.Preparing || HubInstaller.HasOperation(this);
+        var busy = _checkingDownload is not null || _installConfirmation is not null || _checkingInstall || HubInstaller.Preparing || HubInstaller.HasOperation(this);
         var downloadMatches = transfer is { Choice: not null, Result.State: ArtifactDownloadState.Verified } && transfer.Choice == choice;
         AndroidPackageEvidence? installed = null;
         bool installedUnavailable = false;

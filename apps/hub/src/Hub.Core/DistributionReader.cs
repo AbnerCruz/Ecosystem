@@ -77,6 +77,8 @@ public static class DistributionReader
             if (Str(entry, "availability") == "unavailable") return Datum<ReleaseChannel>.Missing(source, "Product não distribuído neste perfil");
             if (!entry.TryGetProperty("channels", out var channels) || channels.ValueKind != JsonValueKind.Array)
                 return Datum<ReleaseChannel>.Missing(source, "canal de releases não declarado");
+            if (channels.EnumerateArray().Any(c => c.ValueKind == JsonValueKind.Object && Str(c, "kind") == "abi-android-https"))
+                return Datum<ReleaseChannel>.Missing(source, "canal Android disponível somente pelo catálogo da Abi");
             var releases = channels.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.Object
                 && Str(c, "kind") == "github-release" && Str(c, "role") == "primary").ToList();
             if (releases.Count != 1) return Datum<ReleaseChannel>.Missing(source,
