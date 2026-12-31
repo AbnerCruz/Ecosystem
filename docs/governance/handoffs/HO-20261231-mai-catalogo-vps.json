@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-mai-catalogo-vps",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T21:13:02Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-catalogo-vps-2325314c",
+  "base_commit": "2325314c20673c027bd67946ef4e2925c85b02c0",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/governance/handoffs/HO-20261231-mai-catalogo-vps.json",
+    "tools/mai-distribution/REVIEW.md",
+    "tools/mai-distribution/first_channel.py",
+    "tools/mai-distribution/test_first_channel.py"
+  ],
+  "work_completed": [
+    "No escopo autorizado da #1107 com dispensa de G2 para desenvolvimento, substituir no comparador da primeira distribuição a exigência de release do GitHub pela conferência exclusiva da geração 1 no endereço oficial da Abi.",
+    "Conferir a decisão de identidade e seu vínculo ao certificado, o código, a origem e os bytes da edição. Exigir o catálogo idêntico antes e depois da leitura e inspeção do APK. Preservar os demais canais e recusar qualquer alteração conjunta dos outros produtos."
+  ],
+  "verification": [
+    {
+      "check": "Primeira inclusão do catálogo da Mai",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Os cinco casos do comparador passaram com o perfil atual e a proposta de migração do Numa. Foram simuladas a leitura oficial, a autoridade e a inspeção Android. A elegibilidade da geração 1 sintética também passou no controle e na testemunha local da VPS."
+    }
+  ],
+  "known_issues": [
+    "O comparador isolado exige adaptadores de leitura independentes. Nenhuma inscrição real, APK ou instância de Mensagens foi criada."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Aplicar a conferência ao primeiro APK autorizado da Mai e à decisão correspondente. Registrar somente a observação real do catálogo antes de coordenar o vínculo com o AbiHub e o perfil."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0067-origem-abi.md",
+    "docs/architecture/distribution.md",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/hub-android-query-scope.json",
+    "docs/architecture/hub-android-recovery.json",
+    "docs/governance/decisions.json",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Este registro identifica o escopo e as verificações locais."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A identidade e o consentimento existentes permanecem obrigatórios conforme ADR-0018."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Não concede permissão de assinatura, instalação ou produção."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "As provas de bancada permanecem separadas de uma instalação Android."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "distribution"
+    ],
+    "reason": "A proposta muda a validação isolada de entrada da primeira edição. Não contém uma autorização de publicação."
+  }
+}
