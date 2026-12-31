@@ -1,0 +1,208 @@
+name: Abi · ensaio de recepção do Numa na Biblioteca
+on:
+  push:
+    branches: ['diagnostics/abi-biblioteca-candidata']
+    paths: ['.github/workflows/abi-biblioteca-candidata.yml']
+permissions:
+  contents: read
+jobs:
+  read-only:
+    if: github.repository_id == '1398477796' && github.actor_id == '64279184' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: client
+          ref: ea95a56786281840a3f36460646ae67b7b8f4bca
+          persist-credentials: false
+          sparse-checkout: |
+            apps/hub/src/Hub.Core
+            docs/distribution
+            docs/architecture
+            docs/governance
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: candidate
+          ref: 2f639c5635cdcc705d1e6c718be580cb1451a349
+          persist-credentials: false
+          sparse-checkout: |
+            docs/distribution
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.405'
+      - name: Comparar a Biblioteca da main com o perfil proposto apenas em memória
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git -C client rev-parse HEAD)" = ea95a56786281840a3f36460646ae67b7b8f4bca
+          test "$(git -C candidate rev-parse HEAD)" = 2f639c5635cdcc705d1e6c718be580cb1451a349
+          echo '{"sdk":{"version":"10.0.405","rollForward":"disable"}}' > global.json
+          test "$(dotnet --version)" = 10.0.405
+          mkdir proof
+          cat > proof/Proof.csproj <<'PROJECT'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <AssemblyName>Hub.Tests</AssemblyName>
+              <TargetFramework>net10.0</TargetFramework>
+              <Nullable>enable</Nullable>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            </PropertyGroup>
+            <ItemGroup>
+              <ProjectReference Include="../client/apps/hub/src/Hub.Core/Hub.Core.csproj" />
+            </ItemGroup>
+          </Project>
+          PROJECT
+          cat > proof/Program.cs <<'CSHARP'
+          using Hub.Core;
+          using System.Net;
+          using System.Security.Cryptography;
+          using System.Text;
+          using System.Text.Json;
+          using System.Text.Json.Nodes;
+
+          static class Program
+          {
+              const string Root = "https://abicruz.com.br/abi/";
+              const string Index = Root + "control/current/index.json";
+              const string Catalog = Root + "urbe/current/catalog.json";
+              const string ApkSha = "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe";
+              const string ApkUrl = Root + "urbe/current/" + ApkSha + ".apk";
+              const string Certificate = "043ecc64a4b8a71f60dab70392c8f49c236dc6a2f2111e0d26afc221e1c94a2e";
+              const string Source = "ea95a56786281840a3f36460646ae67b7b8f4bca";
+              const string Proposal = "2f639c5635cdcc705d1e6c718be580cb1451a349";
+              static void Require(bool ok, string check)
+              {
+                  if (!ok) throw new InvalidDataException(check);
+              }
+              static string Sha(byte[] raw) => Convert.ToHexStringLower(SHA256.HashData(raw));
+              static readonly string[] Names = ["ecosystem.json", "docs/distribution/current.profile.json",
+                  "docs/distribution/automatic-releases.json", "docs/architecture/hub-android-products.json",
+                  "docs/governance/decisions.json"];
+              static byte[] Project(byte[] original)
+              {
+                  var doc = JsonNode.Parse(original)!.AsObject();
+                  Require(doc["commit"]!.GetValue<string>() == Source && doc.Count == 5, "public commit");
+                  var docs = doc["files"]!.AsObject();
+                  Require(docs.Count == Names.Length, "control keys");
+                  foreach (var path in Names)
+                  {
+                      var text = docs[path]!.GetValue<string>();
+                      Require(File.ReadAllBytes("client/" + path).SequenceEqual(Encoding.UTF8.GetBytes(text)), path);
+                  }
+                  // Only these two data files come from PR 1338. No PR code is built or executed.
+                  foreach (var path in Names.Take(2))
+                  {
+                      var bytes = File.ReadAllBytes("candidate/" + path);
+                      var expected = path == Names[0] ? "68f17515ebedec94baa6fc3365cadb13b12cebeb69927fae2afe7fa93d4a4c82"
+                          : "c19bbdbfdbfdb536e23e235ac2547a4a1a866d7957ac4087badda2bfd295bb5a";
+                      Require(Sha(bytes) == expected, "candidate bytes " + path);
+                      docs[path] = Encoding.UTF8.GetString(bytes);
+                  }
+                  doc["commit"] = Proposal;
+                  return JsonSerializer.SerializeToUtf8Bytes(doc);
+              }
+
+              sealed class Reads(bool simulateProfile) : DelegatingHandler(new HttpClientHandler {
+                  UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.None })
+              {
+                  public List<string> Seen { get; } = [];
+                  public string? Baseline;
+                  protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+                  {
+                      var url = req.RequestUri!.AbsoluteUri;
+                      Seen.Add(url);
+                      Require(req.Method == HttpMethod.Get && req.Content is null && req.Headers.Authorization is null &&
+                          req.Headers.ProxyAuthorization is null && !req.Headers.Contains("Cookie") &&
+                          (url == Index || (simulateProfile && url is Catalog or ApkUrl)), "unexpected request");
+                      var result = await base.SendAsync(req, ct);
+                      if (url != Index) return result;
+                      Require(result.StatusCode == HttpStatusCode.OK && AbiDistribution.DirectResponse(result, Index, "application/json")
+                          && result.Content.Headers.ContentLength <= 1048576, "live index headers");
+                      await result.Content.LoadIntoBufferAsync(1048576, ct);
+                      var raw = await result.Content.ReadAsByteArrayAsync(ct);
+                      Require(raw.Length == result.Content.Headers.ContentLength, "live index length");
+                      Baseline ??= Sha(raw);
+                      Require(Sha(raw) == Baseline, "index changed");
+                      var projected = Project(raw);
+                      if (!simulateProfile) return result;
+                      result.Dispose();
+                      var test = new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = req, Content = new ByteArrayContent(projected) };
+                      test.Content.Headers.ContentType = new("application/json");
+                      test.Headers.CacheControl = new() { NoStore = true };
+                      return test;
+                  }
+              }
+
+              static HubLoader Loader(HttpClient client) => new(client,
+                  new HubOptions(RepositoryRef.TryParse("https://github.com/AbnerCruz/Ecosystem")!)
+                  { Distribution = new AbiDistribution(client, AbiDistribution.PilotEnrollments()) });
+
+              static async Task Main(string[] args)
+              {
+                  using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+                  var ct = deadline.Token;
+                  var visible = AndroidQueries.AppLink;
+                  using var live = new Reads(false);
+                  using var current = new HttpClient(live);
+                  var snapshot = await Loader(current).LoadLibraryAsync(ct, visible);
+                  Require(!snapshot.DistributionProfileUnavailable && !snapshot.Stale &&
+                      ArtifactCatalog.Choices(snapshot).Count == 0 && live.Seen.SequenceEqual([Index]) &&
+                      live.Baseline is not null, "current public profile");
+                  Console.WriteLine("PASS production control only, zero downloadable APKs in Hub.Core pilot 12. Index " + live.Baseline);
+
+                  using var test = new Reads(true) { Baseline = live.Baseline };
+                  using var client = new HttpClient(test) { Timeout = Timeout.InfiniteTimeSpan };
+                  var loader = Loader(client);
+                  var preview = await loader.LoadLibraryAsync(ct, visible);
+                  var list = ArtifactCatalog.Choices(preview);
+                  var item = list.Single();
+                  Require(!preview.Stale && !preview.DistributionProfileUnavailable && item.ProductId == "urbe" &&
+                      item.ProductName == "Numa" && item.Tag == "urbe-account-v2.0.2" && item.Asset.DirectCode == 2000086 &&
+                      item.Asset.Url == ApkUrl && item.Asset.Sha256 == ApkSha && item.Asset.Size == 49494643 &&
+                      item.Asset.DirectGeneration == 1 && ArtifactCatalog.DirectPosition(list, item) == 1 &&
+                      preview.Products.All(x => x.Id != "institution"), "only Numa");
+                  var screen = HubScreenBuilder.BuildLibrary(preview).Sections.Single().Lines.Single(x => x.ProductId == item.ProductId);
+                  Require(screen.Text == "Numa" && screen.Detail!.Contains("2.0.2"), "library title and version");
+                  var pin = await loader.LoadInstallationTrustAsync(item, visible, ct);
+                  Require(pin is { PackageId: "com.abicruz.numa", PublicDevelopmentKey: false, ApprovalDecision: "DEC-0079" } &&
+                      InstallationPolicy.NormalizeFingerprint(pin.CertificateSha256).ToLowerInvariant() == Certificate, "pinned identity");
+                  Require(ArtifactCatalog.CanQueueDirect(item, item, pin, pin), "selected offer");
+                  Console.WriteLine("PASS test projection of PR 1338. Numa 2.0.2 offered, Mai absent. Live catalog and certificate pinned.");
+                  var result = await new ArtifactDownloader(client, args.Single()).DownloadAsync(item, ct: ct);
+                  Require(result.State == ArtifactDownloadState.Verified && result.Bytes == 49494643 && result.Sha256 == ApkSha,
+                      "download " + result.Error);
+                  using (var input = File.OpenRead(result.LocalPath!))
+                      await InstallationPolicy.CopyVerifiedAsync(input, Stream.Null, 49494643, ApkSha, ct);
+                  var rechecked = await loader.LoadInstallationTrustAsync(item, visible, ct);
+                  Require(ArtifactCatalog.CanQueueDirect(item, item, pin, rechecked), "post-download trust");
+                  var package = new AndroidPackageEvidence("com.abicruz.numa", 2000086, "2.0.2", [Certificate]);
+                  Require(InstallationPolicy.Evaluate(rechecked,item,package,null,true).Allowed &&
+                      !InstallationPolicy.Evaluate(rechecked,item,package,null,false).Allowed &&
+                      !InstallationPolicy.Evaluate(rechecked,item,package,package,true).Allowed, "consent and no downgrade");
+                  Require(test.Seen.SequenceEqual([Index,Catalog,Index,Catalog,ApkUrl,Index,Catalog]), "read steps");
+                  Console.WriteLine("PASS public APK via ArtifactDownloader and recheck through InstallationPolicy. No installation or publication.");
+              }
+          }
+          CSHARP
+          dotnet build proof -c Release --disable-build-servers -p:HubIdentityPilot=true
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+          dotnet proof/bin/Release/net10.0/Hub.Tests.dll "$tmp"
+          apk="$tmp/hub-verified.apk"
+          echo "2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe  $apk" | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0' >/dev/null; fi
+          "$bt/apksigner" verify --verbose --print-certs "$apk" > "$tmp/verification"
+          grep -Fx 'Number of signers: 1' "$tmp/verification"
+          test "$(grep -ci 'certificate SHA-256 digest:' "$tmp/verification")" = 1
+          grep -iF 'certificate SHA-256 digest: 043ecc64a4b8a71f60dab70392c8f49c236dc6a2f2111e0d26afc221e1c94a2e' "$tmp/verification"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$tmp/verification"
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' "$tmp/verification"
+          "$bt/zipalign" -c -P 16 4 "$apk"
+          "$bt/aapt2" dump badging "$apk" > "$tmp/badging"
+          grep -F "package: name='com.abicruz.numa' versionCode='2000086' versionName='2.0.2'" "$tmp/badging"
+          echo 'PASS independent verification of public Numa 2.0.2 via Android Build Tools 37'
