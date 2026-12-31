@@ -231,7 +231,7 @@ public sealed class AbiDistribution
                     sourcePrefix != (pin.MigrationTagPrefix ?? pin.TagPrefix) ||
                     prefixes.Any(p => p.Key != id && (p.Value.StartsWith(pin.TagPrefix, StringComparison.Ordinal) ||
                         pin.TagPrefix.StartsWith(p.Value, StringComparison.Ordinal))) ||
-                    !HasAndroidChannel(profile.RootElement, registry.RootElement, id, route.Enrollment)) continue;
+                    !HasAndroidChannel(profile.RootElement, registry.RootElement, id, route)) continue;
 
                 var channel = new ReleaseChannel(repo, route.Index, pin.TagPrefix);
                 var edition = AccountEdition.For(id);
@@ -268,8 +268,11 @@ public sealed class AbiDistribution
 
     // During migration the public repository still names the legacy technical source.
     // The reviewed transport is fixed in the signed pilot. Profile entries never supply URLs.
-    static bool HasAndroidChannel(JsonElement profile, JsonElement registry, string id, string? enrollment)
+    static bool HasAndroidChannel(JsonElement profile, JsonElement registry, string id, AbiRoute? route)
     {
+        // Routes are built from identities and enrollment digests embedded in the signed pilot.
+        if (route is not null && route.Pin.ProductId != id) return false;
+        var enrollment = route?.Enrollment;
         var entry = profile.GetProperty("entries").EnumerateArray().SingleOrDefault(e => Text(e, "component") == id);
         if (entry.ValueKind != JsonValueKind.Object || Text(entry, "availability") != "bundled" ||
             Text(entry, "visibility") != "public") return false;
@@ -279,7 +282,7 @@ public sealed class AbiDistribution
         if (Text(channel, "kind") == "github-release")
             return enrollment is null && AccountEdition.For(id) is null && Text(channel, "locationFrom") == "ecosystem.repository"
                 && !channel.TryGetProperty("enrollmentSha256", out _);
-        return id is "urbe" or "institution" && enrollment is not null &&
+        return enrollment is not null && Digest(enrollment) &&
             registry.TryGetProperty("ecosystem", out var root) && Text(root, "abiAndroidOrigin") == Base &&
             Text(entry, "distribution") == "first-party" && channel.EnumerateObject().Count() == 7 &&
             Text(channel, "kind") == "abi-android-https" && Text(channel, "id") == id + "-abi-android" &&

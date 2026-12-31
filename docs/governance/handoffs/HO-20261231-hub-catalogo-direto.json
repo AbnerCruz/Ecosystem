@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261231-hub-catalogo-direto",
   "category": "HANDOFF",
-  "timestamp": "2026-12-31T04:01:03Z",
+  "timestamp": "2026-12-31T04:04:09Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -65,6 +65,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "393 testes no executável Hub.Tests em .NET 10, incluindo as provas da primeira geração, da origem, do perfil legado e da continuidade. O workflow do Hub confere byte a byte com o de #1331."
+    },
+    {
+      "check": "Regressão do CI de consistência",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "393 testes passaram com o novo vínculo genérico entre a identidade incorporada e o digest de entrada. Não há identificadores literais de outros produtos no leitor."
     }
   ],
   "known_issues": [
