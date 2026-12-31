@@ -88,12 +88,9 @@ jobs:
       - name: Compilar APK
         if: steps.present.outputs.yes == 'true'
         working-directory: apps/institution/src/Institution.Android
-        run: dotnet build -c Release
-      - uses: actions/upload-artifact@v4
-        if: steps.present.outputs.yes == 'true'
-        with:
-          name: institution-apk-beta
-          path: apps/institution/src/Institution.Android/bin/Release/net10.0-android/*-Signed.apk
+        run: |
+          dotnet build -c Release
+          test -s bin/Release/net10.0-android/io.ecosystem.institution-Signed.apk
       # Separate from the legacy package above. No Android packaging or upload for Mai.
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         if: steps.present.outputs.yes == 'true'
