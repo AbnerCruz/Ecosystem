@@ -1,4 +1,4 @@
-"""Two one-use encrypted responses. Only the second job may write."""
+"""Two one-use encrypted responses. Neither job publishes the signed APK."""
 from contextlib import contextmanager
 import hashlib
 import json
@@ -39,7 +39,9 @@ def admitted(env, token, report):
     require(r["id"]==rid and r["display_title"].split()[1]==env["COORDINATOR"] and env["GITHUB_ACTOR_ID"]==str(a.BOT),"wrong receiver")
     if report is not None:
         a.owner(api,rid,i)
-    return i,fields,a.policy(i,fields,rid,report)
+    policy = a.policy(i,fields,rid,report)
+    require(promotion.channel(get,i) is True, "official predecessor changed")
+    return i,fields,policy
 
 
 def verify_artifact(cfg, apk, r, fields, previous):
@@ -106,23 +108,25 @@ def run(phase,env):
             require(admitted(env,token,report)==(i,fields,policy),"revoked")
     if not publish:
         guard()
-        result=dict(evidence=evidence,receipt_sha256=n.seal(r),validation=digest)
+        result=dict(evidence=evidence,receipt_sha256=n.seal(r),validation=digest,signed_size=r["signed_size"])
         target=a.policy(i,fields,rid,result)
         n.record(work/"report.json",result)
         with open(env["GITHUB_STEP_SUMMARY"],"a") as out:
             print("### Numa Conta Abi · solicitação de publicação\n\nDEC-0084 · APK verificado. Prova em dispositivo, SAF e Sync offline pendente.\n\n```json",file=out)
             print(json.dumps(dict(run=rid,attempt=1,environment=a.ENV,definition=env["DEFINITION"],
                   candidate=fields,previous=i["previous"],proof=result,expires=i["expires"],
-                  publication=n.seal(target)),indent=2),file=out)
+                  origin=target["origin"],generation=target["generation"],decision=n.seal(target)),indent=2),file=out)
             print("```",file=out)
         with open(env["GITHUB_OUTPUT"],"a") as out:
             print("report="+a.canonical(result).decode(),file=out)
             print("signed="+r["signed_sha256"],file=out)
         return
     require(report["evidence"] == evidence and report["receipt_sha256"] == n.seal(r), "artifact changed")
-    guard()
-    result=promotion.reconcile(promotion.GitHub(token),policy,i["previous"],r,apk,evidence,guard)
-    print(json.dumps({k:result[k] for k in ("state","tag","release","asset","source","signed_sha256")}))
+    with stage(env,"FINAL_PROOF"):
+        result=promotion.reconcile(i,policy,r,apk,evidence,ticket,report,guard)
+        with open(env["GITHUB_OUTPUT"],"a") as out:
+            print("seal="+n.seal(result),file=out)
+        print(a.canonical(result).decode())
 
 
 if __name__=="__main__":

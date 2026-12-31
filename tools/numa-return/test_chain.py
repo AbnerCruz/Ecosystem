@@ -34,7 +34,7 @@ class Chain(unittest.TestCase):
             value = {"workflow_run_id":rid}
         elif path == "/releases?per_page=100&page=1":
             value = self.releases
-        elif path == "/git/matching-refs/tags/"+self.tag:
+        elif path == "/git/matching-refs/tags/"+n.PREFIX:
             value = self.refs
         else:
             value = self.f.get(path)
@@ -54,6 +54,7 @@ class Chain(unittest.TestCase):
                        DEFINITION="fixture", ENVIRONMENT_ID=str(a.ENV_ID), RUNNER_TEMP=tmp, GITHUB_OUTPUT=str(out))
             with patch.dict(os.environ,env), patch.object(n.pull.CLIENT,"open",self.response), \
                     patch.object(n.sign,"digest",return_value="fixture"), \
+                    patch.object(dispatch.promotion,"predecessor"), \
                     patch.object(Path,"read_bytes",return_value=a.canonical(f.i)):
                 dispatch.main()
             if out.exists():
@@ -76,7 +77,7 @@ class Chain(unittest.TestCase):
         f.rows[a.PROMOTE] = self.promote
         _,fields,read = f.admit()
         self.assertFalse(read["allow_publication"])
-        proof = dict(receipt_sha256="7"*64,validation=n.seal(read),
+        proof = dict(signed_size=123,receipt_sha256="7"*64,validation=n.seal(read),
                      evidence=a.artifact(fields,f.previous,"8"*64,"a"*64))
         with self.assertRaises(ValueError):
             f.admit(proof)
@@ -97,8 +98,10 @@ class Chain(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_once(5,9)
         self.releases[-1]["draft"]=False
-        self.run_once(5,9)
-        self.run_once(5,None)
+        self.refs.clear()
+        for origin in (9,None):
+            with self.assertRaises(ValueError):
+                self.run_once(5,origin)
         self.assertFalse(self.calls)
 
     def test_reject_wrong_event_or_failed_build(self):

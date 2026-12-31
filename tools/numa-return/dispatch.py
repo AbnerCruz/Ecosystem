@@ -27,7 +27,7 @@ def active_parent(api,sha,run,trigger):
     raise ValueError("parent not active")
 
 
-def plan(get,sha,run,admission,lookup,trigger):
+def plan(get,sha,run,admission,channel,trigger):
     api = lambda p: get("/actions/"+p)
     upstream = active_parent(api,sha,run,trigger)
     i = a.source(get,sha)
@@ -45,10 +45,8 @@ def plan(get,sha,run,admission,lookup,trigger):
                          for name in a.CHECKS):
             return None
     a.checks(api,sha)
-    release, target = lookup(n.PREFIX+i["versionName"],i["previous"])
-    if release and not release["draft"] and target == sha:
-        return None
-    require(release is None and target is None, "release or tag collision")
+    require(channel(i, not builds) is True, "origin not verified")
+    require(i["expires"] > n.time.time(), "intent expired during origin check")
     if not builds:
         require(not from_build, "missing triggering build")
         return a.BUILD, dict(inputs,source_sha=sha,identity_sha256=n.IDENTITY,sync_sha256=n.SYNC,
@@ -72,7 +70,7 @@ def main():
     require(os.environ["DEFINITION"] == n.sign.digest(Path("../../.github/workflows/"+a.PROMOTE))
             and os.environ["ENVIRONMENT_ID"]==str(i["environment_id"]),"not admitted")
     selection = plan(get,sha,int(os.environ["GITHUB_RUN_ID"]),n.seal(i),
-                     promotion.GitHub(token).lookup,os.environ["COMPLETED_RUN"])
+                     lambda intent,full:promotion.channel(get,intent,full),os.environ["COMPLETED_RUN"])
     if not selection:
         return
     name,inputs = selection

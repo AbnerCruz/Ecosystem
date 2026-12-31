@@ -24,22 +24,29 @@ class Reissue(unittest.TestCase):
         parent=f.api["/actions/runs/5"]
         with patch.dict(parent,status="in_progress",conclusion=None), patch.dict(f.rows):
             del f.rows[a.BUILD], f.rows[a.PROMOTE]
-            name,args=dispatch.plan(f.get,f.sha,5,f.digest,lambda *_:(None,None),"9")
+            name,args=dispatch.plan(f.get,f.sha,5,f.digest,lambda *_:True,"9")
             self.assertEqual((name,args["version_code"]),(a.BUILD,"2000089"))
         _,fields,read=f.admit()
         self.assertFalse(read["allow_publication"])
-        report=dict(receipt_sha256="7"*64,validation=n.seal(read),
+        report=dict(signed_size=123,receipt_sha256="7"*64,validation=n.seal(read),
                     evidence=a.artifact(fields,f.previous,"8"*64,"a"*64))
         with self.assertRaises(ValueError):
             f.admit(report)
         f.api["/actions/runs/8/approvals"]=[f.review]
-        self.assertTrue(f.admit(report)[2]["allow_publication"])
+        policy=f.admit(report)[2]
+        self.assertTrue(policy["allow_publication"])
+        self.assertEqual((policy["mode"],policy["origin"],policy["previous_generation"],
+                          policy["generation"],policy["signed_size"]),
+                         ("numa-direct-v1","https://abicruz.com.br/abi/urbe/current/",1,2,123))
+        for bad in (True,0,128*1024*1024+1):
+            with self.assertRaises(ValueError): f.admit(dict(report,signed_size=bad))
         with patch.dict(report,validation="0"*64), self.assertRaises(ValueError):
             f.admit(report)
 
     def test_no_other_gap_or_replay(self):
         f=self.f
-        for delta in (dict(versionCode="2000087"),dict(versionCode="2000088"),dict(versionCode="2000090"),
+        for delta in (dict(previous_generation=True),dict(previous_generation=0),dict(previous_generation=2),
+                      dict(versionCode="2000087"),dict(versionCode="2000088"),dict(versionCode="2000090"),
                       dict(base=a.LAST_SOURCE),
                       dict(base=a.OLD_SOURCE),dict(versionName="2.0.4"),
                       dict(previous=dict(f.previous,signed_sha256="0"*64)),

@@ -18,6 +18,8 @@ PROMOTE = "numa-account-promote.yml"
 NEXT = "docs/distribution/numa-next.json"
 REPO = "/repos/" + n.pull.SOURCE_REPO
 MODE = "numa-delegated-build-v1"
+ORIGIN = "https://abicruz.com.br/abi/urbe/current/"
+DIRECT = "numa-direct-v1"
 require = n.require
 
 
@@ -66,8 +68,17 @@ def recovery_identity(i, transfer):
             "recovery identity or reused recipient")
 
 
+def generation(i):
+    # New intents only. Never rewrite historical receipts or interrupted requests.
+    previous = i.get("previous_generation")
+    require(type(previous) is int and 0 < previous < 2**63-1
+            and (i["previous"]["versionCode"] != "2000086" or previous == 1),
+            "invalid predecessor generation")
+    return previous + 1
+
+
 def intent(i, prior):
-    require(set(i) == {"base","versionCode","versionName","previous","expires","assetlinks_sha256",
+    require(set(i) == {"base","versionCode","versionName","previous","previous_generation","expires","assetlinks_sha256",
                        "transfer_certificate","return_cert_sha256","environment_id","notes","mode"}
             and i["mode"] == MODE and re.fullmatch("[0-9a-f]{40}",i["base"])
             and type(i["expires"]) is int and time.time() < i["expires"] <= time.time()+604800
@@ -82,6 +93,7 @@ def intent(i, prior):
             and i["versionCode"] == successor(prior)
             and int(i["versionCode"]) <= 2100000000 and n.version(i["versionName"]) > n.version(prior["versionName"]),
             "wrong predecessor")
+    generation(i)
     cert = base64.b64decode(i["transfer_certificate"],validate=True)
     transfer = hashlib.sha256(cert).hexdigest()
     require(0 < len(cert) <= 4096 and len({transfer,i["return_cert_sha256"],n.CERT}) == 3, "certificate roles")
@@ -220,15 +232,17 @@ def artifact(fields, previous, signed, payload):
 
 def policy(i, fields, rid, report=None):
     out = dict(validation_scope=SCOPE,app="numa",mode="numa-test-v1",allow_publication=False,versionCode=i["versionCode"],
+               origin=ORIGIN,generation=generation(i),previous_generation=i["previous_generation"],
                versionName=i["versionName"],source=fields["source"],previous_sha256=n.seal(i["previous"]),
                run=rid,intent=n.seal(i),expires=i["expires"],build=n.seal(fields),environment_id=i["environment_id"])
     if report is not None:
         evidence = report["evidence"]
-        require(set(report) == {"evidence","receipt_sha256","validation"} and report["validation"] == n.seal(out)
+        require(set(report) == {"evidence","receipt_sha256","validation","signed_size"} and report["validation"] == n.seal(out)
+                and type(report["signed_size"]) is int and 0 < report["signed_size"] <= 128*1024*1024
                 and n.pull.HEX.fullmatch(report["receipt_sha256"])
                 and evidence == artifact(fields, i["previous"], evidence["signed_sha256"],
                                          evidence["payload_sha256"]), "bad validation receipt")
-        out.update(allow_publication=True,mode="numa-promote-v1",notes=i["notes"],
+        out.update(allow_publication=True,mode=DIRECT,notes=i["notes"],signed_size=report["signed_size"],
                    signed_sha256=evidence["signed_sha256"],receipt_sha256=report["receipt_sha256"],
                    evidence_sha256=n.seal(evidence))
     return out
