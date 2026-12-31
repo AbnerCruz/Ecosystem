@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-abihub-piloto-origem",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T14:45:03Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/abihub-piloto-origem",
+  "base_commit": "b0f7c3fe4bf2f8779d0c34b03ad9b0a8cfd03a08",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/hub/docs/catalogo-de-releases.md",
+    "apps/hub/src/Hub.Core/AbiDistribution.cs",
+    "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
+    "docs/governance/handoffs/HO-20261231-abihub-piloto-origem.json"
+  ],
+  "work_completed": [
+    "Preparar o próximo piloto Android após #1330 e #1332, no escopo de desenvolvimento da #1107 com dispensa de G2. O binário consulta o vínculo privado único da DEC-0079 e a recuperação DEC-0088. Mantém o piso 2000086 e o digest observado do catálogo da geração 1.",
+    "Exigir canal oficial e prova da mesma inscrição no perfil para apresentar a oferta. Sem distribuição alternativa ao faltar a autorização. A Mai permanece fora do conjunto. Preservar o perfil público atual e o piloto 10 enquanto a atualização não for comprovada."
+  ],
+  "verification": [
+    {
+      "check": "Leitura externa por HTTPS em 31/12/2026",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "GET de índice, catálogo, APK, catálogo e índice com retorno 200. Catálogo bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb. O APK de 49494643 bytes coincide com a referência da DEC-0088. Identidade com.abicruz.numa e certificado anterior conferidos com aapt2 e apksigner do SDK 37. Assinaturas v2 e v3 válidas e alinhamento verificado."
+    },
+    {
+      "check": "Transição do piloto no SDK 10.0.405",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Reprodução de uma falha ao aplicar o teste do candidato ao perfil histórico. Agora 394 testes de Hub.Tests passaram sem ignorados. Com os cinco arquivos da base, nenhum catálogo Android é consultado pela nova inscrição. Em projeção separada em memória, a geração 1 apresenta a 2.0.2 e a troca de bytes e os códigos interrompidos são rejeitados. A geração 2 sintética invalida a seleção anterior e impede o retorno à geração 1 na mesma sessão."
+    }
+  ],
+  "known_issues": [
+    "Preparação do cliente em checkout parcial. O teste usa respostas locais. Nenhum APK do sucessor foi emitido, instalado ou autorizado. A projeção da nova rota continua dependente da entrada comprovada, do perfil coordenado e do piloto assinado."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir a projeção dos documentos após a integração. Manter o APK público e o canal vigentes até comprovar o transporte privado, a assinatura do piloto sucessor e o ensaio de atualização. Coordenar a virada do perfil e a renovação dos cinco hashes. Manter a admissão 2000089 fechada até cumprir ADR-0067."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0067-origem-abi.md",
+    "docs/architecture/distribution.md",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/hub-android-recovery.json",
+    "docs/governance/decisions.json",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro separado da combinação experimental e das verificações realizadas."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "O contrato de distribuição e a confiança Android preservam a aprovação da identidade e a continuidade do pacote."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Sem chave privada, mudança de acesso ou concessão de assinatura no ramo."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A bancada valida a projeção e o leitor. A instalação Android continua pendente."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "distribution"
+    ],
+    "reason": "O próximo piloto App Link reconhece somente a identidade Android privada já registrada e a geração pública observada. Sem alterar o registro de decisões, as regras do integrador, o perfil ativo ou a custódia."
+  }
+}
