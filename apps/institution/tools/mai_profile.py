@@ -11,11 +11,9 @@ APP = TOOLS.parent
 identity = runpy.run_path(str(TOOLS / "check_mai_identity.py"))
 require = identity["require"]
 
-# First enrollment only. Preserve each already published Android App Link.
-EXISTING = {
-    "io.ecosystem.hub.pilot": "3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e",
-    "com.abicruz.numa": "043ecc64a4b8a71f60dab70392c8f49c236dc6a2f2111e0d26afc221e1c94a2e",
-}
+# First enrollment pins the domain's association set as a whole. Package names
+# and certificate ownership come from the independently verified domain.
+DOMAIN_LINKS = "78818400e5ecbc47a6cb220e744754d5ff070cd085d39454cc09c4f12983ef0c"
 ORIGINAL = "6e40c318e2079b0405097e3e6a1008eee98e9afff2d628533c2edb12eebc6cd0"
 OFF = (b"    internal const bool LinkEnabled = false;\n"
        b"    private static Installation? Reviewed => null;\n")
@@ -27,14 +25,27 @@ def link(package, fingerprint):
                             sha256_cert_fingerprints=[bytes.fromhex(fingerprint).hex(":").upper()]))
 
 
+def link_digest(rows):
+    require(type(rows) is list and len(rows) == 2, "existing App Links")
+    encoded = sorted(json.dumps(row, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                     for row in rows)
+    return sha256(("[" + ",".join(encoded) + "]").encode("ascii")).hexdigest()
+
+
+def preserved(previous, pin):
+    require(link_digest(previous) == DOMAIN_LINKS, "existing App Links")
+    require(all(pin != cert.replace(":", "").upper()
+                for row in previous for cert in row["target"]["sha256_cert_fingerprints"]),
+            "shared signer")
+
+
 def fields(installation):
     require(type(installation) is dict and set(installation) == {"Package","Instance","CertificateSha256"}
             and installation["Package"] == identity["PACKAGE"], "installation")
     instance, pin = installation["Instance"], installation["CertificateSha256"]
     require(type(instance) is str and re.fullmatch("ins_[0-9a-f]{20}", instance)
             and instance != "ins_"+"0"*20, "instance")
-    require(type(pin) is str and re.fullmatch("[0-9A-F]{64}", pin) and pin != "0"*64
-            and pin.lower() not in EXISTING.values(), "signer")
+    require(type(pin) is str and re.fullmatch("[0-9A-F]{64}", pin) and pin != "0"*64, "signer")
     return instance, pin
 
 
@@ -44,8 +55,7 @@ def propose(data):
     installation = data["installation"]
     instance, pin = fields(installation)
     previous = data["assetlinks"]
-    require(type(previous) is list and len(previous) == len(EXISTING)
-            and all(previous.count(link(k, v)) == 1 for k,v in EXISTING.items()), "existing App Links")
+    preserved(previous, pin)
     client = runpy.run_path(str(APP/"deploy/messages/mai_client.py"))["proposal"]()
     messages = dict(Origin=identity["ORIGIN"], Issuer=identity["ISSUER"], Client=identity["CLIENT"],
                     Audience=identity["AUDIENCE"], Instance=instance)
@@ -65,7 +75,11 @@ def _block(installation):
             + b"#else\n" + OFF + b"#endif\n")
 
 
-def matches(native, installation):
+def matches(native, profile):
+    identity["check"](profile)
+    installation = profile["installation"]
+    _, pin = fields(installation)
+    preserved(profile["assetlinks"][:-1], pin)
     block = _block(installation)
     return type(native) is bytes and native.count(block) == 1 and sha256(native.replace(block, OFF)).hexdigest() == ORIGINAL
 
@@ -78,7 +92,7 @@ def source(before, profile):
     require(profile == propose(dict(installation=installation, assetlinks=profile["assetlinks"][:-1])),
             "wrong proposed profile")
     candidate = before.replace(OFF, _block(installation))
-    require(matches(candidate, installation), "review candidate")
+    require(matches(candidate, profile), "review candidate")
     return candidate
 
 

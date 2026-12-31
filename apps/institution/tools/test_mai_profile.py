@@ -1,5 +1,6 @@
 """Synthetic comparisons only, with no account, signing material or network."""
 import copy
+import io
 import hashlib
 import json
 from pathlib import Path
@@ -20,7 +21,9 @@ class Review(unittest.TestCase):
         self.root = proposal.APP / "src/Mai.Android"
         self.before = (self.root / "DeviceAccount.cs").read_bytes()
         self.info = test_mai_identity.MaiIdentity().proposal()["installation"]
-        self.links = [proposal.link(k, v) for k, v in proposal.EXISTING.items()]
+        self.pins = ["1"*64, "2"*64]
+        self.links = [proposal.link("invalid.local.fixture" + str(i), v) for i,v in enumerate(self.pins)]
+        self.enterContext(patch.object(proposal, "DOMAIN_LINKS", proposal.link_digest(self.links)))
         self.input = dict(installation=self.info, assetlinks=self.links)
         self.profile = proposal.propose(self.input)
 
@@ -33,12 +36,18 @@ class Review(unittest.TestCase):
         self.assertEqual(self.profile["client"]["clientId"], "eco-mai-mensagens")
         mai_package.identity["check"](self.profile)
         updated = proposal.source(self.before, self.profile)
-        self.assertTrue(proposal.matches(updated, installed))
+        self.assertTrue(proposal.matches(updated, self.profile))
         self.assertIn(b"#if MAI_ACCOUNT_EDITION\n    internal const bool LinkEnabled = true;", updated)
         self.assertIn(b"#else\n" + proposal.OFF + b"#endif", updated)
         self.assertNotIn(b"MaiReplies: true", updated)
         self.assertEqual(self.before, (self.root/"DeviceAccount.cs").read_bytes())
-        self.assertFalse(proposal.matches(self.before, installed))
+        self.assertFalse(proposal.matches(self.before, self.profile))
+
+    def test_domain_order_and_canonical_encoding(self):
+        rev = [dict(reversed(list(r.items()))) for r in reversed(self.links)]
+        doc = proposal.propose(dict(self.input, assetlinks=rev))
+        self.assertEqual(doc["assetlinks"][:-1], rev)
+        self.assertEqual(proposal.link_digest(rev), proposal.link_digest(self.links))
 
     def test_require_existing_link_set(self):
         for rows in [self.links[:1], self.links*2, self.links[::-1][:1]*2, self.profile["assetlinks"]]:
@@ -53,7 +62,7 @@ class Review(unittest.TestCase):
         for field, value in [("Package","io.ecosystem.institution"),("Instance","ins_"+"0"*20),
                              ("Instance",'";'),("CertificateSha256","0"*64),
                              ("CertificateSha256","Z"*64),
-                             *(("CertificateSha256", x.upper()) for x in proposal.EXISTING.values())]:
+                             *(("CertificateSha256", x.upper()) for x in self.pins)]:
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                 proposal.propose(dict(self.input, installation=dict(self.info, **{field:value})))
         with self.assertRaises(ValueError):
@@ -91,12 +100,21 @@ class Review(unittest.TestCase):
             return subprocess.run([sys.executable, "-ISB", proposal.__file__, mode],
                           input=data, capture_output=True, timeout=15)
         raw = json.dumps(self.input).encode()
-        profile = invoke("profile", raw)
-        self.assertEqual(profile.returncode, 0)
-        self.assertEqual(json.loads(profile.stdout), self.profile)
-        source = invoke("source", profile.stdout)
-        self.assertEqual(source.returncode, 0)
-        self.assertEqual(source.stdout, proposal.source(self.before, self.profile))
+        # Synthetic domain pins are local to this test process. The unmodified
+        # CLI must reject those same fixtures outside the test.
+        for mode, data in [("profile", raw), ("source", json.dumps(self.profile).encode())]:
+            with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data))), \
+                    patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())):
+                proposal.main([mode])
+                sys.stdout.flush()
+                emitted = sys.stdout.buffer.getvalue()
+            if mode == "profile":
+                self.assertEqual(json.loads(emitted), self.profile)
+            else:
+                self.assertEqual(emitted, proposal.source(self.before, self.profile))
+            refused = invoke(mode, data)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertFalse(refused.stdout)
         for mode, bad in [("profile", b"{}"),("source", raw),("deploy",raw),
                           ("profile",b'{"assetlinks":[],'+raw[1:]),("profile", b"X"*262145)]:
             result = invoke(mode,bad)

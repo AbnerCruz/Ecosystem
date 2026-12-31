@@ -111,9 +111,10 @@ class Admission:
 
     def effective_installation(self):
         native = (APP/"DeviceAccount.cs").read_bytes()
-        projected = self.profile()["installation"]
+        profile = self.profile()
+        projected = profile["installation"]
         require(sha(native) == self.doc["native_sha256"] and projected == self.doc["installation"]
-                and mai_profile.matches(native, projected), "inactive or different native profile")
+                and mai_profile.matches(native, profile), "inactive or different native profile")
         return projected
 
     def continuity(self, package, signer):
