@@ -83,7 +83,7 @@ class OfflineTests(unittest.TestCase):
                                   cwd=work, env=env, capture_output=True, timeout=12)
             self.assertFalse((work / 'public').exists())
             self.assertNotIn(b'PASS launch', proc.stdout + proc.stderr)
-            if case in ('offline', 'verifier_error', 'legacy_failure'):
+            if case in ('offline', 'build_tools_37', 'verifier_error', 'legacy_failure'):
                 self.assertEqual(0, proc.returncode, proc.stderr)
                 self.assertIn(DIGEST.encode(), proc.stdout)
                 events = (work / 'log').read_text().splitlines()
@@ -103,6 +103,7 @@ class OfflineTests(unittest.TestCase):
 
     def test_no_publication_receipts(self):
         self.observe('offline')
+        self.observe('build_tools_37')
         self.observe('verifier_error')
         self.observe('legacy_failure')
 

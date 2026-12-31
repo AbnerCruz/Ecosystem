@@ -34,8 +34,9 @@ class SiteBuildTests(unittest.TestCase):
         def tool(cmd, *, text):
             self.assertTrue(text)
             if cmd[0] == 'apksigner':
+                self.assertEqual(['verify', '--verbose', '--print-certs'], cmd[1:-1])
                 self.assertEqual(PAYLOAD, Path(cmd[-1]).read_bytes())
-                return f'Signer #1 certificate SHA-256 digest: {signer}\n'
+                return f'Verifies\nNumber of signers: 1\nSigner #1 certificate SHA-256 digest: {signer}\n'
             if cmd[0] == 'apkanalyzer':
                 if cmd[1:3] == ['manifest', 'version-code']:
                     self.assertEqual(PAYLOAD, Path(cmd[-1]).read_bytes())

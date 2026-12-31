@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-abi-site-signer37",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T02:47:59Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/abi-site-signer37",
+  "base_commit": "8ed921f789f537c508b5d9ba55b44d6c16f47ed2",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/abihub_proof.py",
+    "apps/abi-site/build.py",
+    "apps/abi-site/check-pilot-launch.sh",
+    "apps/abi-site/offline.py",
+    "apps/abi-site/test_build.py",
+    "apps/abi-site/test_launch.py",
+    "apps/abi-site/test_offline.py",
+    "docs/governance/handoffs/HO-20261231-abi-site-signer37.json"
+  ],
+  "work_completed": [
+    "Corrigir a leitura do certificado do piloto na preparação do site, na sonda de abertura e na verificação desconectada. O formato clássico e o formato V3.0 do Android Build Tools 37 exigem sucesso do apksigner e um único assinante com o certificado fixado.",
+    "Manter a segunda conferência dentro da sonda vinculada ao recibo. O publicador continua exigindo prova nova, aprovação independente e verificação da atualização sobre a versão pública."
+  ],
+  "verification": [
+    {
+      "check": "Assinatura real com Android Build Tools 37.0",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O trecho de assinatura da sonda original recusou o Abihub.apk de SHA-256 8a29ddf6a32c14b5940298e3f830822a998de3cdb343d1e2cb82120df0f96f23 com código 4. A função Python e o trecho de assinatura da nova sonda aceitaram o piloto e recusaram o Numa 2.0.2 como controle negativo. Sem adb ou recibo de abertura."
+    },
+    {
+      "check": "Regressão isolada do gerador e das duas sondas",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "16 testes passaram em python3 -B -m unittest -v test_build test_launch test_offline com ferramentas Android sintéticas. Cobrem formatos mistos, assinantes extras, impressão incorreta, chave pública, duplicatas e falha do verificador. bash -n check-pilot-launch.sh passou."
+    }
+  ],
+  "known_issues": [
+    "Checkout parcial. A árvore apps/abi-site da base confere com 8e3459203695256c6ff6447f6fd517b10843a331. Não houve execução da suíte de transporte, instalação em dispositivo, aprovação ou implantação.",
+    "O SHA-256 da sonda mudou para 41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc. Um recibo antigo não autoriza revalidação nem restauração na nova revisão. A falha de leitura externa após uma troca sem restauração aprovada pode deixar o site sem download."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Executar a CI oficial e revisar a mudança. Coordenar a bancada e o receptor, preservar o histórico e comprovar a abertura e a atualização sobre a versão pública antes de ativar a candidata pelo registro protegido."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/addenda/ADD-0034-autonomia-integracao-releases.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/REGISTRO.md",
+    "apps/abi-site/TEMPORIZADOR.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A aprovação permanece exclusivamente no registro protegido."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "A verificação específica do piloto preserva o certificado de referência e o isolamento dos demais produtos."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova com os APKs reais abrange apenas a assinatura. Os demais testes usam ferramentas Android sintéticas."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "A prova de assinatura isolada não emite recibos de lançamento nem autoriza publicação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "abi-site-signer37",
+      "status": "product-specific",
+      "rationale": "O gerador e o diagnóstico desconectado usam a política comum do piloto em abihub_proof.py. A segunda verificação continua autocontida na sonda coberta por probe_sha256."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution",
+      "security"
+    ],
+    "reason": "Validação do certificado do piloto antes de instalação e preparação do site."
+  }
+}

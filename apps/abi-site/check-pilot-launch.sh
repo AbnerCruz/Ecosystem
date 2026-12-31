@@ -7,8 +7,29 @@ apk=${1:?Signed pilot APK required}
 expected=${2:?Expected APK SHA256 required}
 [[ "$expected" =~ ^[0-9a-f]{64}$ && "$(sha256sum "$apk" | cut -d' ' -f1)" == "$expected" ]] || exit 3
 cert=3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e
-signers=$(apksigner verify --print-certs "$apk")
-grep -Fxi "Signer #1 certificate SHA-256 digest: $cert" <<<"$signers" >/dev/null || exit 4
+signers=$(apksigner verify --verbose --print-certs "$apk")
+# Keep the independent check inside the probe covered by probe_sha256.
+LC_ALL=C awk -v cert="$cert" '
+    $0 == "Verifies" { verified++ }
+    $0 == "Number of signers: 1" { count++; next }
+    /^Verified using v3 scheme/ {
+        schemes++
+        if ($0 == "Verified using v3 scheme (APK Signature Scheme v3): true") v3++
+    }
+    tolower($0) ~ /signer/ {
+        if (tolower($0) ~ /signer.*signer/) unknown++
+        if (index($0, "Signer #1 ") == 1) legacy++
+        else if (index($0, "V3.0 Signer: ") == 1) modern++
+        else unknown++
+    }
+    tolower($0) ~ /certificate sha-256 digest/ { digests++; digest = $0 }
+    END {
+        label = modern ? "V3.0 Signer: " : "Signer #1 "
+        exit !(verified == 1 && count == 1 && !unknown && digests == 1 &&
+               ((legacy && !modern) || (!legacy && modern && schemes == 1 && v3 == 1)) &&
+               digest == label "certificate SHA-256 digest: " cert)
+    }
+' <<<"$signers" || exit 4
 pkg=io.ecosystem.hub.pilot
 application=$(apkanalyzer manifest application-id "$apk")
 debuggable=$(apkanalyzer manifest debuggable "$apk")
