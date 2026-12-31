@@ -20,6 +20,10 @@
           "description": "Repositório canônico do monorepo. Base dos links derivados (ex.: portal).",
           "type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
         },
+        "abiAndroidOrigin": {
+          "description": "Base HTTPS fixa dos catálogos Android da Abi. Não registra produto, oferta ou canal.",
+          "const": "https://abicruz.com.br/abi/"
+        },
         "normative": {
           "description": "Documentos normativos da raiz. Cada caminho deve existir.",
           "type": "object",
