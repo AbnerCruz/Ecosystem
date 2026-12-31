@@ -68,6 +68,7 @@ public sealed class AbiDistributionTests
         internal bool HoldStamp;
         internal AndroidProductTrust? Actual;
         internal string? Enrollment;
+        internal string? FirstCatalog;
         internal Dictionary<string, string>? Projection;
         internal readonly AndroidProductTrust Pin;
         internal Wire()
@@ -145,8 +146,10 @@ public sealed class AbiDistributionTests
                     code = Actual?.PackageId == RecoveryPackage
                         ? Mode switch { "interrupted1" => 2000087, "interrupted2" => 2000088, _ => 2000089 }
                         : Mode == "small" ? 9 : 10,
-                    generation = Mode == "changed" ? 2 : 1
+                    generation = Mode is "changed" or "interrupted1" or "interrupted2" ? 2 : 1
                 });
+                if (FirstCatalog is not null && Mode is not ("interrupted1" or "interrupted2"))
+                    body = Mode == "changed-bytes" ? FirstCatalog + " " : FirstCatalog;
                 if (Mode == "substitution") body = body.Replace(Digest, new string('e', 64));
                 if (Mode == "duplicated-code") body = body.Replace("\"code\":10", "\"code\":11,\"code\":10");
                 if (Mode == "injected-url") body = body[..^1] + ",\"url\":\"https://invalid.invalid\"}";
@@ -224,7 +227,7 @@ public sealed class AbiDistributionTests
     }
 
     [Fact]
-    public async Task ControlProjectionUsesRepositoryIdentityWithoutPublishingAnApk()
+    public async Task NumaFirstCatalogBindsRepositoryIdentityAndRejectsInterruptedCodes()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "ecosystem.json"))) root = root.Parent;
@@ -234,16 +237,29 @@ public sealed class AbiDistributionTests
         using var wire = new Wire { Projection = paths.ToDictionary(p => p, p => File.ReadAllText(Path.Combine(root.FullName, p))) };
         wire.Actual = JsonSerializer.Deserialize<AndroidProductTrust[]>(wire.Projection[paths[3]])!
             .Single(p => !p.PublicDevelopmentKey && p.MigrationTagPrefix is not null);
+        var prior = AbiDistribution.Recoveries![wire.Actual.PackageId];
+        // Canonical order from the observed generation, using existing recovery metadata.
+        wire.FirstCatalog = JsonSerializer.Serialize(new
+        {
+            certificate = wire.Actual.CertificateSha256.ToLowerInvariant(), code = prior.PriorCode,
+            generation = 1, package = prior.PackageId, product = wire.Actual.ProductId,
+            sha256 = prior.PriorSha256, size = prior.PriorSize, version = prior.PriorVersion
+        });
+        wire.Enrollment = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(wire.FirstCatalog)));
         using var http = new HttpClient(wire);
         var loader = wire.Loader(http);
         var snapshot = await loader.LoadLibraryAsync(T, AndroidQueries.AppLink);
         var choice = Assert.Single(ArtifactCatalog.Choices(snapshot));
-        Assert.Contains(snapshot.Products, p => p.Id != wire.Actual.ProductId);
+        Assert.Contains(snapshot.Products, p => p.Id == "lunet2d");
+        Assert.DoesNotContain(snapshot.Products, p => p.Id == "institution");
         Assert.Equal(wire.Actual.ProductId, choice.ProductId);
+        Assert.Equal(prior.PriorSha256, choice.Asset.Sha256);
+        Assert.Equal(prior.PriorSize, choice.Asset.Size);
+        Assert.Equal(Origin + "urbe/current/" + prior.PriorSha256 + ".apk", choice.Asset.Url);
         Assert.Equal(wire.Actual, await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
-        foreach (var interrupted in new[] { "interrupted1", "interrupted2" })
+        foreach (var invalid in new[] { "changed-bytes", "interrupted1", "interrupted2" })
         {
-            wire.Mode = interrupted;
+            wire.Mode = invalid;
             Assert.Empty(ArtifactCatalog.Choices(await wire.Loader(http).LoadLibraryAsync(T, AndroidQueries.AppLink)));
             Assert.Null(await loader.LoadInstallationTrustAsync(choice, AndroidQueries.AppLink, T));
         }

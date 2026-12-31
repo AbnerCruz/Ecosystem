@@ -5,6 +5,7 @@
     "id": "ecosystem",
     "name": "Ecosystem",
     "repository": "https://github.com/AbnerCruz/Ecosystem",
+    "abiAndroidOrigin": "https://abicruz.com.br/abi/",
     "normative": {
       "manifest": "MANIFEST.md",
       "agents": "AGENTS.md",
