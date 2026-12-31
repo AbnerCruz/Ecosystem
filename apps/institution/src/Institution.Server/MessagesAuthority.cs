@@ -113,7 +113,8 @@ internal sealed class MessagesAuthority
         {
             if(!_pairs.TryGetValue(MaiReplyHttp.Client,out var audience) || audience!=MaiReplyHttp.Audience ||
                 _host!="conta.abicruz.com.br") throw new InvalidDataException("Mai registration unavailable");
-            platform.BindLoopbackReply(w,Current);
+            if(w.UnixSocket!=null) platform.BindUnixReply(w,Current);
+            else platform.BindLoopbackReply(w,Current);
         }
         else platform.BindMessageWorker(w,Current);
         return w;

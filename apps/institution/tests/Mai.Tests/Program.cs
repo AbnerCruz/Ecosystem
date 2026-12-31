@@ -39,6 +39,8 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        if(args is ["--mai-reply-unix",var socket]) { using var lab=new Fixture(solo:true); lab.CheckMaiReplyHttp(new Device(),socket).GetAwaiter().GetResult(); return; }
+        if(args is ["--mai-unix-policy"]) { using var lab=new Fixture(solo:true); lab.CheckUnixPolicy().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--mai-reply-cost") { using var lab=new Fixture(solo:true); lab.CheckReplyCost().GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--mai-reply-http") { using var lab=new Fixture(solo:true); lab.CheckMaiReplyHttp(new Device()).GetAwaiter().GetResult(); return; }
         if(args.FirstOrDefault()=="--review-return") { using var lab=new Fixture(solo:true); lab.ReviewJourney().GetAwaiter().GetResult(); return; }

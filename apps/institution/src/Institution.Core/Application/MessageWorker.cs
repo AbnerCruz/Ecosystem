@@ -9,7 +9,12 @@ namespace Institution.Core.Application;
 // the profile does not create a provider, authorize a participant or fund a job.
 public sealed record MessageWorkerProfile(string AuthoritySha256, string Participant, long Revision,
     string Conversation, string Organization, string Agent, string Provider, string BaseUrl, string Model,
-    int MaxSteps, int MaxOutputTokens, DateTimeOffset Expires);
+    int MaxSteps, int MaxOutputTokens, DateTimeOffset Expires)
+{
+    // Omit absent values so existing policy hashes and queued jobs remain valid.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnixSocket { get; init; }
+}
 
 public sealed partial class Platform
 {
@@ -71,7 +76,7 @@ public sealed partial class Platform
             { DirectLocal = true },true);
     }
 
-    private void BindReply(MessageWorkerProfile profile, Func<bool> current, Runtime.IModelAdapter? localReply, bool loopback)
+    private void BindReply(MessageWorkerProfile profile, Func<bool> current, Runtime.IModelAdapter? localReply, bool loopback, bool unix=false)
     {
         ArgumentNullException.ThrowIfNull(current);
         if (WorkerPin != null || profile.Revision < 1 || profile.Expires <= Clock.Now ||
@@ -79,7 +84,8 @@ public sealed partial class Platform
             profile.AuthoritySha256.Length != 64 || !profile.AuthoritySha256.All(char.IsAsciiHexDigit) ||
             new[] { profile.Participant, profile.Conversation, profile.Organization, profile.Agent, profile.Provider, profile.Model }
                 .Any(string.IsNullOrWhiteSpace) ||
-            !LocalModelEndpoint(profile.BaseUrl) || !current())
+            (unix ? !loopback || profile.UnixSocket==null || profile.BaseUrl!=UnixReplyOrigin :
+                profile.UnixSocket!=null || !LocalModelEndpoint(profile.BaseUrl)) || !current())
             throw new InvalidDataException("Invalid Messages worker profile");
         if(localReply!=null && !Db.Read(c=>CurrentDirectRoom(c,null,profile)))
             throw new InvalidDataException("Participant room unavailable");
@@ -87,7 +93,7 @@ public sealed partial class Platform
         LocalReply=localReply;
         HttpHandlerFactory = LocalModelHandler;
         _current = current;
-        WorkerPin = Ids.Sha256((loopback?"loopback-reply-v1:":localReply==null?"":"local-reply-v1:")+JsonSerializer.Serialize(profile));
+        WorkerPin = Ids.Sha256((unix?"unix-reply-v1:":loopback?"loopback-reply-v1:":localReply==null?"":"local-reply-v1:")+JsonSerializer.Serialize(profile));
         MessageWorker = profile;
     }
 
