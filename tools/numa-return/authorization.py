@@ -130,7 +130,12 @@ def checks(api, sha):
     for name in CHECKS:
         rows = runs(api,name,sha)
         require(rows and all(r["conclusion"] == "success" for r in rows), "checks incomplete")
-        require(any(r["actor"]["id"] == BOT and r["event"]=="workflow_dispatch" for r in rows), "official checks")
+        official = [r for r in rows if r["event"] == "workflow_dispatch" and r["actor"]["id"] == BOT]
+        require(official, "official checks")
+        for row in official:
+            workflow(row,name,sha)
+            require(row["status"] == "completed" and row["triggering_actor"]["id"] == BOT,
+                    "untrusted check completion")
 
 
 def origin(api, parent, sha):
@@ -138,13 +143,23 @@ def origin(api, parent, sha):
     # Resolve the upstream run again in both the receiver and custody.
     if parent["event"] == "schedule":
         return None
-    require(parent["event"] == "workflow_run" and parent["actor"]["id"] ==
-            parent["triggering_actor"]["id"] == BOT, "wrong coordinator event")
-    match = re.fullmatch(r"Numa after ([1-9][0-9]{0,19})", parent["display_title"])
+    wake = parent["event"] == "workflow_dispatch"
+    actor = parent["actor"]["id"]
+    require(actor == parent["triggering_actor"]["id"], "coordinator rerun")
+    if wake:
+        require(actor in (BOT, OWNER), "untrusted wake")
+        prefix = "Numa wake "+sha+" "
+        if parent["display_title"] == prefix+"checks":
+            require(actor == BOT, "integration wake requires bot")
+            return None
+        match = re.fullmatch(prefix+r"([1-9][0-9]{0,19})", parent["display_title"])
+    else:
+        require(parent["event"] == "workflow_run" and actor == BOT, "wrong coordinator event")
+        match = re.fullmatch(r"Numa after ([1-9][0-9]{0,19})", parent["display_title"])
     require(match, "missing upstream ID")
     r = api("runs/"+match[1])
     name = r["path"].split("/")[-1]
-    require(name in (*CHECKS, BUILD) and str(r["id"]) == match[1], "wrong upstream")
+    require(name in ((BUILD,) if wake else (*CHECKS, BUILD)) and str(r["id"]) == match[1], "wrong upstream")
     workflow(r, name, sha)
     require(r["actor"]["id"] == r["triggering_actor"]["id"] == BOT
             and r["event"] == "workflow_dispatch"
@@ -166,6 +181,8 @@ def child(api, name, sha, i, completed):
     require(str(parent["id"]) == match[1] and parent["conclusion"] == "success",
             "coordinator not verified")
     upstream = origin(api, parent, sha)
+    if parent["event"] == "workflow_dispatch" and not upstream:
+        require(name == BUILD, "checks wake cannot promote")
     if upstream:
         if name == BUILD:
             require(upstream["path"].split("/")[-1] in CHECKS, "wrong build trigger")

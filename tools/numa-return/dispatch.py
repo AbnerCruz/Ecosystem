@@ -27,6 +27,43 @@ def active_parent(api,sha,run,trigger):
     raise ValueError("parent not active")
 
 
+def wait_wake(get,sha,trigger,expires,attempts=100):
+    """Only wait on reads. Re-run all admission checks in plan before the sole POST."""
+    require(not trigger or a.re.fullmatch(r"[1-9][0-9]{0,19}",trigger),"bad build id")
+    api = lambda path:get("/actions/"+path)
+    for attempt in range(attempts):
+        require(n.time.time() < expires and get("/git/ref/heads/main")["object"]["sha"] == sha,
+                "wake expired or superseded")
+        if a.runs(api,a.PROMOTE,sha):
+            return False
+        builds = a.runs(api,a.BUILD,sha)
+        require(len(builds) <= 1,"ambiguous build")
+        if not trigger:
+            if builds:
+                return False
+            checks = [a.runs(api,name,sha) for name in a.CHECKS]
+            require(all(r["status"] != "completed" or r["conclusion"] == "success"
+                        for rows in checks for r in rows),"failed checks")
+            if all(any(r["actor"]["id"] == a.BOT and r["event"] == "workflow_dispatch"
+                       for r in rows) and all(r["status"] == "completed" for r in rows)
+                   for rows in checks):
+                return True
+        else:
+            # A new run may be readable by ID just before it enters the listing.
+            row = builds[0] if builds else api("runs/"+trigger)
+            a.workflow(row,a.BUILD,sha)
+            require(str(row["id"]) == trigger and row["event"] == "workflow_dispatch"
+                    and row["actor"]["id"] == row["triggering_actor"]["id"] == a.BOT,
+                    "unexpected build")
+            require(builds or attempt < 2,"build absent from history")
+            if builds and row["status"] == "completed":
+                require(row["conclusion"] == "success","failed build")
+                return True
+        if attempt+1 < attempts:
+            n.time.sleep(20)
+    raise ValueError("wake timed out, scheduled reconciliation remains active")
+
+
 def plan(get,sha,run,admission,channel,trigger):
     api = lambda p: get("/actions/"+p)
     upstream = active_parent(api,sha,run,trigger)
@@ -69,11 +106,19 @@ def main():
         return
     require(os.environ["DEFINITION"] == n.sign.digest(Path("../../.github/workflows/"+a.PROMOTE))
             and os.environ["ENVIRONMENT_ID"]==str(i["environment_id"]),"not admitted")
+    wake = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+    trigger = os.environ["COMPLETED_RUN"]
+    if wake:
+        require(os.environ["NUMA_SOURCE"] == sha, "detached wake")
+        if not wait_wake(get,sha,trigger,i["expires"]):
+            return
     selection = plan(get,sha,int(os.environ["GITHUB_RUN_ID"]),n.seal(i),
-                     lambda intent,full:promotion.channel(get,intent,full),os.environ["COMPLETED_RUN"])
+                     lambda intent,full:promotion.channel(get,intent,full),trigger)
     if not selection:
         return
     name,inputs = selection
+    if wake:
+        require(name == (a.PROMOTE if trigger else a.BUILD), "wake phase changed")
     require(get("/git/ref/heads/main")["object"]["sha"]==sha, "stale")
     url = n.pull.API+a.REPO+"/actions/workflows/"+name+"/dispatches"
     request = urllib.request.Request(url,data=a.canonical(dict(ref="main",inputs=inputs)),
@@ -83,10 +128,12 @@ def main():
         require(resp.status == 200, "ambiguous dispatch")
         rid = json.load(resp)["workflow_run_id"]
     require(type(rid) is int and rid>0,"missing run id")
-    name = f'numa-dispatch-{rid}-{inputs["intent"]}'
-    Path(os.environ["RUNNER_TEMP"],"numa-dispatch.txt").write_text(name+"\n")
+    receipt = f'numa-dispatch-{rid}-{inputs["intent"]}'
+    Path(os.environ["RUNNER_TEMP"],"numa-dispatch.txt").write_text(receipt+"\n")
     with open(os.environ["GITHUB_OUTPUT"],"a") as out:
-        print("receipt="+name,file=out)
+        print("receipt="+receipt,file=out)
+        if name == a.BUILD:
+            print("build="+str(rid),file=out)
 
 
 if __name__=="__main__":

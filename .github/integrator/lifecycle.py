@@ -181,6 +181,25 @@ def prepare(work, base, head, files):
     return plans, needs_owner
 
 
+def wake_numa(repo, sha):
+    """Only the post-integration invocation can wake a new Numa intent."""
+    if repo != 'AbnerCruz/Ecosystem' or not sha:
+        return
+    if not re.fullmatch('[0-9a-f]{40}', sha):
+        raise ValueError('Invalid integrated revision')
+    path = 'docs/distribution/numa-next.json'
+    if git('diff','--no-renames','--name-only','--diff-filter=AM',sha+'^1',sha,'--',path) != path:
+        return
+    cmd = ['gh','workflow','run','release-reconcile.yml','--repo',repo,
+           '--ref','main','-f','numa_source='+sha]
+    try:
+        confirmed = subprocess.run(cmd, timeout=30).returncode == 0
+    except (subprocess.TimeoutExpired, OSError):
+        confirmed = False
+    if not confirmed:
+        print('::warning::Numa wake unconfirmed. Scheduled reconciliation remains active.')
+
+
 def main():
     p = argparse.ArgumentParser(); p.add_argument('command', choices=['prepare','authorize','dispatch','checks','numa-publication'])
     p.add_argument('--work'); p.add_argument('--base'); p.add_argument('--head'); p.add_argument('--files')
@@ -203,6 +222,7 @@ def main():
         if needs: print('requires_owner=true')
         return
     # Immutable source and durable queue: both normal merges and GITHUB_TOKEN merges use this path.
+    wake_numa(a.repo, a.sha)
     failures = []
     revision = a.sha or 'HEAD'
     files = git('ls-tree', '-r', '--name-only', revision, '--', 'docs/distribution/release-queue').splitlines()
