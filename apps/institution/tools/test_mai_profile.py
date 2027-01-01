@@ -4,6 +4,7 @@ import io
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,16 +17,42 @@ import mai_runner
 import test_mai_identity
 
 
+def _preview(native, review):
+    """Recover the pinned preview in memory, before substituting synthetic domain pins."""
+    if review is None:
+        proposal.require(hashlib.sha256(native).hexdigest() == proposal.ORIGINAL, "unexpected preview")
+        return native
+    profile = json.loads(review, object_pairs_hook=proposal.identity["unique"])
+    proposal.require(proposal.matches(native, profile), "unreviewed native profile")
+    before = native.replace(proposal._block(profile["installation"]), proposal.OFF)
+    proposal.require(proposal.source(before, profile) == native, "unexpected account delta")
+    return before
+
+
 class Review(unittest.TestCase):
     def setUp(self):
         self.root = proposal.APP / "src/Mai.Android"
-        self.before = (self.root / "DeviceAccount.cs").read_bytes()
+        self.native = (self.root / "DeviceAccount.cs").read_bytes()
+        review = self.root / "Account.review.json"
+        self.before = _preview(self.native, review.read_bytes() if review.exists() else None)
         self.info = test_mai_identity.MaiIdentity().proposal()["installation"]
         self.pins = ["1"*64, "2"*64]
         self.links = [proposal.link("invalid.local.fixture" + str(i), v) for i,v in enumerate(self.pins)]
         self.enterContext(patch.object(proposal, "DOMAIN_LINKS", proposal.link_digest(self.links)))
         self.input = dict(installation=self.info, assetlinks=self.links)
         self.profile = proposal.propose(self.input)
+
+    def test_preview_fixture_requires_an_exact_reviewed_delta(self):
+        enabled = proposal.source(self.before, self.profile)
+        review = json.dumps(self.profile).encode()
+        self.assertEqual(_preview(self.before, None), self.before)
+        self.assertEqual(_preview(enabled, review), self.before)
+        for source, record in [
+                (self.before+b" ", None), (enabled, None), (enabled+b" ", review),
+                (enabled, review.replace(self.info["Instance"].encode(), b"ins_"+b"1"*20)),
+                (enabled, b'{"client":{},'+review[1:]), (self.before, review)]:
+            with self.assertRaises(ValueError):
+                _preview(source, record)
 
     def test_only_adds_mai_and_preserves_the_preview(self):
         installed = self.profile["installation"]
@@ -40,7 +67,7 @@ class Review(unittest.TestCase):
         self.assertIn(b"#if MAI_ACCOUNT_EDITION\n    internal const bool LinkEnabled = true;", updated)
         self.assertIn(b"#else\n" + proposal.OFF + b"#endif", updated)
         self.assertNotIn(b"MaiReplies: true", updated)
-        self.assertEqual(self.before, (self.root/"DeviceAccount.cs").read_bytes())
+        self.assertEqual(self.native, (self.root/"DeviceAccount.cs").read_bytes())
         self.assertFalse(proposal.matches(self.before, self.profile))
 
     def test_domain_order_and_canonical_encoding(self):
@@ -96,6 +123,18 @@ class Review(unittest.TestCase):
                         delegate.effective_installation()
 
     def test_cli_no_write_no_credentials(self):
+        # Exercise source generation against a pristine preview even on an enrolled checkout.
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        app = tmp / "apps/institution"
+        for rel in ("apps/institution/deploy/messages/mai_client.py",
+                    "apps/institution/tools/check_mai_identity.py",
+                    "platform/eco-sync/tools/provision-numa-client.py"):
+            (tmp/rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(proposal.APP.parents[1]/rel, tmp/rel)
+        preview = app / "src/Mai.Android/DeviceAccount.cs"
+        preview.parent.mkdir(parents=True)
+        preview.write_bytes(self.before)
+
         def invoke(mode, data):
             return subprocess.run([sys.executable, "-ISB", proposal.__file__, mode],
                           input=data, capture_output=True, timeout=15)
@@ -103,7 +142,8 @@ class Review(unittest.TestCase):
         # Synthetic domain pins are local to this test process. The unmodified
         # CLI must reject those same fixtures outside the test.
         for mode, data in [("profile", raw), ("source", json.dumps(self.profile).encode())]:
-            with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data))), \
+            with patch.object(proposal, "APP", app), \
+                    patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data))), \
                     patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())):
                 proposal.main([mode])
                 sys.stdout.flush()
@@ -121,6 +161,8 @@ class Review(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(result.stdout)
             self.assertNotIn(self.info["Instance"].encode(),result.stderr)
+        self.assertEqual(preview.read_bytes(), self.before)
+        self.assertEqual((self.root/"DeviceAccount.cs").read_bytes(), self.native)
 
     def messages(self):
         example = "-----BEGIN PUBLIC KEY-----\nVEVTVA==\n-----END PUBLIC KEY-----\n"
