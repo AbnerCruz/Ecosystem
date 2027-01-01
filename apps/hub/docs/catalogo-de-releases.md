@@ -104,3 +104,17 @@ mesma inscrição, inclusive nas gerações posteriores. A geração 1 exige tam
 que o corpo recebido tenha exatamente aquele digest. A plataforma genérica
 fica fora de `current`. O leitor GitHub não usa um canal de Windows como opção
 de recuperação para um APK quando consta o canal Android Abi.
+
+### Primeira edição sem antecessor
+
+A tabela embutida continua restrita ao Numa até a inscrição de outra edição
+em uma revisão do piloto. O vínculo DEC-0079 do Numa exige o piso da recuperação
+DEC-0088. O AbiHub só aceita a primeira edição sem antecessor para uma identidade
+exclusiva de Conta declarada em `hub-android-query-scope.json`, com pacote, origem
+de identidade, prefixo e certificado privado próprios e sem canal de migração.
+A visibilidade do pacote no manifesto por si só não autoriza a instalação.
+
+A inscrição de uma primeira edição exige a aprovação da identidade, a prova
+externa do catálogo, o código da primeira versão e o SHA-256 dos bytes canônicos
+da geração 1. O cliente compara ambos na primeira geração. A decisão vigente,
+o canal manual e as validações do APK continuam obrigatórios em cada atualização.

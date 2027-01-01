@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261231-numa-catalogo-abi",
   "category": "HANDOFF",
-  "timestamp": "2026-12-31T21:09:59Z",
+  "timestamp": "2027-01-01T05:14:56Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -11,9 +11,9 @@
   "component": "hub",
   "state": "review",
   "branch": "work/numa-vps-abi-2000086",
-  "base_commit": "2325314c20673c027bd67946ef4e2925c85b02c0",
+  "base_commit": "4e2c9e3fec896a9cda4e193d59e431b43a17836c",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1338",
   "files_changed": [
     "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
     "docs/distribution/current.profile.json",
@@ -43,14 +43,20 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "Em checkout parcial com SDK 10.0.405, 394 testes do Hub passaram na base. A projeção nova reproduziu duas falhas nos casos acoplados ao perfil histórico. Com os testes ajustados passaram os 394 nos dois perfis, sem testes ignorados."
+    },
+    {
+      "check": "Leitura integral da edição 2.0.2 disponível em 01/01/2027",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O GET do catálogo da geração 1 em abicruz.com.br e o SHA-256 dos bytes do APK conferiram com 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. O índice observado ainda se referia à base anterior à inscrição."
     }
   ],
   "known_issues": [
-    "O teste local da Biblioteca usa respostas em memória. Esta revisão não comprova a atualização do piloto 10 no Android nem publica o sucessor. Não concede autorização de assinatura ou de emissão do Numa 2000089. A Mai exige prova de entrada própria."
+    "O proprietário dispensou o ensaio de atualização do Abihub 10 para o 12 nesta entrega. Não se verificaram a instalação sobre o 10, a preservação da sessão ou a abertura em aparelho. A inscrição não emite o Numa 2000089 e não inclui a Mai."
   ],
   "blockers": [],
   "next_actions": [
-    "Coordenar a integração com o piloto assinado e seu ensaio de atualização. Conferir o controle da revisão integrada na VPS e repetir a observação HTTPS. Manter a 2.0.2 publicada e preservar os dois códigos interrompidos da DEC-0088. Uma nova intenção da 2.0.3 segue a ADR-0067."
+    "Conferir a projeção dos cinco documentos desta integração no índice da VPS e confirmar a oferta do Numa na Biblioteca do piloto assinado. Preservar a 2.0.2 e as duas tentativas interrompidas da DEC-0088. A intenção 2000089 segue a ADR-0067."
   ],
   "decisions_required": [],
   "normative_sources": [

@@ -338,6 +338,9 @@ public sealed class AbiDistributionTests
         var accountOnly = Assert.Single(AndroidQueries.Direct);
         Assert.DoesNotContain(snapshot.Products, p => p.Id == accountOnly.Product);
         Assert.Equal(wire.Actual.ProductId, choice.ProductId);
+        Assert.Equal("Numa", choice.ProductName);
+        var library = Assert.Single(HubScreenBuilder.BuildLibrary(snapshot).Sections);
+        Assert.Equal("Numa", Assert.Single(library.Lines, line => line.ProductId == entry.Pin.ProductId).Text);
         Assert.Equal(prior.PriorSha256, choice.Asset.Sha256);
         Assert.Equal(prior.PriorSize, choice.Asset.Size);
         Assert.Equal(Origin + wire.Actual.ProductId + "/current/" + prior.PriorSha256 + ".apk", choice.Asset.Url);

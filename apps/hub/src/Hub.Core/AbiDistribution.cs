@@ -52,19 +52,41 @@ public sealed class AbiDistribution
     };
     internal static (AndroidProductTrust Pin, long Minimum, string? Enrollment)[] PilotEnrollments()
     {
-        if (Enrolled.Values.Any(row => !Digest(row.FirstCatalogSha256))) throw new InvalidDataException();
         using var stream = typeof(AbiDistribution).Assembly.GetManifestResourceStream("Hub.ApprovedProducts.json")
             ?? throw new InvalidDataException();
         using var reader = new StreamReader(stream);
         var pins = InstallationPolicy.CatalogCandidates(Datum<string>.From(reader.ReadToEnd(), Catalog));
-        return Enrolled.Select(row =>
+        return Enrolled.Select(row => ResolveEnrollment(pins, row.Key, row.Value.Minimum, row.Value.FirstCatalogSha256)).ToArray();
+    }
+
+    // The caller in PilotEnrollments supplies only data built into this signed pilot.
+    // The live decision and matching remote identity remain mandatory on every read.
+    internal static (AndroidProductTrust Pin, long Minimum, string? Enrollment) ResolveEnrollment(
+        IReadOnlyList<AndroidProductTrust> pins, string decision, long minimum, string enrollment)
+    {
+        if (Recoveries is null || minimum is <= 0 or > 2100000000 || !Digest(enrollment) ||
+            !Regex.IsMatch(decision, @"\ADEC-[0-9]{4}\z") ||
+            pins.Where(p => p.ApprovalDecision == decision).Take(2).ToArray() is not [var pin] ||
+            pin.PublicDevelopmentKey || pin.ApprovalOption != InstallationPolicy.ApprovalOptionFor(pin) ||
+            !AccountEdition.MatchesIdentity(pin) ||
+            !Digest(InstallationPolicy.NormalizeFingerprint(pin.CertificateSha256).ToLowerInvariant()) ||
+            pins.Any(other => other.ApprovalDecision != decision && (other.ProductId == pin.ProductId ||
+                other.PackageId == pin.PackageId || other.TagPrefix == pin.TagPrefix ||
+                InstallationPolicy.NormalizeFingerprint(other.CertificateSha256) ==
+                    InstallationPolicy.NormalizeFingerprint(pin.CertificateSha256))))
+            throw new InvalidDataException();
+
+        if (AccountEdition.For(pin.ProductId) is not null)
         {
-            var pin = pins.Single(p => p.ApprovalDecision == row.Key);
-            if (pin.PublicDevelopmentKey || Recoveries is null ||
-                !Recoveries.TryGetValue(pin.PackageId, out var prior) || prior.Decision != "DEC-0088" ||
-                prior.PriorCode != row.Value.Minimum) throw new InvalidDataException();
-            return (pin, row.Value.Minimum, (string?)row.Value.FirstCatalogSha256);
-        }).ToArray();
+            // An account-only edition has no previous APK or migration namespace.
+            if (Recoveries.ContainsKey(pin.PackageId) || Recoveries.Values.Any(r => r.Decision == decision) ||
+                decision == "DEC-0079")
+                throw new InvalidDataException();
+        }
+        else if (decision != "DEC-0079" || !Recoveries.TryGetValue(pin.PackageId, out var prior) ||
+            prior.Decision != "DEC-0088" || prior.PriorCode != minimum)
+            throw new InvalidDataException();
+        return (pin, minimum, enrollment);
     }
 
     public static AbiDistribution? Pilot()
@@ -251,7 +273,10 @@ public sealed class AbiDistribution
                 var channel = new ReleaseChannel(repo, route.Index, pin.TagPrefix);
                 var edition = AccountEdition.For(id);
                 if (edition is not null && !edition.Approved(channel, pins, sources[Decisions])) continue;
-                if (edition is not null) product = product with { Name = Datum<string>.From(edition.Name, route.Index) };
+                // Use the product label instead of the historical registry name
+                // only after matching the private identity approved for the direct client.
+                var displayName = edition?.Name ?? (pin.ApprovalDecision == "DEC-0079" ? "Numa" : null);
+                if (displayName is not null) product = product with { Name = Datum<string>.From(displayName, route.Index) };
                 var release = await Offer(route, ct).ConfigureAwait(false);
                 if (release is null || edition is not null && !edition.Eligible(release, channel)) continue;
                 if (pin.MigrationTagPrefix is { } previous)
@@ -323,7 +348,7 @@ public sealed class AbiDistribution
             if (m.EnumerateObject().Count() != 8 || Text(m, "product") != pin.ProductId || Text(m, "package") != pin.PackageId ||
                 Text(m, "certificate") != InstallationPolicy.NormalizeFingerprint(pin.CertificateSha256).ToLowerInvariant() ||
                 !Digest(hash) || !VersionOk(version) || size is <= 0 or > ArtifactDownloader.DefaultMaxBytes ||
-                generation == 1 && route.Enrollment is not null && route.Enrollment != catalog.Digest ||
+                generation == 1 && route.Enrollment is not null && (route.Enrollment != catalog.Digest || code != route.Minimum) ||
                 generation <= 0 || code < route.Minimum || code > 2100000000 ||
                 !PublishedLine(pin.PackageId, code, version, size, hash)) return null;
             var apk = new ReleaseAssetInfo(hash + ".apk", route.Root + hash + ".apk", size, hash)

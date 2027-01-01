@@ -50,6 +50,56 @@ class Transition(unittest.TestCase):
         self.assertFalse(a.backup.exists())
         a.operation = "apply"
 
+    def test_isolated_entrypoint_uses_local_policy(self):
+        a = self.a
+        # Even a same-named module in the working directory must not be imported.
+        (self.root/"policy.py").write_text('raise RuntimeError("unexpected policy")')
+        result = subprocess.run([sys.executable, "-ISB", str(Path(m.__file__).resolve()), "plan",
+             "--profile", str(a.profile), "--candidate", str(a.candidate), "--sessions", str(a.sessions),
+             "--before", a.before, "--after", a.after, "--custody", a.custody],
+             cwd=self.root, capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.decode().strip(), a.confirm)
+        self.assertEqual(self.initial, (m.sha(self.p.read_bytes()), m.sha(self.s.read_bytes())))
+        self.assertFalse(a.backup.exists())
+
+    def test_all_worker_or_grants_sidecars_stop_plan_and_apply(self):
+        a = self.a
+        for profile in (a.profile, a.candidate):
+            for suffix in (".grants", ".worker", ".mai-worker"):
+                path = Path(str(profile) + suffix)
+                for dangling in (True, False):
+                    path.symlink_to("absent") if dangling else path.write_bytes(b"")
+                    try:
+                        for action in ("plan", "apply"):
+                            a.operation = action
+                            with self.subTest(path=path, dangling=dangling, action=action), self.assertRaisesRegex(m.Hold,"mode"):
+                                m.transition(a)
+                    finally:
+                        path.unlink()
+        self.assertEqual(self.initial, (m.sha(self.p.read_bytes()), m.sha(self.s.read_bytes())))
+        self.assertFalse(a.backup.exists())
+
+    def test_mai_worker_created_during_backup_rolls_back(self):
+        a = self.a
+        real = m.backup
+        def side_effect(*args):
+            real(*args)
+            Path(str(a.profile) + ".mai-worker").write_bytes(b"")
+        with patch.object(m, "backup", side_effect), self.assertRaisesRegex(m.Hold, "mode"):
+            m.transition(a)
+        self.assertEqual(self.initial, (m.sha(self.p.read_bytes()), m.sha(self.s.read_bytes())))
+
+    def test_mai_worker_forbids_undo_too(self):
+        a = self.a
+        m.transition(a)
+        paired = m.sha(self.p.read_bytes()), m.sha(self.s.read_bytes())
+        a.operation = "undo"
+        Path(str(a.candidate) + ".mai-worker").write_bytes(b"")
+        with self.assertRaisesRegex(m.Hold,"mode"):
+            m.transition(a)
+        self.assertEqual(paired, (m.sha(self.p.read_bytes()), m.sha(self.s.read_bytes())))
+
     def test_preserve_and_undo(self):
         a = self.a
         before = sql(self.p, "SELECT * FROM decisions ORDER BY 1,2")

@@ -92,7 +92,17 @@ HUB-204 é um endurecimento defensivo específico. Sem stack trace e prova DEVIC
 não afirmar que ele corrigiu definitivamente o fechamento imediato anteriormente
 relatado pelo proprietário.
 
-## Canal próprio de Conta e migração (candidato)
+## Nome do produto no catálogo Android da Abi
+
+Na edição App Link, a oferta da Conta reconhecida pela
+[DEC-0079](../../../docs/governance/responses/DEC-0079.md)
+aparece como **Numa** na Biblioteca, na seleção de download e na confirmação
+de instalação. O identificador técnico original continua nos caminhos, no registro
+e nas referências de migração. O nome apresentado não intervém na validação
+da assinatura, da versão, do pacote ou dos bytes. A oferta exige o
+[canal Android da Abi](../../../docs/architecture/distribution.md#12-catálogo-android-na-origem-abi).
+
+## Canal próprio de Conta e migração (proposta histórica)
 
 O registro candidato de Conta no catálogo interprodutos
 `docs/architecture/hub-android-products.json` vincula pacote, repositório, canal,
@@ -130,8 +140,8 @@ Somente o manifesto App Link inclui também os pacotes reservados a Conta.
 Uma mudança do escopo exige nova compilação e conferência do manifesto final.
 O arquivo não registra uma oferta, não fixa certificado nem dispensa a decisão.
 
-A Biblioteca exige Product ativo, canal primário público de APK no próprio
-repositório, namespace direto de Conta com publicação manual, pin privado
+A Biblioteca direta exige Product ativo, canal Android público na origem
+da Abi, prefixo da Conta com publicação manual, certificado privado
 exclusivo e aprovação atual da configuração exata. A fonte de identidade
 é uma referência documental, nunca carregada como código. Sem um único APK
 elegível na versão estável, o aplicativo não é oferecido. O histórico antigo

@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-mai-vinculo-nativo-2325314c",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-31T21:12:13Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-vinculo-nativo-2325314c",
+  "base_commit": "2325314c20673c027bd67946ef4e2925c85b02c0",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/tools/mai_profile.py",
+    "apps/institution/tools/mai_runner.py",
+    "apps/institution/tools/test_mai_profile.py",
+    "docs/governance/handoffs/HO-20261231-mai-vinculo-nativo-2325314c.json"
+  ],
+  "work_completed": [
+    "Preparar, fora do checkout, uma proposta de vínculo da Mai (Instituição) com a instância de Mensagens e o certificado público da edição Conta Abi. O gerador preserva os App Links do AbiHub e do Numa e mantém o cliente PKCE desativado.",
+    "Conferir a correspondência entre o perfil declarado e o código nativo da edição Account. A admissão compara o arquivo completo com a referência revisada, exige o mesmo pacote, certificado e instância e mantém a prévia sem conta. Nenhum cadastro ou APK faz parte da proposta.",
+    "A dispensa de G2 de 10/12 na #1107 cobre o início da implementação e dos testes. G2 segue sem aprovação."
+  ],
+  "verification": [
+    {
+      "check": "Projeção da Mai e admissão do perfil nativo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Na base, passaram os 13 testes de identidade e admissão. A nova suíte falhou inicialmente pela ausência do módulo. Depois da implementação, os 20 testes passaram com python3 -ISB -m unittest discover -s apps/institution/tools -p 'test_mai_*.py'. A bancada recusou alterações no certificado e na instância, mudanças na prévia e no código externo ao bloco, clientes habilitados, troca dos vínculos anteriores e entradas extras."
+    },
+    {
+      "check": "Transição local de Mensagens",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2325314c20673c027bd67946ef4e2925c85b02c0",
+      "evidence": "Os cinco casos de test_transition.py passaram em bancos descartáveis. O serviço de Mensagens permaneceu intacto."
+    },
+    {
+      "check": "Compilação privada da base e testes do cliente",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "2325314c20673c027bd67946ef4e2925c85b02c0",
+      "evidence": "O diagnóstico privado da revisão de partida compilou Mai.Android em Release ARM64 até Compile e o servidor Institution.Server. Os testes portáteis e os casos de abertura protegida, revisão e contexto HTTP passaram com dados de bancada. Nenhum APK, AAB ou artefato publicado. O diagnóstico da base não inclui a proposta atual de perfil."
+    },
+    {
+      "check": "Conjunto de associações Android do domínio",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O primeiro CI identificou acoplamento de pacote em CHK-ARCH-REFS. A proposta agora compara o SHA-256 da projeção canônica de todas as associações existentes do domínio, sem declarar outros pacotes no produto. A bancada conferiu a projeção anterior nas duas ordens, recusou os certificados já usados e confirmou que a CLI sem substituições rejeita os vínculos sintéticos. A nova execução do verificador geral cabe ao CI."
+    }
+  ],
+  "known_issues": [
+    "As verificações do estado combinado e da aplicação em aparelho permanecem pendentes. A bancada de perfil usou entradas sintéticas.",
+    "Uma instalação real depende de confirmação da instância, custódia e recuperação do certificado exclusivo, App Link, cliente PKCE e participante autorizado. Esta proposta mantém inativos o serviço de emissão e a instalação Android."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir os testes do integrador e a revisão da proposta. Com os dados públicos conferidos, gerar a projeção em pasta privada, revisar e comprovar o vínculo da conta antes de qualquer emissão."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/deploy/messages/README.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O gerador reutiliza o perfil PKCE de mai_client.py e o contrato de check_mai_identity.py. O serviço de Mensagens mantém a identidade da instância e as autorizações."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "O produto confere a projeção integral das associações Android do domínio, sem importar o código ou as identidades dos demais produtos."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "O gerador e os testes independem do launcher e de seu pacote. A autenticação usa somente a Conta Abi e a instância de Mensagens."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "O registro indica o código de partida, o escopo, os arquivos, o resultado de cada bancada e as pendências."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Consulta direta das fontes de identidade, operação de Mensagens, escopo da Mai e integração indicadas neste registro."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A projeção exige dados públicos da instalação, conserva o cliente desativado e não fornece credencial, permissão ou decisão de emissão."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A verificação sintética cobre o vínculo proposto. A instalação e a autenticação em aparelho continuam sem comprovação."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-perfil-nativo",
+      "status": "product-specific",
+      "rationale": "A geração e a conferência vinculam o código C# específico da Mai ao contrato da instalação. A representação comum do cliente permanece no SDK existente."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "distribution"
+    ],
+    "reason": "O vínculo Android e a validação do perfil nativo participam da admissão de uma futura edição de Conta. O código em revisão não muda a identidade instalada ou a distribuição vigente."
+  }
+}

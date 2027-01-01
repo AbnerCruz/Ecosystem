@@ -18,6 +18,7 @@ ROOT = TOOLS.parents[2]
 APP = TOOLS.parent / "src/Mai.Android"
 sys.path.insert(0, str(TOOLS))
 import mai_package as m
+import mai_profile
 
 # Only an independently reviewed code change can pin the read-only HTTPS projection.
 OFFER = None
@@ -110,9 +111,11 @@ class Admission:
 
     def effective_installation(self):
         native = (APP/"DeviceAccount.cs").read_bytes()
-        require(sha(native) == self.doc["native_sha256"] and b"LinkEnabled = true;" in native
-                and b"Reviewed => null;" not in native, "inactive client")
-        return self.doc["installation"]
+        profile = self.profile()
+        projected = profile["installation"]
+        require(sha(native) == self.doc["native_sha256"] and projected == self.doc["installation"]
+                and mai_profile.matches(native, profile), "inactive or different native profile")
+        return projected
 
     def continuity(self, package, signer):
         require(package == m.PACKAGE and signer == self.p.signer_sha256, "different identity")
