@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20270101-mai-identidade-android",
   "category": "HANDOFF",
-  "timestamp": "2027-01-01T17:39:58Z",
+  "timestamp": "2027-01-01T17:45:43Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -16,10 +16,13 @@
   "pr": null,
   "files_changed": [
     "docs/governance/decisions.json",
-    "docs/governance/handoffs/HO-20270101-mai-identidade-android.json"
+    "docs/governance/handoffs/HO-20270101-mai-identidade-android.json",
+    "docs/architecture/mai-account-candidate/README.md",
+    "docs/architecture/mai-account-candidate/identity.json"
   ],
   "work_completed": [
-    "Preparar a consulta pendente da identidade Android da Mai, conforme DEC-0030. Conferir os valores da fonte e o escopo real de consulta do Abihub. O catálogo instalado e os registros de decisão vigentes ficam intactos."
+    "Preparar a consulta pendente da identidade Android da Mai, conforme DEC-0030. Conferir os valores da fonte e o escopo real de consulta do Abihub. O catálogo instalado e os registros de decisão vigentes ficam intactos.",
+    "Registrar a escolha A recebida do titular e materializar a identidade candidata. A confirmação autenticada no portal permanece disponível após a integração da consulta."
   ],
   "verification": [
     {
@@ -33,16 +36,22 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "O DER obtido na restauração coincidiu com o DER original. JDK e OpenSSL verificaram a assinatura de um desafio com validade de dez minutos. Ambientes isolados no mesmo host, com um operador. A conferência da origem e da exclusividade permanece separada."
+    },
+    {
+      "check": "Conferência local do candidato",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Coincidência com o XML, com o certificado público, com o escopo do Abihub e com a alternativa A. A alteração individual de cada um dos nove campos invalidou a conferência. Nenhuma colisão com os registros da tabela ativa."
     }
   ],
   "known_issues": [
     "O ensaio não valida a cadeia de custódia, o App Link, o acesso de um participante ou a instalação do APK. O cliente e a emissão permanecem fechados."
   ],
   "blockers": [
-    "Faltam a decisão de identidade e a confirmação independente de custódia antes de habilitar a distribuição."
+    "O titular já escolheu A na conversa. O formato de aprovação aceito pelo Abihub e pelo primeiro canal exige o registro da resposta pelo portal. A comprovação independente de custódia segue separada."
   ],
   "next_actions": [
-    "Preservar a revisão da emissão em andamento. Levar a consulta ao portal após liberar essa revisão. Não habilitar o canal somente com o ensaio."
+    "Preservar a revisão de distribuição do Numa até a conclusão da publicação. Integrar a consulta pelo fluxo oficial e aguardar o registro autenticado da alternativa escolhida. A entrada candidata permanece inativa."
   ],
   "decisions_required": [
     "DEC-0089"
@@ -63,7 +72,9 @@
     "docs/architecture/hub-android-query-scope.json",
     "docs/architecture/hub-android-products.json",
     "apps/hub/src/Hub.Core/InstallationPolicy.cs",
-    "docs/governance/responses/DEC-0030.md"
+    "docs/governance/responses/DEC-0030.md",
+    "tools/mai-distribution/first_channel.py",
+    ".github/scripts/apply-decision.cs"
   ],
   "invariants": [
     {
