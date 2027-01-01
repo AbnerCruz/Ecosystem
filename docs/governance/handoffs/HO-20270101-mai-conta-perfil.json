@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-mai-conta-perfil",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-01T05:23:04Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-conta-perfil-20270101",
+  "base_commit": "4e2c9e3fec896a9cda4e193d59e431b43a17836c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/tools/test_mai_profile.py",
+    "docs/governance/handoffs/HO-20270101-mai-conta-perfil.json"
+  ],
+  "work_completed": [
+    "Na #1107, corrigir três testes que falhavam com uma instalação já configurada da edição Conta. Recuperar a prévia em memória apenas se o registro de instalação e o arquivo Android corresponderem exatamente ao gerador original.",
+    "Testar a geração de fonte num diretório temporário sem alterar os arquivos do aplicativo, os hashes de referência ou a verificação da identidade.",
+    "A dispensa de G2 de 10/12 na #1107 cobre o início de desenvolvimento e testes. G2 permanece sem aprovação."
+  ],
+  "verification": [
+    {
+      "check": "Prévia e edição Conta",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Antes, 22 casos passaram na prévia e três falharam após gerar o perfil com identificador de instância e certificado sintéticos. Após a correção passaram os 23 casos de tools/test_mai_*.py nos dois estados. O caso novo recusa arquivo adulterado e cadastro ausente, duplicado ou divergente."
+    },
+    {
+      "check": "Transição da política de Mensagens",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Os nove testes de deploy/messages/test_transition.py passaram em cada configuração com Python isolado e bancos de teste. Os arquivos Android permaneceram idênticos após a execução."
+    }
+  ],
+  "known_issues": [
+    "O ensaio sintético não comprova recuperação da chave, implantação, emissão ou atualização em aparelho."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Validar a identidade recuperada e a instância de Mensagens antes de gerar o perfil definitivo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/deploy/messages/README.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A verificação dos bytes usa o gerador e os hashes da própria Mai."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "A preparação não importa código de outro produto."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Este registro identifica origem, escopo, testes e limites."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Consulta direta dos contratos de Mensagens e de identidade indicados neste registro."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Os testes usam arquivos temporários e não cadastram um cliente."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova sintética é distinta da instalação em produção e de validação em aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-mensagens-perfil",
+      "status": "product-specific",
+      "rationale": "O ensaio reproduz a primeira configuração de conta específica do Android da Mai com o gerador existente."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "O teste confere a integridade do perfil de autenticação. Mantém os controles de produção atuais."
+  }
+}
