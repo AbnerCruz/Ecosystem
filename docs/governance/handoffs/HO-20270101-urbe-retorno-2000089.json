@@ -55,6 +55,8 @@
     "docs/governance/responses/DEC-0085.md",
     "docs/governance/responses/DEC-0087.md",
     "docs/governance/responses/DEC-0088.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/adr/0064-numa-validacao-artefato.md",
     "docs/adr/0067-origem-abi.md"
   ],
   "invariants": [
