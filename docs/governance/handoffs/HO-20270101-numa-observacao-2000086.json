@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-numa-observacao-2000086",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-01T05:19:35Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/numa-observacao-2000086",
+  "base_commit": "4e2c9e3fec896a9cda4e193d59e431b43a17836c",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/governance/handoffs/HO-20270101-numa-observacao-2000086.json",
+    "tests/consistency/Check.cs"
+  ],
+  "work_completed": [
+    "Separar do #1338 a prova da primeira geração do catálogo Android do Numa na origem da Abi. A #1107 dispensa G2 para desenvolvimento. O verificador da base precisa conhecer a observação antes de analisar a troca de perfil.",
+    "Registrar no verificador somente o vínculo entre o catálogo da geração 1, a identidade do pacote com.abicruz.numa e a decisão DEC-0079. As condições de admissão e o perfil publicado permanecem intactos."
+  ],
+  "verification": [
+    {
+      "check": "Observação independente do catálogo e do APK",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/actions/runs/52995190089/job/164087460463 confirmou por HTTPS índice, catálogo, APK, catálogo e índice. SHA-256 do catálogo bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb. A edição 2.0.2/2000086 tem 49494643 bytes e digest 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. Identidade Android, certificado, assinaturas v2 e v3 e alinhamento conferidos com o SDK 37."
+    },
+    {
+      "check": "Leitura integral da edição 2.0.2 disponível em 01/01/2027",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O GET do catálogo da geração 1 em abicruz.com.br e o SHA-256 dos bytes do APK conferiram com 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. O índice observado ainda se referia à base anterior à inscrição."
+    },
+    {
+      "check": "Conferência das três impressões do registro",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O SHA-256 do catálogo lido novamente por HTTPS coincidiu com o registro da primeira geração. A extração dos objetos JSON originais de urbe e DEC-0079, sem reserialização, confirmou os hashes da identidade e da decisão na base 4e2c9e3f."
+    }
+  ],
+  "known_issues": [
+    "Nenhuma instalação ou atualização em aparelho. A alteração do canal, a projeção do índice na VPS e a emissão do 2000089 são operações separadas."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Após integração, testar o perfil do #1338 com o verificador atualizado da base. Preservar 2.0.2 e as duas interrupções da DEC-0088."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/adr/0067-origem-abi.md",
+    "docs/architecture/distribution.md",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/hub-android-recovery.json",
+    "docs/governance/decisions.json",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0088.md",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O verificador vincula a observação à origem oficial e ao produto existente. Não há alteração de endereço ou de perfil."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "O registro inclui as leituras independentes e identifica a alteração separada do perfil."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "O contrato de distribuição da seção 12 vincula o comprovante à identidade privada e à decisão original."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhum segredo, permissão, acesso ao assinador ou aceite de APK novo entra na revisão."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O teste local do catálogo não confirma instalação física."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "A inscrição preserva a independência de distribuição do Numa e mantém o Hub opcional."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "extreme",
+      "distribution",
+      "security"
+    ],
+    "reason": "O registro de observações fica em tests/consistency/Check.cs. A mudança acrescenta os três hashes do Numa e preserva todas as verificações e a política de integração."
+  }
+}
