@@ -18,12 +18,20 @@ def admitted(env, token, report):
     rid = int(env["GITHUB_RUN_ID"])
     get = lambda p:n.pull.api(a.REPO+p,token)
     api = lambda p:get("/actions/"+p)
-    i = a.source(get,sha)
+    signed = env.get("RESUME_SIGNED","")
+    if signed:
+        require(signed == a.RESUME_DIGEST and env["SOURCE_SHA"] == a.RESUME_SOURCE
+                and sha != a.RESUME_SOURCE and env["INTENT"] == a.RESUME_INTENT, "wrong resume request")
+        i,fields = a.resume(get,sha)
+        require(fields["source"] == a.RESUME_SOURCE, "wrong verifier revision")
+    else:
+        i = a.source(get,sha)
     require(str(i["environment_id"]) == env["ENVIRONMENT_ID"] and n.seal(i) == env["INTENT"]
             and env["GITHUB_RUN_ATTEMPT"] == "1" and sha == env["EXPECTED_MAIN"], "admission changed")
     a.environment(get,i)
-    a.checks(api,sha)
-    fields = a.build(api,sha,i,i["previous"])
+    if not signed:
+        a.checks(api,sha)
+        fields = a.build(api,sha,i,i["previous"])
     # The child may be scheduled before the coordinator's final artifact upload.
     if not report:
         parent = env["COORDINATOR"]
@@ -31,15 +39,19 @@ def admitted(env, token, report):
         for _ in range(12):
             caller=api("runs/"+parent)
             a.workflow(caller,a.PARENT,sha)
-            require(caller["event"] in ("schedule", "workflow_run"), "wrong caller")  # child verifies origin below
+            events = ("workflow_dispatch",) if signed else ("schedule","workflow_run")
+            require(caller["event"] in events, "wrong caller")  # child verifies origin below
             if caller["status"]!="in_progress":
                 break
             n.time.sleep(5)
-    r = a.child(api,a.PROMOTE,sha,i,False)
+    r = a.resume_child(api,sha,i,False) if signed else a.child(api,a.PROMOTE,sha,i,False)
     require(r["id"]==rid and r["display_title"].split()[1]==env["COORDINATOR"] and env["GITHUB_ACTOR_ID"]==str(a.BOT),"wrong receiver")
     if report is not None:
         a.owner(api,rid,i)
     policy = a.policy(i,fields,rid,report)
+    if signed and report is not None:
+        require(policy["signed_sha256"] == a.RESUME_DIGEST and policy["signed_size"] == a.RESUME_SIZE
+                and policy["receipt_sha256"] == a.RESUME_RECEIPT, "wrong review proof")
     require(promotion.channel(get,i) is True, "official predecessor changed")
     return i,fields,policy
 
@@ -102,6 +114,9 @@ def run(phase,env):
     with stage(env,"DELIVERY"):
         apk,r=job.fetch(env["APPROVED_RETURN_HOST"],ticket,session["cap"],recipient.resume(work,ticket,digest,raw))
     with stage(env,"ARTIFACT"):
+        if env.get("RESUME_SIGNED"):
+            require(r["signed_sha256"] == a.RESUME_DIGEST and r["signed_size"] == a.RESUME_SIZE
+                    and n.seal(r) == a.RESUME_RECEIPT, "wrong original receipt")
         evidence=verify_artifact(cfg,apk,r,fields,i["previous"])
     def guard():
         with stage(env,"REVALIDATION"):

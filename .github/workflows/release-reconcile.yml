@@ -1,5 +1,8 @@
 name: release-reconcile
-run-name: ${{ github.event_name == 'workflow_run' && format('Numa after {0}', github.event.workflow_run.id) || 'release-reconcile' }}
+run-name: >-
+  ${{ github.event_name == 'workflow_run' && format('Numa after {0}', github.event.workflow_run.id) ||
+      github.event_name == 'workflow_dispatch' && inputs.resume_signed != '' && format('Numa resume 53172801344 {0}', github.sha) ||
+      'release-reconcile' }}
 on:
   workflow_run:
     workflows: [consistency, integrate, numa-account-unsigned]
@@ -11,16 +14,21 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      resume_signed:
+        description: 'Numa 2000089 only, exact SHA-256 of the already signed APK'
+        required: false
+        type: string
 permissions:
   contents: read
   actions: write
 concurrency:
   # A notification must not replace a pending retry for other products.
-  group: ${{ github.event_name == 'workflow_run' && format('numa-notify-{0}', github.run_id) || 'release-reconcile' }}
+  group: ${{ (github.event_name == 'workflow_run' || inputs.resume_signed != '') && format('numa-notify-{0}', github.run_id) || 'release-reconcile' }}
   cancel-in-progress: false
 jobs:
   retry:
-    if: github.event_name != 'workflow_run'
+    if: github.event_name != 'workflow_run' && inputs.resume_signed == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +42,8 @@ jobs:
   numa:
     if: >-
       (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && inputs.resume_signed != '' &&
+        github.actor_id == '64279184' && github.actor == github.triggering_actor) ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'workflow_dispatch' &&
         github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1 &&
         github.event.workflow_run.actor.id == 41898282 && github.actor_id == '41898282' &&
@@ -61,13 +71,14 @@ jobs:
         working-directory: tools/numa-return
         env:
           COMPLETED_RUN: ${{ github.event.workflow_run.id }}
+          RESUME_SIGNED: ${{ inputs.resume_signed }}
           DEFINITION: ${{ vars.NUMA_ADMITTED_DEFINITION }}
           ENVIRONMENT_ID: ${{ vars.NUMA_ENVIRONMENT_ID }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -f ../../docs/distribution/numa-next.json || exit 0
-          sha256sum approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py | sha256sum | grep -Fxq '2fb7f46642d3683474a801c7fc854f005043d776c2a181fc14a4b1e00ea7ab3b  -'
+          [[ -n "$RESUME_SIGNED" || -f ../../docs/distribution/numa-next.json ]] || exit 0
+          sha256sum approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py | sha256sum | grep -Fxq '50daed1fe812e3afa401abc908eeb2fa9fa8ca077c441be3528ffa95203d5be2  -'
           python3 -ISB dispatch.py
       - if: steps.dispatch.outputs.receipt != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

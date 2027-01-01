@@ -13,6 +13,9 @@ on:
       intent:
         required: true
         type: string
+      resume_signed:
+        required: false
+        type: string
 
 permissions: {}
 concurrency:
@@ -21,7 +24,8 @@ concurrency:
 env:
   COORDINATOR: ${{ inputs.coordinator }}
   EXPECTED_MAIN: ${{ inputs.main_sha }}
-  SOURCE_SHA: ${{ github.sha }}
+  RESUME_SIGNED: ${{ inputs.resume_signed }}
+  SOURCE_SHA: ${{ inputs.resume_signed != '' && 'b0c5f3ab43c790a32eee0708cb74309986cca80b' || github.sha }}
   INTENT: ${{ inputs.intent }}
   APPROVED_RETURN_HOST: ${{ vars.NUMA_APPROVED_RETURN_HOST }}
   DEFINITION: ${{ vars.NUMA_ADMITTED_DEFINITION }}
@@ -49,7 +53,7 @@ jobs:
       - name: Read only reviewed verifier sources
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.SOURCE_SHA }}
           path: source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -69,7 +73,15 @@ jobs:
           set -euo pipefail
           umask 077
           [[ $DEFINITION =~ ^[0-9a-f]{64}$ ]]
-          echo "$DEFINITION  source/.github/workflows/numa-account-promote.yml" | sha256sum -c -
+          # The static verifier stays on the APK source. The admitted receiver runs on main.
+          definition=source/.github/workflows/numa-account-promote.yml
+          if [[ -n "$RESUME_SIGNED" ]]; then
+            definition="$RUNNER_TEMP/promoter.yml"
+            gh api "repos/AbnerCruz/Ecosystem/contents/.github/workflows/numa-account-promote.yml?ref=$EXPECTED_MAIN" |
+              jq -er 'select(.type == "file" and .encoding == "base64" and .path == ".github/workflows/numa-account-promote.yml") | .content' |
+              base64 --decode >"$definition"
+          fi
+          echo "$DEFINITION  $definition" | sha256sum -c -
           [[ $APPROVED_RETURN_HOST =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]]
           [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" && -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]
           mkdir "$RUNNER_TEMP/numa-kit"
@@ -81,7 +93,7 @@ jobs:
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
+          pin=e7cc6841bf1eac6660c7cf1ca63b7eb352b48d045b1e7a78f7cfda409e1b915a
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -102,7 +114,7 @@ jobs:
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
           files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
+          pin=e7cc6841bf1eac6660c7cf1ca63b7eb352b48d045b1e7a78f7cfda409e1b915a
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
       - name: Preserve only public proof digests
@@ -145,7 +157,7 @@ jobs:
       - name: Read only reviewed verifier sources
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.SOURCE_SHA }}
           path: source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -165,7 +177,15 @@ jobs:
           set -euo pipefail
           umask 077
           [[ $DEFINITION =~ ^[0-9a-f]{64}$ ]]
-          echo "$DEFINITION  source/.github/workflows/numa-account-promote.yml" | sha256sum -c -
+          # The static verifier stays on the APK source. The admitted receiver runs on main.
+          definition=source/.github/workflows/numa-account-promote.yml
+          if [[ -n "$RESUME_SIGNED" ]]; then
+            definition="$RUNNER_TEMP/promoter.yml"
+            gh api "repos/AbnerCruz/Ecosystem/contents/.github/workflows/numa-account-promote.yml?ref=$EXPECTED_MAIN" |
+              jq -er 'select(.type == "file" and .encoding == "base64" and .path == ".github/workflows/numa-account-promote.yml") | .content' |
+              base64 --decode >"$definition"
+          fi
+          echo "$DEFINITION  $definition" | sha256sum -c -
           [[ "$PROTECTED_PIN" == "$DEFINITION" ]]
           [[ $APPROVED_RETURN_HOST =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]]
           [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" && -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]
@@ -178,7 +198,7 @@ jobs:
               jq -er 'select(.type == "file" and .encoding == "base64") | .content' |
               base64 --decode >"$file"
           done
-          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
+          pin=e7cc6841bf1eac6660c7cf1ca63b7eb352b48d045b1e7a78f7cfda409e1b915a
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py issue
       - name: Upload only the public recipient and commitment
@@ -199,7 +219,7 @@ jobs:
           umask 077
           cd "$RUNNER_TEMP/numa-kit"
           files=(approval.py authorization.py job.py numa.py promotion.py pull.py recipient.py sign.py single.py)
-          pin=af6ba0bb43202c0bc5e1206948c6576e9ec477744a9204cce6a95bac34bb3444
+          pin=e7cc6841bf1eac6660c7cf1ca63b7eb352b48d045b1e7a78f7cfda409e1b915a
           sha256sum "${files[@]}" | sha256sum | grep -Fxq "$pin  -"
           python3 -ISB single.py finish >"$RUNNER_TEMP/numa-delivery/result" 2>/dev/null
           tail -1 "$RUNNER_TEMP/numa-delivery/result" | jq -ce 'select(.state=="verified-awaiting-qnax")' >>"$GITHUB_STEP_SUMMARY"
