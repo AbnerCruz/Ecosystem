@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-projeto-a-ilustracao-39074cb6",
+  "category": "RESULT",
+  "timestamp": "2027-01-01T00:03:22Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "FORJA-2",
+  "component": "ecosystem",
+  "state": "done",
+  "branch": "work/projeto-a-direcao-arte",
+  "base_commit": "39074cb67dc6b09f11d879a1d0711d53df2af6a6",
+  "commit": "91f922ac6e77bcdfacbcc186f8497d52c51a9ae9",
+  "pr": null,
+  "files_changed": [
+    "README.md",
+    "docs/governance/handoffs/HO-20270101-projeto-a-ilustracao-39074cb6.json",
+    "docs/proposals/projeto-a/README.md",
+    "docs/proposals/projeto-a/enquadramento.svg",
+    "docs/proposals/projeto-a/ilustracao.md",
+    "docs/proposals/projeto-a/prompt.md",
+    "docs/proposals/projeto-a/registro.md",
+    "docs/proposals/projeto-a/revisao.md"
+  ],
+  "work_completed": [
+    "Ligar o Projeto A à navegação do Abi e separar o pedido de pintura autônomo, a direção detalhada, a revisão e o gabarito técnico conforme #1346.",
+    "Corrigir a composição vertical segundo o vidro da v21 e manter a origem v11. Preservar as quinze matrizes e a separação de fichas pessoais, regras e código do editor."
+  ],
+  "verification": [
+    {
+      "check": "Integridade documental do registro",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "91f922ac6e77bcdfacbcc186f8497d52c51a9ae9",
+      "evidence": "dotnet run tests/consistency/Check.cs passou nos 22 checks. git diff --check e nove verificações locais de entrada, pedido, campos visuais, revisão, enquadramento, matrizes originais, XML, links e ausência dos personagens experimentais passaram. Gabarito conferido em Chromium em 320, 360 e 1024 px."
+    },
+    {
+      "check": "Enquadramento contra a referência externa da Forja",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Em Chromium 138, a máscara e o painel isolado tiveram alfa idêntico nos 1.572.864 pixels com 100% e posição 50/50. A cobertura começa em y=760 e ocupa toda a linha a partir de y=993. Procedimento, hash e limites em docs/proposals/projeto-a/registro.md."
+    }
+  ],
+  "known_issues": [
+    "A leitura independente avaliou a interpretação do pedido. A aprovação artística de uma pintura é uma etapa visual e não decorre dos testes de estrutura. Medições de navegador sem ensaio em aparelho físico.",
+    "O HTML externo v21 ainda contém o texto anterior. Este PR altera apenas a documentação do Abi."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Para uma nova ilustração, combinar a ficha com prompt.md e avaliar o resultado nos tamanhos indicados em revisao.md."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "ARCHITECTURE.md",
+    "ecosystem.json",
+    "docs/eco/README.md",
+    "docs/governance/protocolo-estudo-desenvolvimento.md",
+    "docs/governance/communication.md",
+    "docs/governance/multi-agent.md",
+    "docs/governance/definition-of-done.md",
+    "docs/governance/integration-policy.json",
+    "docs/adr/0014-fluxo-multiagente-minimo.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Tarefa FORJA-2 em #1346 com branch e handoff próprios."
+    },
+    {
+      "id": "NN-009",
+      "evidence": "Origem, medições e precedência documentadas em docs/proposals/projeto-a/registro.md e README.md."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Foram consultados diretamente o manifesto, o mapa do Abi, o protocolo e as regras de integração."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "A proposta não altera responsabilidades de produtos, contratos, dados ou governança."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Conferência documental e da máscara com escopo e limites explícitos."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "O resultado documental foi verificado no commit indicado. O estado done se efetiva na integração conforme multi-agent, seção 1, item 8."
+    }
+  ]
+}
