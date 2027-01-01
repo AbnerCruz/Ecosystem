@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-urbe-publicacao-autonoma",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-01T21:40:16Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/eco-deploy-autonomo-urbe",
+  "base_commit": "134c2c24632328f9da69c1aecea38fedad4e9ecc",
+  "commit": "23cc6750b6062d09fb9d18449885076a53f0dea6",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-attest.yml",
+    ".github/workflows/release-reconcile.yml",
+    "docs/governance/handoffs/HO-20270101-urbe-publicacao-autonoma.json",
+    "tools/numa-automatic/README.md",
+    "tools/numa-automatic/authorization.py",
+    "tools/numa-automatic/dispatch.py",
+    "tools/numa-automatic/single.py",
+    "tools/numa-automatic/test_auto.py",
+    "tools/numa-automatic/test_product.py"
+  ],
+  "work_completed": [
+    "O titular delegou ao Eco-Deploy a decisão de publicação das atualizações do Numa no Abihub a partir da geração 3. A regra substitui a confirmação por versão para a identidade já inscrita. Mantém o ambiente anterior, os registros históricos e os controles de origem, compilação e verificação do APK.",
+    "O coordenador avalia a integração do produto feita pelo bot e o PR do titular. A intenção é derivada da versão publicada e dos certificados públicos. Dois jobs independentes entregam as provas à VPS sem autorização de escrita no catálogo. A fila de APKs do GitHub permanece desligada."
+  ],
+  "verification": [
+    {
+      "check": "Seleção do produto e autorização automática",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "23cc6750b6062d09fb9d18449885076a53f0dea6",
+      "evidence": "14 testes em python3 -B -m unittest discover -s tools/numa-automatic. Cobrem origem e dois pais, mudanças sem produto, aprovação indevida, SHA divergente, expiração e reconciliação sem emissão duplicada. Sintaxe Bash e YAML verificada e conjuntos de scripts medidos."
+    }
+  ],
+  "known_issues": [
+    "Instalação, atualização, SAF, reinício offline, reconexão e sincronização entre aparelhos permanecem sem comprovação em dispositivo (DEC-0084)."
+  ],
+  "blockers": [
+    "Até a ativação coordenada do novo hash no repositório e do controlador na VPS, nenhuma atualização é autorizada pelo novo canal."
+  ],
+  "next_actions": [
+    "Conferir integração, recibo da geração 2, medição da VPS e disponibilidade dos certificados. Observar a próxima mudança real do produto sem fabricar uma atualização."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "tools/numa-return/README.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/governance/responses/DEC-0084.md",
+    "docs/governance/responses/DEC-0085.md",
+    "docs/governance/responses/DEC-0087.md",
+    "docs/governance/responses/DEC-0088.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/adr/0064-numa-validacao-artefato.md",
+    "docs/adr/0067-origem-abi.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente a edição Conta Abi. O estágio e a beta local permanecem inalterados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente recibos, identificadores, hashes e certificados públicos. As chaves privadas permanecem sob custódia. Nenhum APK é publicado no GitHub."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Coordenação de atualizações estáveis da edição Conta Abi e validação automática no lugar da confirmação recorrente. O integrador e a identidade Android permanecem intactos."
+  }
+}
