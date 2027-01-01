@@ -1,8 +1,5 @@
 name: release-reconcile
-run-name: >-
-  ${{ github.event_name == 'workflow_run' && format('Numa after {0}', github.event.workflow_run.id) ||
-      github.event_name == 'workflow_dispatch' && inputs.resume_signed != '' && format('Numa resume 53172801344 {0}', github.sha) ||
-      'release-reconcile' }}
+run-name: ${{ github.event_name == 'workflow_run' && format('Numa after {0}', github.event.workflow_run.id) || inputs.numa_source != '' && format('Numa wake {0} {1}', inputs.numa_source, inputs.numa_build || 'checks') || 'release-reconcile' }}
 on:
   workflow_run:
     workflows: [consistency, integrate, numa-account-unsigned]
@@ -13,22 +10,27 @@ on:
     paths: ['docs/distribution/release-queue/**']
   schedule:
     - cron: '17 * * * *'
+    - cron: '37,57 * * * *'
   workflow_dispatch:
     inputs:
-      resume_signed:
-        description: 'Numa 2000089 only, exact SHA-256 of the already signed APK'
-        required: false
+      numa_source:
+        description: 'Numa • revisão integrada exata (deixe vazio para a fila geral)'
         type: string
+        required: false
+      numa_build:
+        description: 'Numa • ID da compilação já emitida para essa revisão'
+        type: string
+        required: false
 permissions:
   contents: read
   actions: write
 concurrency:
   # A notification must not replace a pending retry for other products.
-  group: ${{ (github.event_name == 'workflow_run' || inputs.resume_signed != '') && format('numa-notify-{0}', github.run_id) || 'release-reconcile' }}
+  group: ${{ (github.event_name == 'workflow_run' || inputs.numa_source != '') && format('numa-notify-{0}', github.run_id) || 'release-reconcile' }}
   cancel-in-progress: false
 jobs:
   retry:
-    if: github.event_name != 'workflow_run' && inputs.resume_signed == ''
+    if: github.event.schedule != '37,57 * * * *' && github.event_name != 'workflow_run' && inputs.numa_source == '' && inputs.numa_build == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,10 +42,19 @@ jobs:
         run: python3 .github/integrator/lifecycle.py dispatch --repo "$GITHUB_REPOSITORY"
 
   numa:
+    # A schedule may issue a child only after its other job has succeeded.
+    # For Numa-only wakes and completion events that job is intentionally skipped.
+    needs: retry
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
     if: >-
-      (github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.resume_signed != '' &&
-        github.actor_id == '64279184' && github.actor == github.triggering_actor) ||
+      !cancelled() &&
+      ((github.event_name == 'schedule' && (needs.retry.result == 'success' || (github.event.schedule == '37,57 * * * *' && needs.retry.result == 'skipped'))) ||
+       (github.event_name == 'workflow_dispatch' && inputs.numa_source == github.sha &&
+        github.actor == github.triggering_actor &&
+        github.actor_id == '41898282') ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'workflow_dispatch' &&
         github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1 &&
         github.event.workflow_run.actor.id == 41898282 && github.actor_id == '41898282' &&
@@ -51,13 +62,13 @@ jobs:
         github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha == github.sha)) &&
       github.repository_id == '1398477796' && github.workflow_sha == github.sha &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
-      vars.NUMA_APPROVED_RETURN_HOST != '' &&
+      vars.NUMA_APPROVED_RETURN_HOST == 'conta.abicruz.com.br' &&
       vars.NUMA_ADMITTED_DEFINITION != '' && vars.NUMA_ENVIRONMENT_ID != ''
     concurrency:
       group: numa-account-dispatch
       cancel-in-progress: false
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -65,21 +76,23 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             tools/numa-return
-            docs/distribution
+            tools/numa-automatic
             .github/workflows
       - id: dispatch
-        working-directory: tools/numa-return
+        working-directory: tools/numa-automatic
         env:
-          COMPLETED_RUN: ${{ github.event.workflow_run.id }}
-          RESUME_SIGNED: ${{ inputs.resume_signed }}
+          COMPLETED_RUN: ${{ inputs.numa_build || github.event.workflow_run.id }}
+          NUMA_SOURCE: ${{ inputs.numa_source }}
           DEFINITION: ${{ vars.NUMA_ADMITTED_DEFINITION }}
           ENVIRONMENT_ID: ${{ vars.NUMA_ENVIRONMENT_ID }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ -n "$RESUME_SIGNED" || -f ../../docs/distribution/numa-next.json ]] || exit 0
-          sha256sum approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py | sha256sum | grep -Fxq '50daed1fe812e3afa401abc908eeb2fa9fa8ca077c441be3528ffa95203d5be2  -'
-          python3 -ISB dispatch.py
+          kit="$RUNNER_TEMP/numa-coordinator"
+          mkdir -m 700 "$kit"
+          install -m 400 authorization.py dispatch.py ../numa-return/{approval,numa,promotion,pull,sign,transport}.py "$kit/"
+          (cd "$kit" && sha256sum approval.py authorization.py dispatch.py numa.py promotion.py pull.py sign.py transport.py | sha256sum | grep -Fxq 'a6a59b139b8e8a21811ab27e95e25635069c4dab0c8130ec30c6ab852cc0973c  -')
+          python3 -ISB "$kit/dispatch.py"
       - if: steps.dispatch.outputs.receipt != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -87,3 +100,15 @@ jobs:
           path: ${{ runner.temp }}/numa-dispatch.txt
           if-no-files-found: error
           retention-days: 7
+      - name: Follow this build even when workflow_run is lost
+        if: steps.dispatch.outputs.build != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ steps.dispatch.outputs.build }}
+          GH_PROMPT_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          [[ "$BUILD" =~ ^[1-9][0-9]{0,19}$ ]]
+          if ! timeout 30s gh workflow run release-reconcile.yml --repo "$GITHUB_REPOSITORY" --ref main -f "numa_source=$GITHUB_SHA" -f "numa_build=$BUILD"; then
+            echo "::warning::Numa follow-up unconfirmed. Keep the receipt and let the scheduled coordinator reconcile."
+          fi
