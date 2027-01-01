@@ -104,6 +104,10 @@ def intent(i, prior):
 def source(get, sha):
     require(re.fullmatch("[0-9a-f]{40}",sha) and get("/git/ref/heads/main")["object"]["sha"] == sha,
             "detached source")
+    return _integrated_intent(get,sha)
+
+
+def _integrated_intent(get, sha):
     r = get("/contents/"+NEXT+"?ref="+sha)
     require(r["type"]=="file" and r["path"]==NEXT and r["encoding"]=="base64" and 0 < r["size"] <= 16384,"intent")
     i = json.loads(base64.b64decode("".join(r["content"].split()),validate=True),object_pairs_hook=n.approval.unique)
@@ -203,6 +207,131 @@ def build(api,sha,i,prior):
                 run_id=r["id"],attempt=1,artifact_id=a["id"],zip_sha256=a["digest"][7:],
                 apk_sha256=match[1],envelope_sha256=match[2],transfer_cert_sha256=transfer,
                 return_cert_sha256=i["return_cert_sha256"])
+
+
+# One recovery of the existing private artifact. Its build and recipient have distinct
+# authenticated revisions. All pins are constants of the reviewed kit, never inputs.
+RESUME_SOURCE = "b0c5f3ab43c790a32eee0708cb74309986cca80b"
+RESUME_DIGEST = "6360bca70228368ffe089c0dab99b056f6e421091308ab5eb7768e83683fd4c8"
+RESUME_SIZE = 49666874
+RESUME_RECEIPT = "90820245b2431112fd4c5be7a2e1981cd4ff6a2c50dbadeeadc2bb6dcff3b792"
+RESUME_FAILED = 53172801344
+RESUME_INTENT = "133d10419318cdc5252e836b3aa52d804f0fae09843716fac6fefc0282740516"
+RESUME_FIELDS = "da778ccb0476b7563dfbb132b87bb5d8eba4c24d8313cac2fda6eaa1491d44e1"
+RESUME_FILES = frozenset((
+    ".github/workflows/numa-account-promote.yml",
+    ".github/workflows/release-reconcile.yml",
+    "tools/numa-return/authorization.py",
+    "tools/numa-return/dispatch.py",
+    "tools/numa-return/single.py",
+    "tools/numa-return/test_return89.py",
+    "tools/numa-return/test_resume_dispatch.py",
+    "docs/governance/handoffs/HO-20270101-urbe-retorno-2000089.json",
+))
+
+
+def _resume_checks(api,sha):
+    for name in CHECKS:
+        rows = runs(api,name,sha)
+        require(rows and all((r["status"],r["conclusion"]) == ("completed","success")
+                             for r in rows), "incomplete recovery checks")
+        official = [r for r in rows if r["event"] == "workflow_dispatch" and r["actor"]["id"] == BOT]
+        require(official, "missing official check")
+        for row in official:
+            workflow(row,name,sha)
+            require(row["triggering_actor"]["id"] == BOT, "untrusted check")
+
+
+def _failed_review(api):
+    row, = runs(api,PROMOTE,RESUME_SOURCE)
+    workflow(row,PROMOTE,RESUME_SOURCE)
+    require(row["id"] == RESUME_FAILED and row["event"] == "workflow_dispatch"
+            and row["actor"]["id"] == row["triggering_actor"]["id"] == BOT
+            and row["display_title"] == "Numa 53172773460 "+RESUME_INTENT
+            and (row["status"],row["conclusion"]) == ("completed","failure"),
+            "different interrupted review")
+    prefix = "runs/"+str(RESUME_FAILED)
+    page = api(prefix+"/attempts/1/jobs")
+    review, publish = page["jobs"]
+    require(page["total_count"] == 2 and review["name"] == "review"
+            and (review["status"],review["conclusion"]) == ("completed","failure")
+            and [s["name"] for s in review["steps"] if s["conclusion"] == "failure"] ==
+                ["Receive and verify signed bytes in this job"]
+            and publish["name"].startswith("Publish ")
+            and (publish["status"],publish["conclusion"]) == ("completed","skipped")
+            and api(prefix+"/approvals") == [], "original review not closed before approval")
+    page = api(prefix+"/artifacts")
+    ticket, = page["artifacts"]
+    # Identify the old ticket only. Never download it, enrol it, or reuse its recipient.
+    require(page["total_count"] == 1 and ticket["id"] == 18414323725
+            and ticket["name"] == f"numa-review-{RESUME_FAILED}-1"
+            and ticket["digest"] == "sha256:5fbbe08ca17a8696de9efa3d51e91d85f32d54e37c12e4752850b96d02546339",
+            "wrong original review ticket")
+
+
+def resume(get,sha):
+    """Validate the original build and one direct, delivery-only integration on main."""
+    require(re.fullmatch("[0-9a-f]{40}",sha) and sha != RESUME_SOURCE
+            and get("/git/ref/heads/main")["object"]["sha"] == sha, "not the recovery head")
+    commit = get("/commits/"+sha)
+    first, second = commit["parents"]
+    lines = commit["commit"]["message"].splitlines()
+    require(commit["sha"] == sha and first["sha"] == RESUME_SOURCE
+            and re.fullmatch("[0-9a-f]{40}",second["sha"]) and second["sha"] != RESUME_SOURCE
+            and [s for s in lines if s.startswith("Integration-Main:")] == ["Integration-Main: "+RESUME_SOURCE]
+            and [s for s in lines if s.startswith("Integration-PR-Head:")] == ["Integration-PR-Head: "+second["sha"]],
+            "not the reviewed integration")
+    # The permitted scope fits strictly within the first REST page. No change to
+    # the intent, application, unsigned workflow, profiles or static verifiers.
+    files = commit["files"]
+    require(0 < len(files) < 30 and len(files) == len(RESUME_FILES)
+            and {f["filename"] for f in files} == RESUME_FILES
+            and all(f["status"] in ("added","modified") and "previous_filename" not in f for f in files),
+            "unexpected recovery changes")
+    i = _integrated_intent(get,RESUME_SOURCE)
+    require(n.seal(i) == RESUME_INTENT and i["previous"] == PREDECESSOR
+            and i["versionCode"] == "2000089" and generation(i) == 2
+            and n.pull.HEX.fullmatch(RESUME_RECEIPT) and n.pull.HEX.fullmatch(RESUME_DIGEST),
+            "different recovery intent")
+    api = lambda path:get("/actions/"+path)
+    _resume_checks(api,RESUME_SOURCE)
+    _resume_checks(api,sha)
+    fields = build(api,RESUME_SOURCE,i,PREDECESSOR)
+    require(fields["run_id"] == 53112145076 and n.seal(fields) == RESUME_FIELDS,
+            "different recovery build")
+    _failed_review(api)
+    require(get("/git/ref/heads/main")["object"]["sha"] == sha and i["expires"] > time.time(),
+            "superseded or expired recovery")
+    return i,fields
+
+
+def resume_child(api,sha,i,completed):
+    """One original bot receiver, tied to a successful owner wake, never a deployment approval."""
+    require(re.fullmatch("[0-9a-f]{40}",sha) and sha != RESUME_SOURCE
+            and n.seal(i) == RESUME_INTENT and i["expires"] > time.time(), "wrong recovery context")
+    require(not runs(api,BUILD,sha), "new build during recovery")
+    row, = runs(api,PROMOTE,sha)
+    workflow(row,PROMOTE,sha)
+    require(row["id"] not in (*HALTED_RUNS,RESUME_FAILED) and row["event"] == "workflow_dispatch"
+            and row["actor"]["id"] == row["triggering_actor"]["id"] == BOT
+            and (row["status"],row["conclusion"]) == (("completed","success") if completed else ("in_progress",None)),
+            "wrong recovery receiver")
+    match = re.fullmatch(r"Numa ([1-9][0-9]{0,19}) "+RESUME_INTENT,row["display_title"])
+    require(match, "unbound recovery run")
+    parent = api("runs/"+match[1])
+    workflow(parent,PARENT,sha)
+    require(str(parent["id"]) == match[1] and parent["id"] != row["id"]
+            and parent["event"] == "workflow_dispatch"
+            and parent["actor"]["id"] == parent["triggering_actor"]["id"] == OWNER
+            and parent["display_title"] == f"Numa resume {RESUME_FAILED} {sha}"
+            and (parent["status"],parent["conclusion"]) == ("completed","success"),
+            "wrong recovery coordinator")
+    page = api("runs/"+match[1]+"/artifacts")
+    receipt, = page["artifacts"]
+    require(page["total_count"] == 1 and receipt["expired"] is False
+            and receipt["name"] == f'numa-dispatch-{row["id"]}-{RESUME_INTENT}',
+            "recovery receipt missing")
+    return row
 
 
 def environment(get, i):

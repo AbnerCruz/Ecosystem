@@ -60,17 +60,52 @@ def plan(get,sha,run,admission,channel,trigger):
     return a.PROMOTE,dict(inputs,main_sha=sha)
 
 
+def resume_plan(get,sha,run,i,signed):
+    """One owner request for an existing private APK. Never select a build."""
+    require(signed == a.RESUME_DIGEST and n.seal(i) == a.RESUME_INTENT, "wrong resume request")
+    api = lambda p: get("/actions/"+p)
+
+    def active():
+        parent = api("runs/"+str(run))
+        a.workflow(parent,a.PARENT,sha)
+        require(parent["id"] == run and parent["event"] == "workflow_dispatch"
+                and parent["actor"]["id"] == parent["triggering_actor"]["id"] == a.OWNER
+                and parent["display_title"] == f"Numa resume {a.RESUME_FAILED} {sha}"
+                and (parent["status"],parent["conclusion"]) == ("in_progress",None),
+                "inactive or unauthorized resume coordinator")
+        require(not a.runs(api,a.BUILD,sha) and not a.runs(api,a.PROMOTE,sha), "resume already used")
+
+    active()
+    original,fields = a.resume(get,sha)
+    require(i == original and fields["source"] == a.RESUME_SOURCE, "changed signing request")
+    a.environment(get,i)
+    require(promotion.channel(get,i,True) is True, "origin not verified")
+    active()
+    require(i["expires"] > n.time.time(), "intent expired during origin check")
+    return a.PROMOTE,dict(main_sha=sha,coordinator=str(run),intent=a.RESUME_INTENT,resume_signed=signed)
+
+
 def main():
     token = os.environ.pop("GH_TOKEN")
     sha = os.environ["GITHUB_SHA"]
     get = lambda p: n.pull.api(a.REPO+p,token)
     i = json.loads(Path("../../docs/distribution/numa-next.json").read_bytes(),object_pairs_hook=n.approval.unique)
-    if i["base"] != get("/git/commits/"+sha)["parents"][0]["sha"] or i["expires"] <= n.time.time():
+    signed = os.environ.get("RESUME_SIGNED")
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    if signed or (signed is not None and event == "workflow_dispatch"):
+        require(signed == a.RESUME_DIGEST and event == "workflow_dispatch"
+                and os.environ["GITHUB_ACTOR_ID"] == str(a.OWNER) and os.environ["GITHUB_RUN_ATTEMPT"] == "1"
+                and os.environ["COMPLETED_RUN"] == "", "unauthorized resume request")
+    elif i["base"] != get("/git/commits/"+sha)["parents"][0]["sha"] or i["expires"] <= n.time.time():
         return
     require(os.environ["DEFINITION"] == n.sign.digest(Path("../../.github/workflows/"+a.PROMOTE))
             and os.environ["ENVIRONMENT_ID"]==str(i["environment_id"]),"not admitted")
-    selection = plan(get,sha,int(os.environ["GITHUB_RUN_ID"]),n.seal(i),
-                     lambda intent,full:promotion.channel(get,intent,full),os.environ["COMPLETED_RUN"])
+    run = int(os.environ["GITHUB_RUN_ID"])
+    if signed:
+        selection = resume_plan(get,sha,run,i,signed)
+    else:
+        selection = plan(get,sha,run,n.seal(i),lambda intent,full:promotion.channel(get,intent,full),
+                         os.environ["COMPLETED_RUN"])
     if not selection:
         return
     name,inputs = selection
