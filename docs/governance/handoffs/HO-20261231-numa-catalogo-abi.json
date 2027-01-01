@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "message_id": "HO-20261231-numa-catalogo-abi",
   "category": "HANDOFF",
-  "timestamp": "2027-01-01T05:14:56Z",
+  "timestamp": "2027-01-01T05:43:03Z",
   "agent": {
     "id": "codex",
     "kind": "ai-agent"
@@ -11,18 +11,17 @@
   "component": "hub",
   "state": "review",
   "branch": "work/numa-vps-abi-2000086",
-  "base_commit": "4e2c9e3fec896a9cda4e193d59e431b43a17836c",
+  "base_commit": "2d047b556405e0b1ac725f546419506b2ce9aa05",
   "commit": null,
   "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1338",
   "files_changed": [
     "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
     "docs/distribution/current.profile.json",
     "docs/governance/handoffs/HO-20261231-numa-catalogo-abi.json",
-    "ecosystem.json",
-    "tests/consistency/Check.cs"
+    "ecosystem.json"
   ],
   "work_completed": [
-    "Inscrever o Android do Numa Conta Abi na origem oficial da VPS no escopo da #1107 com dispensa de G2 para desenvolvimento. O vínculo de entrada cobre o catálogo conferido da geração 1, a identidade com.abicruz.numa e o objeto da DEC-0079. Preservar o catálogo Windows e a PWA na configuração anterior.",
+    "Na #1107 com dispensa de G2 para desenvolvimento, usar no Android o catálogo da VPS conferido em #1348. O vínculo preserva a identidade com.abicruz.numa e a DEC-0079, a PWA e o catálogo Windows.",
     "Retirar o APK do canal GitHub do Numa no perfil de distribuição. A Biblioteca do piloto preparado em #1337 exige a mesma inscrição. Os testes exercitam os dois perfis sem buscar pacotes externos ou modificar dados de funcionamento."
   ],
   "verification": [
@@ -49,6 +48,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "O GET do catálogo da geração 1 em abicruz.com.br e o SHA-256 dos bytes do APK conferiram com 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. O índice observado ainda se referia à base anterior à inscrição."
+    },
+    {
+      "check": "Cliente Android do Abihub e projeção do perfil completo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O job 164409430727 passou nas duas suítes de 9 e 397 casos com as asserções de nome do #1342. A compilação Android passou no job 164409411824. Na conferência da projeção, somente o manifesto e o perfil mudaram entre os cinco documentos. O verificador recusou a alteração de um byte em cada entrada. O catálogo permaneceu idêntico antes e depois da transferência da 2.0.2."
     }
   ],
   "known_issues": [
@@ -104,10 +109,10 @@
   "criticality": {
     "declared": "critical",
     "classes": [
-      "extreme",
       "distribution",
+      "architecture",
       "security"
     ],
-    "reason": "O verificador de consistência recebe a observação real exigida pelo contrato. O perfil vigente passa a oferecer o catálogo HTTPS do Numa para Android, sem mudança nas regras de prova ou de integração."
+    "reason": "A troca usa o registro da geração 1 incorporado em #1348. O perfil seleciona uma única rota de distribuição Android para o Numa, sem alterar o verificador, as chaves ou o estágio."
   }
 }
