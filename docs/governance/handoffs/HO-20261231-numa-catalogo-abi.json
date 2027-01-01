@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261231-numa-catalogo-abi",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-01T05:43:03Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "work/numa-vps-abi-2000086",
+  "base_commit": "2d047b556405e0b1ac725f546419506b2ce9aa05",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1338",
+  "files_changed": [
+    "apps/hub/tests/Hub.Tests/AbiDistributionTests.cs",
+    "docs/distribution/current.profile.json",
+    "docs/governance/handoffs/HO-20261231-numa-catalogo-abi.json",
+    "ecosystem.json"
+  ],
+  "work_completed": [
+    "Na #1107 com dispensa de G2 para desenvolvimento, usar no Android o catálogo da VPS conferido em #1348. O vínculo preserva a identidade com.abicruz.numa e a DEC-0079, a PWA e o catálogo Windows.",
+    "Retirar o APK do canal GitHub do Numa no perfil de distribuição. A Biblioteca do piloto preparado em #1337 exige a mesma inscrição. Os testes exercitam os dois perfis sem buscar pacotes externos ou modificar dados de funcionamento."
+  ],
+  "verification": [
+    {
+      "check": "Observação independente do catálogo e do APK",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/actions/runs/52995190089/job/164087460463 confirmou por HTTPS índice, catálogo, APK, catálogo e índice. SHA-256 do catálogo bb09c5a4dd1e7af7f3621ced3210e64244b563c7acb9648dc2b4bda72fd232cb. A edição 2.0.2/2000086 tem 49494643 bytes e digest 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. Identidade Android, certificado, assinaturas v2 e v3 e alinhamento conferidos com o SDK 37."
+    },
+    {
+      "check": "Projeção e registro de entrada",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Bancada parcial. Cinco falhas iniciais em nove testes de perfil, hashes dos objetos originais, schemas, continuidade dos demais canais, cinco documentos de controle e vínculo dos três workflows com a custódia. Nove passaram após a alteração. No SDK .NET 10.0.405, a leitura C# do perfil candidato e os seis cenários de AbiChannelTests passaram com reflexão JSON desabilitada."
+    },
+    {
+      "check": "Regressão da Biblioteca",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Em checkout parcial com SDK 10.0.405, 394 testes do Hub passaram na base. A projeção nova reproduziu duas falhas nos casos acoplados ao perfil histórico. Com os testes ajustados passaram os 394 nos dois perfis, sem testes ignorados."
+    },
+    {
+      "check": "Leitura integral da edição 2.0.2 disponível em 01/01/2027",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O GET do catálogo da geração 1 em abicruz.com.br e o SHA-256 dos bytes do APK conferiram com 2fdc395eaf7a75a9b02d05f4d732912fe227737336d842b12b7d164aa044abfe. O índice observado ainda se referia à base anterior à inscrição."
+    },
+    {
+      "check": "Cliente Android do Abihub e projeção do perfil completo",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O job 164409430727 passou nas duas suítes de 9 e 397 casos com as asserções de nome do #1342. A compilação Android passou no job 164409411824. Na conferência da projeção, somente o manifesto e o perfil mudaram entre os cinco documentos. O verificador recusou a alteração de um byte em cada entrada. O catálogo permaneceu idêntico antes e depois da transferência da 2.0.2."
+    }
+  ],
+  "known_issues": [
+    "O proprietário dispensou o ensaio de atualização do Abihub 10 para o 12 nesta entrega. Não se verificaram a instalação sobre o 10, a preservação da sessão ou a abertura em aparelho. A inscrição não emite o Numa 2000089 e não inclui a Mai."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir a projeção dos cinco documentos desta integração no índice da VPS e confirmar a oferta do Numa na Biblioteca do piloto assinado. Preservar a 2.0.2 e as duas tentativas interrompidas da DEC-0088. A intenção 2000089 segue a ADR-0067."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/adr/0012-contratos-da-fase-2.md",
+    "docs/adr/0018-instalacao-e-launcher-do-hub.md",
+    "docs/adr/0063-numa-autorizacao-por-versao.md",
+    "docs/adr/0067-origem-abi.md",
+    "docs/architecture/distribution.md",
+    "docs/architecture/hub-android-products.json",
+    "docs/architecture/hub-android-recovery.json",
+    "docs/governance/decisions.json",
+    "docs/governance/responses/DEC-0079.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0088.md",
+    "docs/governance/integration-policy.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A localização do catálogo usa a origem fixa do manifesto. O perfil guarda a referência e o comprovante da primeira geração."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Este registro separa a conferência HTTPS anterior, a projeção em bancada e a troca operacional."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "O contrato de distribuição da seção 12 vincula o comprovante à identidade privada e à decisão original."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Nenhum segredo, permissão, acesso ao assinador ou aceite de APK novo entra na revisão."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "O teste local do catálogo não confirma instalação física."
+    },
+    {
+      "id": "NN-023",
+      "evidence": "A inscrição preserva a independência de distribuição do Numa e mantém o Hub opcional."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution",
+      "architecture",
+      "security"
+    ],
+    "reason": "A troca usa o registro da geração 1 incorporado em #1348. O perfil seleciona uma única rota de distribuição Android para o Numa, sem alterar o verificador, as chaves ou o estágio."
+  }
+}
