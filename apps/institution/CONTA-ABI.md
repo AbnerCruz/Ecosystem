@@ -27,6 +27,14 @@ uma cópia para revisão do host Android. Seleciona o perfil apenas na edição
 Account e preserva a prévia sem conta. A proposta de Mensagens mantém
 consulta de gestão, resposta final e inferência opcionais desligadas.
 
+Para propor a ação **Perguntar à IA** em uma sala autorizada, use
+`python3 -ISB tools/mai_profile.py source --mai-replies < "$work/Account.review.json" > "$work/DeviceAccount.replies.cs"`.
+O arquivo de perfil permanece idêntico. A variante altera apenas o argumento
+`MaiReplies` no bloco Android da edição Conta. A revisão deve fixar o SHA-256
+da fonte exata escolhida em `native_sha256`. Trocar de variante invalida essa
+conferência. A escolha mantém a autenticação, as concessões e a oferta de
+Mensagens sob os controles existentes. O gerador não inicia o motor local.
+
 A admissão compara o hash da fonte revisada com o registro independente e
 confere o bloco de instalação contra o perfil. Rejeita qualquer alteração
 fora desse bloco em relação à fonte de referência. Ao alterar o host,

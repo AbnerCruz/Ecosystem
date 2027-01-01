@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-mai-perfil-respostas",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-01T17:35:19Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-perfil-respostas-20270101",
+  "base_commit": "b0c5f3ab43c790a32eee0708cb74309986cca80b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/tools/mai_profile.py",
+    "apps/institution/tools/mai_runner.py",
+    "apps/institution/tools/test_mai_profile.py",
+    "docs/governance/handoffs/HO-20270101-mai-perfil-respostas.json"
+  ],
+  "work_completed": [
+    "Permitir que a revisão da edição Conta selecione a ação Perguntar à IA na fonte Android. O comando source sem opção continua idêntico e o registro de instalação continua desativado.",
+    "A admissão exige a fonte exata da revisão. Conferir a variante contra o perfil, recusar opções de linha de comando inesperadas e testar a troca das variantes.",
+    "A dispensa de G2 de 10/12 na #1107 cobre o início de desenvolvimento e testes. G2 permanece sem aprovação."
+  ],
+  "verification": [
+    {
+      "check": "Geração do perfil, seleção da ação e admissão",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "25 testes tools/test_mai_*.py em cada estado de bancada, com prévia, edição Conta padrão e edição com ação de resposta. A fonte padrão e o perfil mantiveram os bytes anteriores. Troca de variante, cliente ativo e campo adicional foram recusados."
+    },
+    {
+      "check": "Transição de Mensagens",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Nove testes deploy/messages/test_transition.py por estado. Somente entradas sintéticas e bancos temporários."
+    }
+  ],
+  "known_issues": [
+    "A integração em aparelho, o provedor de inferência e a resposta real dependem de validação própria. A mudança não habilita a Conta, a oferta de emissão nem rotas na VPS."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Revisar o resultado do CI Android e a edição Conta antes da seleção definitiva. Preservar a revisão de distribuição em curso até a confirmação do catálogo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/deploy/messages/README.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A verificação dos bytes usa o gerador e os hashes da própria Mai."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "A preparação não importa código de outro produto."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Este registro identifica origem, escopo, testes e limites."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Consulta direta dos contratos de Mensagens e de identidade indicados neste registro."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "O teste usa apenas uma instância sintética. A seleção da fonte não concede acesso nem aciona provedor."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova sintética é distinta da instalação em produção e de validação em aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-mensagens-perfil",
+      "status": "product-specific",
+      "rationale": "Seleção restrita à sala direta e ao código Android da Mai. Reutiliza o contrato de instalação e a ação existentes."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "distribution"
+    ],
+    "reason": "Confere a variante exata que o empacotador da edição autenticada poderá admitir."
+  }
+}

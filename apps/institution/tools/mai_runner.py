@@ -113,8 +113,10 @@ class Admission:
         native = (APP/"DeviceAccount.cs").read_bytes()
         profile = self.profile()
         projected = profile["installation"]
+        # The decision pins one exact variant. No build argument can switch between them.
         require(sha(native) == self.doc["native_sha256"] and projected == self.doc["installation"]
-                and mai_profile.matches(native, profile), "inactive or different native profile")
+                and (mai_profile.matches(native, profile) or mai_profile.matches(native, profile, mai_replies=True)),
+                "inactive or different native profile")
         return projected
 
     def continuity(self, package, signer):
