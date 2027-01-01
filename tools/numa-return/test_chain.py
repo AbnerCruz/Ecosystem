@@ -42,14 +42,17 @@ class Chain(unittest.TestCase):
         resp.status = 200
         return resp
 
-    def run_once(self, parent, origin, event_id=None):
+    def run_once(self, parent, origin, event_id=None, wake=False):
         f = self.f
         row = f.api["/actions/runs/"+str(parent)]
         row.update(status="in_progress",conclusion=None,event="workflow_run" if origin else "schedule",
                    display_title=f"Numa after {origin}" if origin else "release-reconcile")
+        if wake:
+            row.update(event="workflow_dispatch",display_title=f"Numa wake {f.sha} {origin or 'checks'}")
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp,"output")
             env = dict(GH_TOKEN="fixture", GITHUB_SHA=f.sha, GITHUB_RUN_ID=str(parent),
+                       GITHUB_EVENT_NAME=row["event"], NUMA_SOURCE=f.sha if wake else "",
                        COMPLETED_RUN=str(origin or "") if event_id is None else event_id,
                        DEFINITION="fixture", ENVIRONMENT_ID=str(a.ENV_ID), RUNNER_TEMP=tmp, GITHUB_OUTPUT=str(out))
             with patch.dict(os.environ,env), patch.object(n.pull.CLIENT,"open",self.response), \
@@ -59,9 +62,21 @@ class Chain(unittest.TestCase):
                 dispatch.main()
             if out.exists():
                 receipt = f.api[f"/actions/runs/{parent}/artifacts"]["artifacts"][0]["name"]+"\n"
-                self.assertEqual(out.read_text(),"receipt="+receipt)
+                follow = f"build={parent+1}\n" if self.calls[-1].endswith(a.BUILD+"/dispatches") else ""
+                self.assertEqual(out.read_text(),"receipt="+receipt+follow)
                 self.assertEqual(Path(tmp,"numa-dispatch.txt").read_text(),receipt)
             row.update(status="completed",conclusion="success")
+
+    def test_lost_notifications_and_late_duplicates(self):
+        self.run_once(5,None,wake=True)
+        self.f.rows[a.BUILD] = self.build
+        self.run_once(7,6,wake=True)
+        self.f.rows[a.PROMOTE] = self.promote
+        self.assertFalse(self.f.admit()[2]["allow_publication"])
+        for origin,wake in ((6,True),(None,False),(6,False)):
+            with patch.dict(self.f.api["/actions/runs/7"]):
+                self.run_once(7,origin,wake=wake)
+        self.assertEqual(self.calls,["/actions/workflows/"+w+"/dispatches" for w in (a.BUILD,a.PROMOTE)])
 
     def test_immediate_chain_and_recovery_do_not_duplicate(self):
         f = self.f

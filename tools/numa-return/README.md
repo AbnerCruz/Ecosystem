@@ -28,7 +28,10 @@ Nunca alterar o Caddy durante a rotação de custódia.
 ## Por edição elegível
 
 - A alteração revista de fonte inclui docs/distribution/numa-next.json conforme authorization.intent. base é o primeiro pai da integração, mode é numa-delegated-build-v1, previous é o último recibo de publicação, versionCode decimal é o próximo, versionName cresce, notes são públicas, expires é Unix em até sete dias. Incluir environment_id numérico, assetlinks_sha256, transfer_certificate público DER em base64 e return_cert_sha256 do destinatário de custódia. Os perfis, pacote e signer são fixos. Uma main posterior invalida o pedido. Não adicionar intenção para testar.
-- O reconciliador consome a conclusão dos dois checks oficiais da main em qualquer ordem. Só despacha a preparação quando ambos passam. A conclusão do empacotamento aciona a validação privada do mesmo run, sem esperar o relógio. O agendamento recupera notificações perdidas. Uma única fila de despacho do Numa serializa os dois caminhos. A fila dos demais produtos ignora essas notificações.
+- Quando a integração adiciona ou altera a intenção, o integrador chama `release-reconcile.yml` com `numa_source` igual ao SHA integrado. O coordenador espera os dois checks oficiais em qualquer ordem. Somente o bot pode iniciar essa espera. Um pedido já processado permanece encerrado.
+- Depois de guardar o recibo do empacotamento, o coordenador chama a mesma definição com o SHA e o ID de compilação em `numa_build`. A espera consulta o GitHub a cada 20 segundos até 100 vezes. Só faz leituras enquanto espera. Exige sucesso do único build técnico e reconfere a cadeia inteira antes de solicitar a validação privada. A validação não dispara outro acompanhamento.
+- Eventos de conclusão e agendamento continuam disponíveis. Uma única fila do Numa serializa os caminhos. Se um aviso falhar, o recibo permanece válido e o agendamento pode recuperar a operação. A fila dos demais produtos ignora os avisos internos.
+- Para conferir um pacote existente após perda de aviso, o proprietário pode informar os **dois** campos acima na main. A ação usa o mesmo coordenador com as mesmas verificações. Não autoriza compilação manual, repetição de tentativa ou aprovação da publicação. Uma execução sem parâmetros atende à fila geral.
 - Em workflow_run o título fixado pela definição carrega o ID de origem. O coordenador compara esse ID com o evento e consulta a execução no GitHub. O receptor e a custódia repetem a consulta. Exigir execução técnica original, mesmo repositório, arquivo, main, SHA, sucesso, compromisso do pai pelo ID do filho e digest da intenção. A preparação manual continua inelegível. Execução já existente, inclusive recusada ou com erro, não é repetida. Ausência de recibo, duplicidade, divergência de versão ou tag exige reconciliação.
 - A nova intenção deve incluir também `previous_generation`, inteiro positivo
   obtido do histórico verificado da VPS. A primeira passagem exige 1 e destina
@@ -59,7 +62,11 @@ Nunca alterar o Caddy durante a rotação de custódia.
   conciliação da mesma operação, sem nova assinatura.
 - Suspender retirando a admissão, cancelando a execução em curso, retirando a delegação e a oferta e fechando a rota. A remoção da variável não revoga sozinha um run iniciado. Conservar o histórico de recusa, autorização, rascunhos e recibos. Não repetir o disparo, a assinatura ou a publicação em caso ambíguo.
 
-Verificação local sem rede na pasta dos verificadores com `python3 -B -m unittest discover -v`. Não substitui a prova Android, o ambiente protegido nem a observação no serviço de custódia.
+## Atualização da coordenação
+
+Concluir o pedido anterior e confirmar o download publicado antes de trocar a main, as definições admitidas ou o controlador. Conferir as duas cópias de `authorization.py`, os três hashes dos workflows e o digest do promotor nos dois escopos do GitHub. A nova lógica só fica disponível quando as revisões estiverem alinhadas. Preservar todas as provas da edição anterior.
+
+Executar `python3 -B -m unittest discover -s .github/integrator/tests` na raiz e `python3 -B -m unittest discover -v` na pasta dos verificadores. São testes locais sem rede. A instalação no aparelho e o funcionamento da custódia em produção precisam de evidências próprias.
 
 ## Observador do laboratório
 
