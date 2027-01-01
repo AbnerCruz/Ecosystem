@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-urbe-retorno-2000089",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-01T18:24:14Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "codex/numa-retorno-2000089",
+  "base_commit": "b0c5f3ab43c790a32eee0708cb74309986cca80b",
+  "commit": "815eb2f73c1d80acfc98fa825b8e67caa610a040",
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/numa-account-promote.yml",
+    ".github/workflows/release-reconcile.yml",
+    "docs/governance/handoffs/HO-20270101-urbe-retorno-2000089.json",
+    "tools/numa-return/authorization.py",
+    "tools/numa-return/dispatch.py",
+    "tools/numa-return/single.py",
+    "tools/numa-return/test_resume_dispatch.py",
+    "tools/numa-return/test_return89.py"
+  ],
+  "work_completed": [
+    "Separação da revisão original do APK e da revisão de entrega. A retomada valida o empacotamento 53112145076 e a falha de entrega 53172801344, sem emitir outro aplicativo.",
+    "O reconciliador aceita um retorno único solicitado pelo titular para o SHA-256 da custódia. Os dois jobs conferem os mesmos bytes e o recibo. A publicação continua reservada à origem HTTPS depois da aprovação do titular."
+  ],
+  "verification": [
+    {
+      "check": "Admissão, retorno e fluxo comum",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "815eb2f73c1d80acfc98fa825b8e67caa610a040",
+      "evidence": "46 testes locais executados em cada contexto simulado de workflow_dispatch, workflow_run e schedule. A suíte cobre nova compilação indevida, divergência de recibo, outra revisão, repetição e ausência de aprovação. Conferência de sintaxe YAML e Bash e dos hashes dos conjuntos de scripts."
+    }
+  ],
+  "known_issues": [
+    "Instalação, atualização, SAF, reinício offline, reconexão e sincronização entre aparelhos permanecem sem comprovação em dispositivo (DEC-0084)."
+  ],
+  "blockers": [
+    "Requer revisão do controlador privado, sincronização das definições, índice atualizado, validação dos bytes e aprovação do titular no ambiente protegido."
+  ],
+  "next_actions": [
+    "Conferir a origem, o recibo da geração 2 e o hash do download. Preservar a 2.0.2 em caso de recusa."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "tools/numa-return/README.md",
+    "docs/governance/responses/DEC-0081.md",
+    "docs/governance/responses/DEC-0083.md",
+    "docs/governance/responses/DEC-0084.md",
+    "docs/governance/responses/DEC-0085.md",
+    "docs/governance/responses/DEC-0087.md",
+    "docs/governance/responses/DEC-0088.md",
+    "docs/adr/0067-origem-abi.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Somente a edição Conta Abi. O estágio e a beta local permanecem inalterados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente recibos, identificadores, hashes e certificados públicos. As chaves privadas permanecem sob custódia. Nenhum APK é publicado no GitHub."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "Coordenação e validação de uma entrega sem nova assinatura. As proteções do ambiente permanecem ativas."
+  }
+}
