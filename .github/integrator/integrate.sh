@@ -183,9 +183,9 @@ URBE_CSHARP_RELEASE_PATHS=(
 
 dispatch_urbe_csharp_release() {
   local mode
-  mode="$(python3 .github/integrator/lifecycle.py numa-publication)" || return 1
+  mode="$(python3 .github/integrator/lifecycle.py numa-publication --sha "$COMBINED")" || return 1
   case "$mode" in
-    manual) return 0 ;;
+    manual|vps-only) return 0 ;;
     automatic) ;;
     *) return 1 ;;
   esac
@@ -211,6 +211,13 @@ LUNET_RELEASE_PATHS=(
 )
 
 dispatch_lunet_release() {
+  local mode
+  mode="$(python3 .github/integrator/lifecycle.py publication --product lunet2d --sha "$COMBINED")" || return 1
+  case "$mode" in
+    manual|vps-only) return 0 ;;
+    automatic) ;;
+    *) return 1 ;;
+  esac
   local paths=() path result=0
   for path in "${LUNET_RELEASE_PATHS[@]}"; do paths+=(":(glob)$path"); done
   # Mantém a seleção em lockstep com push.paths do workflow; o self-test cobre drift.
@@ -299,7 +306,7 @@ land() {
   if ! dispatch_lunet_release; then
     publication_result=1
     echo "::error::Código integrado, mas dispatch de lunet2d-release falhou."
-    echo "**Publicação do Lunet pendente:** execute lunet2d-release na main e confira a release." >> "$body"
+    echo "**Publicação do Lunet pendente:** confira a política da main e o resultado do integrador." >> "$body"
     comment "$PR" "$body"
   fi
   if ! dispatch_urbe_csharp_release; then

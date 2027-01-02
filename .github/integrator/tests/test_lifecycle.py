@@ -136,11 +136,16 @@ class NumaPublicationTests(unittest.TestCase):
         import subprocess
         import sys
         from unittest.mock import patch
-        def git(command, *args):
-            if command == 'ls-tree': return 'urbe.json\nhub.json\nlunet2d.json'
+        def git(command, *args, **kwargs):
+            if command == 'ls-tree':
+                return '\n'.join(f'docs/distribution/release-queue/{name}/1.0.0.json'
+                                 for name in ('urbe', 'hub', 'lunet2d'))
             if command == 'show':
-                product = args[0].split(':')[1].split('.')[0]
-                return json.dumps(dict(product=product, tag=product+'-v1'))
+                if args[0] == 'new:' + m.CONFIG:
+                    return json.dumps({'products':m.config()})
+                product = args[0].split('/')[-2]
+                return json.dumps(dict(product=product, tag=product+'-v1.0.0', version='1.0.0',
+                                       workflow=product+'-release.yml'))
             self.assertEqual(command, 'log')
             return 'original'
         commands = []
