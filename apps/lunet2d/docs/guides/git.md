@@ -18,7 +18,7 @@ Crie um ramo para experimentar sem medo: **Ramos → Novo ramo…**. Troque de r
 2. Crie um token no GitHub (Settings → Developer settings → Personal access tokens) com acesso ao repositório e informe em **Editar conta…**. No desktop o token vai para o cofre do sistema (DPAPI/Keychain/Secret Service); sem cofre, fica só na sessão. No Android permanece no armazenamento privado do app.
 3. Use **Pull** para trazer novidades e **Push** para enviar.
 
-Se o servidor tiver commits que você não tem, o push é recusado: faça **Pull** antes. Quando os dois lados mudam o mesmo arquivo, o Pull para e avisa; resolva o conflito em outro cliente Git.
+Se o servidor tiver commits que você não tem, o push é recusado: faça **Pull** antes. Quando os dois lados mudam o mesmo arquivo, use **Receber** no painel **Versões** da casca para resolver o conflito (veja abaixo).
 
 Para baixar um projeto existente, use **Clonar do Git…** na Home da casca (ao lado de Novo jogo; também no fluxo Novo jogo). Informe a URL, a pasta de destino (padrão: pasta de projetos do app) e, se precisar, a conta Git. O repositório precisa ter o `lunet.json` na raiz.
 
@@ -31,3 +31,11 @@ No painel **Versões (Git)** da casca, **Linha atual** mostra a linha em uso. To
 Abra uma versão do histórico e toque em **Reverter esta versão**. Depois da confirmação, o Lunet cria uma versão nova que desfaz aquelas mudanças, sem apagar o histórico. Se os mesmos arquivos mudaram depois, o revert é cancelado e o motivo aparece no banner de erro.
 
 Abra um arquivo em **Mudanças** e toque em **Descartar alterações**. Depois da confirmação, o arquivo volta ao que estava na última versão.
+
+## Receber com conflito no painel Versões
+
+**Receber** salva o que está aberto antes de baixar. Se houver alterações ainda não salvas em uma versão, o Lunet oferece **Salvar versão antes** ou **Cancelar**.
+
+Quando você e o servidor mudaram o mesmo arquivo, o painel lista os arquivos em conflito. Em cada um, escolha **Manter a minha** ou **Usar a do servidor**. Em arquivos de texto, **Editar manualmente** abre o arquivo no editor com os marcadores `<<<<<<<`, `=======` e `>>>>>>>`. O editor avisa enquanto restarem marcadores; **Voltar ao merge** retorna ao painel.
+
+**Concluir merge** fica disponível quando todos os conflitos estão resolvidos e cria a versão juntada. **Cancelar merge** desfaz o recebimento e devolve os arquivos ao estado anterior.

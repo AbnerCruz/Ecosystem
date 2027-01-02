@@ -685,6 +685,165 @@ public sealed class LunetClientGitTests
             }
         }
     }
+
+    [Theory]
+    [InlineData(320)]
+    [InlineData(1280)]
+    public void Versions_Pull_BlocksWhenDirty_ConflictMineServerManual_CompleteAndCancel(double width)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lunet-git-pull-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var bare = Path.Combine(root, "servidor.git");
+            Directory.CreateDirectory(bare);
+            Git(bare, "init", "--bare", "-q");
+            UiSession.Run(() =>
+            {
+                var shell = new LunetShell(Path.Combine(root, "jogos")) { GitTransport = (_, _) => new ProcessGitTransport(bare) };
+                var window = new Window { Width = width, Height = 800, Content = shell };
+                window.Show();
+                shell.CreateProject();
+                var dir = shell.Workspace.Project!.Directory;
+                var entry = shell.Workspace.Project.Manifest.EntryPoint;
+                var code = shell.WorkspaceView.Code;
+                Lunet.Git.GitRepository Repo() => Lunet.Git.GitRepository.Open(dir);
+                string Local(string f) => Path.Combine(dir, f);
+                File.WriteAllText(Local("a.txt"), "base\n");
+                File.WriteAllText(Local("b.txt"), "base\n");
+                File.WriteAllBytes(Local("img.bin"), [1, 0, 1]);
+                var git = shell.WorkspaceView.OpenGit();
+                git.Start();
+                git.SaveVersion("base", "Ana", "ana@example.com");
+                git.SetRemoteUrl("https://example.com/ana/jogo.git");
+                Assert.StartsWith("Enviado", Wait(git.SendAsync()));
+                var line = Repo().CurrentBranch!;
+                var other = Path.Combine(root, "outra");
+                Git(root, "clone", "-q", "-b", line, bare, other);
+                void Server(string message, Action change)
+                {
+                    change();
+                    Git(other, "add", "-A");
+                    Git(other, "commit", "-qm", message);
+                    Git(other, "push", "-q", "origin", line);
+                }
+                void Receive()
+                {
+                    Click(window, "Receive");
+                    for (var i = 0; i < 2000 && (git.RemoteStatus is null || git.RemoteStatus.EndsWith('…')); i++)
+                    {
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        Thread.Sleep(5);
+                    }
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+
+                // Clean pull reloads the open editor.
+                Server("limpo", () => File.AppendAllText(Path.Combine(other, entry), "\n// limpo\n"));
+                Receive();
+                Assert.StartsWith("Recebido", git.RemoteStatus);
+                Assert.Contains("// limpo", code.Surface.Text);
+
+                // An unsaved edit is saved first and blocks the pull.
+                code.Surface.Text += "// sujo\n";
+                Click(window, "Receive");
+                Assert.Equal("pull", git.PendingAction);
+                Assert.Contains("// sujo", File.ReadAllText(Local(entry)));
+                Click(window, "CancelPending");
+                Assert.Null(git.PendingAction);
+                Click(window, "Receive");
+                Click(window, "CommitBeforePull");
+                Find<TextBox>(window, "VersionMessage").Text = "guarda antes do pull";
+                Click(window, "SaveVersion");
+                for (var i = 0; i < 2000 && git.RemoteStatus != "Já estava atualizado."; i++)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(5);
+                }
+                Assert.Equal("Já estava atualizado.", git.RemoteStatus);
+                Assert.Equal("guarda antes do pull", Repo().Log(1)[0].Summary);
+
+                Server("servidor", () =>
+                {
+                    File.AppendAllText(Path.Combine(other, entry), "// servidor\n");
+                    File.WriteAllText(Path.Combine(other, "a.txt"), "servidor\n");
+                    File.WriteAllText(Path.Combine(other, "b.txt"), "servidor\n");
+                    File.WriteAllBytes(Path.Combine(other, "img.bin"), [2, 0, 2]);
+                });
+                File.WriteAllText(Local("a.txt"), "local\n");
+                File.WriteAllText(Local("b.txt"), "local\n");
+                File.WriteAllBytes(Local("img.bin"), [3, 0, 3]);
+                var head = git.SaveVersion("local", "Ana", "ana@example.com")!.Value;
+                var before = File.ReadAllText(Local(entry));
+
+                // Cancel restores the previous state.
+                Receive();
+                Assert.True(git.IsMerging);
+                Assert.Equal(4, git.MergeConflicts().Count);
+                Click(window, "ConflictTheirs:a.txt");
+                Click(window, "CancelMerge");
+                Assert.False(git.IsMerging);
+                Assert.Equal(head, Repo().Head);
+                Assert.Equal(before, File.ReadAllText(Local(entry)));
+                Assert.Equal(before, code.Surface.Text);
+                Assert.Equal("local\n", File.ReadAllText(Local("a.txt")));
+                Assert.Empty(Repo().GetStatus());
+
+                Receive();
+                Assert.NotNull(Find<StackPanel>(window, "ConflictList"));
+                Assert.False(Find<Button>(window, "CompleteMerge").IsEnabled);
+                Assert.DoesNotContain(window.GetVisualDescendants(), c => c.Name == "ConflictEdit:img.bin");
+                Click(window, "ConflictOurs:a.txt");
+                Click(window, "ConflictTheirs:b.txt");
+                Click(window, "ConflictTheirs:img.bin");
+                Assert.Equal("local\n", File.ReadAllText(Local("a.txt")));
+                Assert.Equal("servidor\n", File.ReadAllText(Local("b.txt")));
+                Assert.Equal(new byte[] { 2, 0, 2 }, File.ReadAllBytes(Local("img.bin")));
+
+                // Manual: the editor shows the markers and warns while they remain.
+                Click(window, "ConflictEdit:" + entry);
+                Assert.Null(shell.WorkspaceView.Studio);
+                Assert.Equal(entry, code.OpenPath);
+                Assert.Contains("<<<<<<<", code.Surface.Text);
+                Assert.Contains(">>>>>>>", code.Surface.Text);
+                Assert.Contains("marcadores", Find<TextBlock>(window, "MergeConflictWarning").Text);
+                code.Surface.Text = before + "=======\n";
+                Click(window, "BackToMerge");
+                git = Assert.IsType<GitView>(shell.WorkspaceView.Studio);
+                Assert.False(Find<Button>(window, "CompleteMerge").IsEnabled);
+                Assert.Throws<Lunet.Git.GitException>(() => git.CompleteMerge());
+
+                Click(window, "ConflictEdit:" + entry);
+                code.Surface.Text = before + "// manual\n";
+                Assert.Equal("Conflito resolvido.", Find<TextBlock>(window, "MergeConflictWarning").Text);
+                Click(window, "BackToMerge");
+                git = Assert.IsType<GitView>(shell.WorkspaceView.Studio);
+                Assert.True(Find<Button>(window, "CompleteMerge").IsEnabled);
+                Click(window, "CompleteMerge");
+                Assert.False(git.IsMerging);
+                Assert.Equal(2, Repo().Log(1)[0].Parents.Count);
+                Assert.Equal(before + "// manual\n", File.ReadAllText(Local(entry)));
+                Assert.Equal(before + "// manual\n", code.Surface.Text);
+                Assert.DoesNotContain(window.GetVisualDescendants(), c => c.Name == "MergeConflictBar");
+                Assert.Equal("", Git(dir, "status", "--porcelain").Trim());
+                Git(dir, "fsck", "--strict");
+
+                // Failures go to the banner.
+                shell.GitTransport = (_, _) => new ProcessGitTransport(Path.Combine(root, "nao-existe.git"));
+                Receive();
+                Assert.Equal(ShellNotifications.KindGit, shell.Notifications.Current?.Kind);
+                Assert.True(shell.ErrorBanner.IsShowing);
+                window.Close();
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+                TempDirectory.Delete(root);
+            }
+        }
+    }
 }
 
 /// <summary>A5: the particles Studio in the shell.</summary>

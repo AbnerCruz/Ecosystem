@@ -834,6 +834,16 @@ public sealed class WorkspaceView : UserControl
         _code.Load(path);
     }
 
+    /// <summary>Opens a merge conflict as plain text in the editor (never in a Studio, which cannot read the markers).</summary>
+    internal void OpenConflictText(string path)
+    {
+        if (PreviewFull) _shell.ClosePreview();
+        var notes = ProjectFiles.IsNote(path);
+        _shell.State.SelectTab(notes ? WorkspaceTab.Notes : WorkspaceTab.Code);
+        (notes ? _notes : _code).Load(path);
+        Rebuild();
+    }
+
     internal async Task<bool> OpenCreatedCodeAsync(LunetProject project, string path)
     {
         if (!await _code.LoadCreatedAsync(project, path)) return false;

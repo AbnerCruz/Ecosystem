@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-git-pull-conflito",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T22:57:59Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-560",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-git-pull-conflito-20261229",
+  "base_commit": "033f8bd6aebdff0cb2172ee0325d270e8a33add1",
+  "commit": "d02cb3cb33e8d30bdbc278a91fe655ca6225bc07",
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1314",
+  "files_changed": [
+    "apps/lunet2d/docs/guides/git.md",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.Merge.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/DocumentEditor.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/GitView.Merge.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/GitView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Git/GitRepository.Merge.cs",
+    "apps/lunet2d/src/Lunet.Git/GitRepository.Remote.cs",
+    "apps/lunet2d/src/Lunet.Git/GitRepository.WorkingTree.cs",
+    "apps/lunet2d/src/Lunet.Git/GitRepository.cs",
+    "apps/lunet2d/tests/Lunet.Tests/GitRemoteTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/LunetClientSpriteTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-git-pull-conflito.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: antes de Receber (pull), TrySaveAll grava documentos e Studios (ISaveable). Com alterações não commitadas o pull é bloqueado e oferece «Salvar versão antes» ou «Cancelar», no mesmo padrão da troca de linha do #1308. Depois de salvar a versão, o recebimento continua.",
+    "FATO OBSERVADO: MergeWithConflicts/PullWithConflictsAsync em Lunet.Git abrem um merge em andamento quando há conflito. O estado fica em .git/lunet-merge.json (com MERGE_HEAD) e sobrevive a reabrir o jogo. Merge e PullAsync mantêm o comportamento anterior para o GitPanel Android legado, que não foi alterado.",
+    "FATO OBSERVADO: o painel Versões lista os arquivos em conflito com «Manter a minha» e «Usar a do servidor». Arquivos de texto também têm «Editar manualmente», que abre o arquivo no editor de texto com os marcadores <<<<<<<, ======= e >>>>>>> e um aviso que acompanha a edição, além de «Voltar ao merge». Binários só admitem um dos lados.",
+    "FATO OBSERVADO: «Concluir merge» só é habilitado com todos os conflitos resolvidos e sem marcadores restantes, e cria o commit de merge com dois pais. «Cancelar merge» devolve ao estado anterior todos os arquivos tocados pelo merge, inclusive os apagados localmente.",
+    "FATO OBSERVADO: depois de receber, resolver, concluir ou cancelar, os documentos abertos e Recursos são relidos do disco como no #1308. Erros aparecem no banner ShellNotifications (KindGit).",
+    "FATO OBSERVADO: UI nova só em Lunet.Client; Names existentes preservados; segredos Git intocados. Reconciliado com a main (#1310 e #1307): a versão e a fila de release voltam a ser as do integrador. task_id trocado de LUNET-559 para LUNET-560 porque o #1315 também usa LUNET-559.",
+    "INFERÊNCIA: a lacuna era o Merge apenas lançar exceção no conflito, sem um estado resolvível pela casca.",
+    "PROPOSTA: nenhuma mudança de direção; fatia P6 Versões, routine."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --filter GitTests|GitRemoteTests",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "b3acc497ea72fb043149214d7fc6856ee7681a94",
+      "evidence": "23/23. Repositórios Git temporários reais (local + remoto bare): pull limpo, pull bloqueado por alterações pendentes, conflito de texto com minha/servidor/manual, conclusão bloqueada com marcadores, cancelar merge e conflito binário. Painel exercido por cliques a 320 e 1280 dp."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "failed",
+      "tested_commit": "b3acc497ea72fb043149214d7fc6856ee7681a94",
+      "evidence": "1767/1770 passaram. Falhas fora deste fluxo: TypingLatencyTests e IdePersistenceTests (latência de digitação, também relatadas em #1307/#1310/#1313) e IdeSearchTests.TheSearch_FindsInEveryFile_AndATapGoesToTheLine, que passou ao ser repetido isoladamente (3/3)."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d02cb3cb33e8d30bdbc278a91fe655ca6225bc07",
+      "evidence": "22/22 PASS"
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "d02cb3cb33e8d30bdbc278a91fe655ca6225bc07",
+      "evidence": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <lista> → gate=ok criticality=routine requires_owner=false products=[lunet2d] critical_classes=[]"
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: testes headless/CI ≠ validação no aparelho (ADD-0035 / NN-017). Toque, layout 320 dp real e fluxo Receber/conflito no Android não foram exercidos neste ambiente.",
+    "FATO OBSERVADO: o merge continua arquivo a arquivo; mudanças em trechos diferentes do mesmo arquivo também aparecem como conflito, com o trecho divergente entre marcadores.",
+    "FATO OBSERVADO: o GitPanel Android legado mantém o comportamento anterior e não resolve conflitos.",
+    "FATO OBSERVADO: o manifesto lunet.json carregado em memória ao abrir o jogo não é relido após o merge; mudanças nele valem ao reabrir o jogo.",
+    "INFERÊNCIA: flake conhecido do APK geometria=plano pode exigir um redisparo com commit vazio; repetição = investigar como regressão."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrador automático avalia o PR quando os checks estiverem verdes; não aplicar label integrar."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/communication.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Autoridade Git permanece Lunet.Git no diretório do jogo; o estado do merge fica em .git/lunet-merge.json; UI é projeção; ShellNotifications.Current para erros."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Mudança só em lunet2d (Lunet.Client, Lunet.Git, testes e guia); sem dependência Urbe/Hub."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-git-pull-conflito com base_commit, verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADD-0035/0036, AGENTS local e integration-policy lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes Git/pull e Check 22/22 registrados; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-git-pull-conflito",
+      "status": "product-specific",
+      "rationale": "Resolução de conflitos do painel Versões é da casca Avalonia do Lunet; Lunet.Git já era local; sem segundo consumidor."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "UI Lunet.Client + Lunet.Git + testes + handoff; não altera governança, assinatura, Android nativo, CI, distribuição nem portão extreme. Sem segredos Git (LUN-R39)."
+  }
+}

@@ -16,7 +16,7 @@ namespace Lunet.Client.Views;
 /// highlighting — LUNET-537 D1) and typed with the Lunet keyboard; notes use a text field with the system keyboard.
 /// Saving is verified: the text is read back after writing.
 /// </summary>
-public sealed class DocumentEditor : UserControl
+public sealed partial class DocumentEditor : UserControl
 {
     private readonly LunetShell _shell;
     private readonly WorkspaceTab _tab;
@@ -38,6 +38,7 @@ public sealed class DocumentEditor : UserControl
         {
             if (!_loading && OpenPath is not null && !_saveDelay.IsEnabled)
                 _saveDelay.Start();
+            if (!_loading && _mergeMarkers is not null) UpdateMergeWarning();
         };
         _saveDelay.Tick += async (_, _) =>
         {
@@ -455,6 +456,7 @@ public sealed class DocumentEditor : UserControl
             _analysisDelay.Start();
         }
         ApplyChangedLines();
+        LoadMergeConflict(path);
         if (path is not null && _session is not null)
         {
             _session.Open(path, additional: true);
@@ -1402,6 +1404,7 @@ public sealed class DocumentEditor : UserControl
         if (_tabMenuFor is { } menuFor && OpenTabs.Contains(menuFor)) _chrome.Children.Add(TabMenu(menuFor)); else _tabMenuFor = null;
         // The open tab is always in sight, even far to the right on a phone.
         if (_selectedTab is { } shown) Avalonia.Threading.Dispatcher.UIThread.Post(() => shown.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background);
+        if (_mergeMarkers is not null && OpenPath is not null) _chrome.Children.Add(MergeBar());
         if (ReviewChanges.Count > 0 && OpenPath is not null && ReviewChanges.Any(c => c.Path == OpenPath)) _chrome.Children.Add(ReviewBar());
         if (_findOpen && OpenPath is not null) _chrome.Children.Add(FindBar());
         if (_fileMenu) _chrome.Children.Add(FileMenu());

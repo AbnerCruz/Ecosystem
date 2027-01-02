@@ -178,6 +178,7 @@ public sealed partial class GitRepository
 
     public ObjectId Commit(string message, GitSignature author, GitSignature? committer = null, bool allowEmpty = false)
     {
+        EnsureNotMerging();
         if (string.IsNullOrWhiteSpace(message)) throw new GitException("Escreva uma mensagem para o commit.");
         var index = LoadIndex();
         var tree = WriteTree(index);
@@ -310,6 +311,7 @@ public sealed partial class GitRepository
     /// <summary>Troca para um ramo (ou commit, com HEAD destacado). Recusa se mudanças locais seriam perdidas.</summary>
     public void Checkout(string branchOrCommit)
     {
+        EnsureNotMerging();
         ObjectId target;
         string? branch = null;
         if (ResolveRef("refs/heads/" + branchOrCommit) is { } tip) { target = tip; branch = branchOrCommit; }
@@ -331,6 +333,7 @@ public sealed partial class GitRepository
 
     public void CheckoutNewBranch(string name)
     {
+        EnsureNotMerging();
         CreateBranch(name);
         SetHeadToBranch(name); // mesmo commit: a árvore não muda
     }
@@ -390,6 +393,7 @@ public sealed partial class GitRepository
     /// <summary>Cria um commit que desfaz as mudanças de <paramref name="id"/>. Recusa se o arquivo mudou depois disso de forma incompatível.</summary>
     public ObjectId Revert(ObjectId id, GitSignature author)
     {
+        EnsureNotMerging();
         var commit = GetCommit(id);
         if (commit.Parents.Count != 1) throw new GitException("Só é possível reverter commits com um pai.");
         EnsureClean();
@@ -457,8 +461,17 @@ public sealed partial class GitRepository
     }
 
     /// <summary>Mescla o commit <paramref name="theirs"/> no ramo atual: avanço rápido quando possível, senão mescla arquivo a arquivo (sem conflitos).</summary>
-    public MergeOutcome Merge(ObjectId theirs, GitSignature author, string? message = null)
+    public MergeOutcome Merge(ObjectId theirs, GitSignature author, string? message = null) => MergeCore(theirs, author, message, keepConflicts: false);
+
+    /// <summary>
+    /// Como <see cref="Merge"/>, mas um conflito abre um merge em andamento (<see cref="MergeOutcome.Conflicts"/>) para ser
+    /// resolvido arquivo a arquivo e concluído com <see cref="CommitMerge"/> ou desfeito com <see cref="AbortMerge"/>.
+    /// </summary>
+    public MergeOutcome MergeWithConflicts(ObjectId theirs, GitSignature author, string? message = null) => MergeCore(theirs, author, message, keepConflicts: true);
+
+    private MergeOutcome MergeCore(ObjectId theirs, GitSignature author, string? message, bool keepConflicts)
     {
+        EnsureNotMerging();
         var ours = Head;
         if (ours is null)
         {
@@ -496,6 +509,11 @@ public sealed partial class GitRepository
             }
             if (hasOurs == hasTheirs && (!hasOurs || ourEntry.Id == theirEntry.Id)) continue; // mudaram igual
             conflicts.Add(path);
+        }
+        if (conflicts.Count > 0 && keepConflicts)
+        {
+            BeginConflictedMerge(ours.Value, theirs, baseTree, ourTree, theirTree, merged, conflicts, message ?? $"Mesclar {theirs.Short} em {CurrentBranch ?? "HEAD"}");
+            return MergeOutcome.Conflicts;
         }
         if (conflicts.Count > 0)
             throw new GitException("Conflito ao mesclar: os dois lados alteraram " + string.Join(", ", conflicts.Take(5)) + ". Resolva os conflitos manualmente em outro cliente Git.");
