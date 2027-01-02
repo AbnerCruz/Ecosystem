@@ -94,37 +94,71 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
         if (!SignedIn || _clientId != client) return null;
         using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, _logout.Token);
         var token = pending.Token;
-        var access = await account.GetAccessTokenAsync(token);
-        if (account.State == SessionState.Ended) Dispose();
-        if (access == null || NumaMessagesRegistration.Subject(access, issuer, client, audience) is not { } subject)
-            return null;
-        using var request = new HttpRequestMessage(HttpMethod.Get, issuer.AbsoluteUri + "/protocol/openid-connect/userinfo");
-        request.Headers.Authorization = new("Bearer", access);
-        using var response = await http.SendAsync(request, token);
-        if (response.StatusCode != System.Net.HttpStatusCode.OK) return null;
-        var body = JsonElement.Parse(await response.Content.ReadAsByteArrayAsync(token),
-            new JsonDocumentOptions { AllowDuplicateProperties = false });
+        string? rejected = null, expected = null;
+        while (await AccessAsync(rejected, token).ConfigureAwait(false) is { } access)
+        {
+            if (NumaMessagesRegistration.Subject(access, issuer, client, audience) is not { } subject ||
+                expected != null && expected != subject) return null;
+            using var request = new HttpRequestMessage(HttpMethod.Get, issuer.AbsoluteUri + "/protocol/openid-connect/userinfo");
+            request.Headers.Authorization = new("Bearer", access);
+            using var response = await http.SendAsync(request, token).ConfigureAwait(false);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && rejected == null)
+            {
+                rejected = access;
+                expected = subject;
+                continue;
+            }
+            if (response.StatusCode != System.Net.HttpStatusCode.OK) return null;
+            var body = JsonElement.Parse(await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false),
+                new JsonDocumentOptions { AllowDuplicateProperties = false });
+            token.ThrowIfCancellationRequested();
+            return SignedIn && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("sub", out var sub) &&
+                sub.ValueKind == JsonValueKind.String && sub.GetString() == subject ? subject : null;
+        }
+        return null;
+    }
+
+    private async Task<string?> AccessAsync(string? rejected, CancellationToken token)
+    {
+        var access = rejected == null
+            ? await account.GetAccessTokenAsync(token).ConfigureAwait(false)
+            : await account.RenewAfterUnauthorizedAsync(rejected, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        return SignedIn && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("sub", out var sub) &&
-            sub.ValueKind == JsonValueKind.String && sub.GetString() == subject ? subject : null;
+        if (account.State == SessionState.Ended) Dispose();
+        return string.IsNullOrWhiteSpace(access) || !SignedIn ? null : access;
     }
 
     // Called only for the registered service after native sign-in or restoration.
     internal async Task<NumaTableBinding?> DiscoverAsync(CancellationToken ct, bool activate = false)
     {
         if (_confirm is null || !SignedIn || (activate && _activate is null)) return null;
+        return (await CheckVaultAsync(string.Empty, activate, ct).ConfigureAwait(false)).Binding;
+    }
+
+    // Retry only the read-only confirmation, once. A second 401 still blocks access but
+    // cannot establish that the owner lost the binding. Never replay an activation POST.
+    private async Task<(NumaTableBinding? Binding, string? Access)> CheckVaultAsync(
+        string vaultId, bool activate, CancellationToken ct)
+    {
         using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, _logout.Token);
-        var access = await account.GetAccessTokenAsync(pending.Token).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(access))
+        var token = pending.Token;
+        string? rejected = null;
+        while (await AccessAsync(rejected, token).ConfigureAwait(false) is { } access)
         {
-            if (account.State == SessionState.Ended) Dispose();
-            return null;
+            try
+            {
+                var binding = activate
+                    ? await _activate!(access, token).ConfigureAwait(false)
+                    : await _confirm!(access, vaultId, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                return (binding, access);
+            }
+            catch (NumaBearerRejectedException) when (!activate && rejected == null)
+            {
+                rejected = access;
+            }
         }
-        var binding = activate
-            ? await _activate!(access, pending.Token).ConfigureAwait(false)
-            : await _confirm(access, string.Empty, pending.Token).ConfigureAwait(false);
-        pending.Token.ThrowIfCancellationRequested();
-        return binding;
+        return default;
     }
 
     // The trusted host supplies the existing read-only confirmation at construction. No caller
@@ -141,15 +175,7 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
             string.IsNullOrWhiteSpace(scope.Space) || expected.Origin is not { IsAbsoluteUri: true } origin ||
             origin.Scheme != Uri.UriSchemeHttps || origin.Host.Length == 0 || origin.UserInfo.Length != 0 ||
             origin.PathAndQuery != "/" || origin.Fragment.Length != 0) return null;
-        using var pending = CancellationTokenSource.CreateLinkedTokenSource(ct, _logout.Token);
-        var access = await account.GetAccessTokenAsync(pending.Token).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(access))
-        {
-            if (account.State == SessionState.Ended) Dispose();
-            return null;
-        }
-        var current = await _confirm(access, expected.VaultId, pending.Token).ConfigureAwait(false);
-        pending.Token.ThrowIfCancellationRequested();
+        var (current, access) = await CheckVaultAsync(expected.VaultId, false, ct).ConfigureAwait(false);
         if (current is { HistoryGeneration: not null } && current.HistoryGeneration != expected.HistoryGeneration &&
             current.Origin.AbsoluteUri == origin.AbsoluteUri && current == (expected with { HistoryGeneration = current.HistoryGeneration }))
             historyChanged?.Invoke();

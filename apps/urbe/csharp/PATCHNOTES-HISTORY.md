@@ -2,6 +2,11 @@
 
 A descrição detalhada da versão preparada para publicação fica em PATCHNOTES.md. Ao preparar uma nova versão, transferir a anterior para este histórico em forma compacta. Não confundir PR, build de prévia e release publicada; uma versão preparada pode ainda não estar publicada.
 
+## 2.0.0-beta.98 — versão preparada anterior
+
+- A barra inferior reúne os modos de leitura, edição e fonte. O menu radial dá acesso à busca, aos arquivos e ao Assistente.
+- A edição com Conta Abi permite acompanhar pedidos e, quando autorizado, cancelar um pedido em andamento.
+
 ## 2.0.0-beta.87 — versão preparada anterior
 - Na primeira abertura, escolha uma pasta; o Numa cria sua própria pasta de dados. Pastas antigas são preservadas, com migração assistida e verificada.
 - Tabelas incluem uma representação portátil verificável, sem expor as credenciais ou a fila privada da conta.
