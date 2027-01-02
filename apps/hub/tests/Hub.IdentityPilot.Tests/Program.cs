@@ -191,6 +191,8 @@ if (await accepted.Session.GetAccessTokenAsync(default) is null || store.Load() 
     throw new InvalidOperationException("Rotation did not reach the persistent store");
 Console.WriteLine("PASS Hub offline: deferred persistence, competing session, readback and live rotation");
 
+await RenewalChecks.RunAsync(endpoints);
+
 sealed class DamagedStore : IRefreshTokenStore
 {
     private string? _value;

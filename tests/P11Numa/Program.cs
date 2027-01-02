@@ -14,6 +14,8 @@ if (typeof(NumaAccount).Assembly.GetName().Name != "Urbe.Client")
     throw new Exception("Expected the native client adapter");
 
 await BrowserChecks.Run();
+await VaultRenewalChecks.Run();
+await SubjectRenewalChecks.Run();
 var handler = new Local();
 using var http = new HttpClient(handler);
 var store = new MemoryRefreshTokenStore();

@@ -52,6 +52,14 @@ python3 -I "$tool" stage-disabled "$android" --sha256 "$SHA_ANDROID" \
 
 Esta operação não reimporta o realm nem edita o Hub. Exige RS256, rotação do refresh token e reutilização máxima zero. O cliente público OIDC usa Authorization Code e PKCE S256, apenas o escopo padrão `basic` com `sub`, sem fluxo implícito, senha direta, conta de serviço, escopos opcionais, `offline_access` ou segredo. Os mappers `numa-client-id` e `numa-sync-audience` emitem `client_id` próprio e somente a audiência P12 no access token RFC 9068. Cadastro repetido idêntico e ainda desativado é idempotente. Configuração divergente é recusada. Não alterar o realm inteiro para fazer a checagem passar.
 
+### Prazos da Conta Abi
+
+Com uma consulta administrativa autorizada, selecione exclusivamente os prazos de sessão e os identificadores de cliente ilustrados em `SAMPLE` de [test-session-timeouts.py](test-session-timeouts.py). Em `attributes`, inclua somente `client.session.idle.timeout` e `client.session.max.lifespan` quando configurados. Nunca exporte o realm completo, usuários ou segredos.
+
+Na raiz do repositório, execute `python3 -I platform/eco-sync/ops/audit-session-timeouts.py < prazos.json`. Compare os limites em segundos com o intervalo sem atividade e o tempo desde a entrada original. A saída estima uma sessão online nova, sem atividade de outros clientes. Ela não consulta a VPS nem modifica o provedor. A leitura de exemplo é sintética. Confira os limites reais antes de atribuir uma desconexão a inatividade ou expiração absoluta. Um login encerrado ou revogado exige nova autenticação.
+
+Referências do Keycloak [prazos SSO e do cliente](https://www.keycloak.org/docs/latest/server_admin/index.html#_timeouts) e [cálculo da duração na versão 26.8.3](https://github.com/keycloak/keycloak/blob/26.8.3/server-spi-private/src/main/java/org/keycloak/models/utils/SessionExpirationUtils.java).
+
 ### Recuperação administrativa e retomada do edge
 
 A falta de uma sessão administrativa autorizada é um bloqueio da operação, não uma razão para promover uma conta comum, abrir a administração no proxy ou editar o banco diretamente. Preferir a credencial administrativa já existente, validada no listener local. Se não houver, o [procedimento oficial de recuperação do Keycloak](https://www.keycloak.org/server/bootstrap-admin-recovery) exige todos os nós Keycloak parados para `bootstrap-admin`. A recuperação por cliente administrativo temporário requer autorização específica para a interrupção e para criar/revogar essa credencial; executar somente a operação autorizada, sem criar conta de usuário, alterar o realm inteiro ou reutilizar segredo do banco como credencial de administração.

@@ -121,3 +121,15 @@ em produção. A interface de rede e a entrada padrão permanecem inalteradas.
   observabilidade além do básico.** Isto é a fundação, não o serviço.
 - **Sem DEVICE.** Nada foi validado em aparelho; os testes são de CI/headless, com HTTP em loopback.
 - A prova liga somente o adaptador Numa Core ao serviço local em teste; nenhum app ou vínculo operacional muda.
+
+## Renovação da Conta Abi
+
+O Abihub, o Numa e a Mai consomem a versão 0.2.0 de `Ecosystem.Identity.Client` pelo [pacote local verificado](../../docs/adr/0057-cliente-interno-da-conta-eco.md). Cada app usa o próprio cliente e o próprio armazenamento protegido.
+
+Quando a tela fecha durante a renovação, o SDK termina a troca iniciada dentro do prazo HTTP do app e guarda a credencial sucessora antes de devolver o cancelamento. Um cancelamento anterior ao envio evita a requisição. A saída espera uma rotação em andamento para remover e revogar a credencial correta. A perda integral da resposta ou a morte do processo antes da gravação ainda pode exigir nova entrada. O SDK não repete a troca às cegas.
+
+O emissor pode encerrar a sessão com `invalid_grant`. Falha de autenticação do cliente (`invalid_client`), rede indisponível ou falha do emissor interrompem a operação e conservam a credencial para uma tentativa posterior. Veja [RFC 6749, seção 5.2](https://www.rfc-editor.org/rfc/rfc6749#section-5.2).
+
+Depois de um 401 na consulta do cofre, no UserInfo do Numa ou no whoami da Mai, o app pede outra credencial e repete a leitura uma vez. Respostas atrasadas para a mesma credencial recusada aproveitam a renovação já feita. O app confere os vínculos antes de conceder acesso. Na Mai a recusa persistente encerra a sessão de Mensagens. Nenhum envio ou ativação é repetido por esse mecanismo.
+
+Para reproduzir, use a etapa de sessão portátil do [Hub](../../.github/workflows/hub-ci.yml), o [P11 do Numa](../../tests/P11Numa/README.md) e os cenários `--mai-reply-http` e `--cold` da Mai. A [auditoria de prazos](ops/SERVICO.md#prazos-da-conta-abi) distingue os limites do emissor das falhas locais.

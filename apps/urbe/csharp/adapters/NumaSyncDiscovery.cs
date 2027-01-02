@@ -17,6 +17,9 @@ public interface INumaLocalSelection
     void SaveSelection(string? value);
 }
 
+// Neither a definitive grant refusal (null) nor a transport failure authorizing offline fallback.
+internal sealed class NumaBearerRejectedException() : IOException("O Sync recusou a credencial de acesso.");
+
 // Native registration only. Neither the return from the browser nor a file in a vault
 // may choose a token recipient, a space, a subject or an offline-edit policy.
 public sealed class NumaSyncDiscovery
@@ -67,7 +70,8 @@ public sealed class NumaSyncDiscovery
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
         using var result = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        if (result.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        if (result.StatusCode == HttpStatusCode.Unauthorized) throw new NumaBearerRejectedException();
+        if (result.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
             return null;
         if ((int)result.StatusCode >= 500 || result.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests)
             throw new HttpRequestException("Confirmação do cofre temporariamente indisponível.", null, result.StatusCode);

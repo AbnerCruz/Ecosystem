@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-abi-renovacao",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T10:32:49Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "eco-sync",
+  "state": "review",
+  "branch": "fix/abi-session-rotation",
+  "base_commit": "17f35d0dabe612be1f43df5b013be35869938af9",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
+    "apps/hub/tests/Hub.IdentityPilot.Tests/RenewalChecks.cs",
+    "apps/hub/tools/restore-identity-pilot.sh",
+    "apps/institution/src/Mai.Android/packages.lock.json",
+    "apps/institution/src/Mai.Client/Identity.cs",
+    "apps/institution/src/Mai.Client/packages.lock.json",
+    "apps/institution/tests/Mai.Tests/IdentityChecks.cs",
+    "apps/institution/tests/Mai.Tests/MaiReplyHttpChecks.cs",
+    "apps/institution/tests/Mai.Tests/packages.lock.json",
+    "apps/institution/tools/check-mai.sh",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
+    "docs/governance/handoffs/HO-20270102-abi-renovacao.json",
+    "platform/eco-sync/README.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "platform/eco-sync/ops/audit-session-timeouts.py",
+    "platform/eco-sync/ops/test-session-timeouts.py",
+    "platform/eco-sync/src/Ecosystem.Identity.Client/AccountSession.cs",
+    "platform/eco-sync/tools/IdentityPackage.props",
+    "platform/eco-sync/tools/pack-identity.py",
+    "tests/P11Numa/Program.cs",
+    "tests/P11Numa/README.md",
+    "tests/P11Numa/SubjectRenewalChecks.cs",
+    "tests/P11Numa/VaultRenewalChecks.cs",
+    "tests/P11Numa/verify-feed.sh"
+  ],
+  "work_completed": [
+    "S1/P11, P12, P25 e P32 da #1107. Dispensa de G2 para implementação e testes conforme #1107, comentário 7583537691. Correção de perda de sessão em rotação interrompida, respostas 401 e recriação da tela.",
+    "O SDK privado 0.2.0 preserva a rotação iniciada e o armazenamento por aplicativo. Distingue invalid_client de invalid_grant. Respostas atrasadas não invalidam a credencial nova. O Numa e a Mai repetem apenas as consultas de identidade e vínculo após um 401, uma vez.",
+    "Verificação offline dos prazos do emissor a partir de campos selecionados. Sem alteração de realm, privilégios, rotas, assinatura, chaves ou estágio por este PR."
+  ],
+  "verification": [
+    {
+      "kind": "automated",
+      "check": "TDD e pacote",
+      "result": "passed",
+      "evidence": "As provas falharam com 0.1.0 no cancelamento depois do consumo, no GET do cofre e no whoami. Duas montagens 0.2.0 com SDK 10.0.405 idênticas por cmp. SHA-256 9e4c6c9c53bfd8664d5af23028d568b74f180070f6b3ad2084cddb32d75fa692."
+    },
+    {
+      "kind": "automated",
+      "check": "Hub.IdentityPilot.Tests e Hub.Tests",
+      "result": "passed",
+      "evidence": "Release portátil com autoridade sintética, cancelamento, reinício, renovação única, indisponibilidade, revogação e saída. Hub.Tests 397/397."
+    },
+    {
+      "kind": "automated",
+      "check": "Numa P11 e Urbe.Client.Tests",
+      "result": "passed",
+      "evidence": "Composição Release com o pacote privado. P11Numa normal e --store, 9 cenários de cofre, 4 de UserInfo e 21/21 testes headless de conta e área de trabalho."
+    },
+    {
+      "kind": "automated",
+      "check": "Mai.Tests",
+      "result": "passed",
+      "evidence": "Restore bloqueado, build e 9 execuções, incluindo --mai-reply-http, --cold e --s2-start. Rascunho, troca de tela durante rotação, entrada, recusa e retomada sem repetir comando."
+    },
+    {
+      "kind": "automated",
+      "check": "Ecosystem.Sync.Tests e prazos",
+      "result": "passed",
+      "evidence": "143/143 no runner xUnit em processo. Quatro testes de audit-session-timeouts.py."
+    },
+    {
+      "kind": "automated",
+      "check": "Consistência",
+      "result": "passed",
+      "evidence": "22 verificações passaram com histórico completo da base. git diff --check limpo."
+    }
+  ],
+  "known_issues": [
+    "Sem teste em dispositivo Android. O cenário --mai-unix-policy não abriu socket Unix no ambiente local (permissão negada). CI deve confirmar em Linux.",
+    "Interrupção do processo ou perda da resposta na rede após a rotação pode exigir nova entrada. A sessão expirada no emissor não é recuperável. O prazo do provedor é operacional e separado do pacote."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Verificar CI no estado combinado e a distribuição dos canais Conta Abi de cada aplicativo."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "ecosystem.json",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "platform/eco-sync/ops/SERVICO.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O emissor governa a sessão e a revogação."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Cada consumidor mantém o próprio cofre e usa o pacote verificado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "O Numa e a Mai continuam independentes do Hub."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "PKCE, escopo, audiência, titular e recusa permanecem obrigatórios."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Execução em processo e headless registrada separadamente de DEVICE."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reutiliza o cliente do ADR-0057 sem dependência entre produtos."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "Rotação, persistência local e nova validação da sessão de identidade."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "abi-account-renewal",
+      "status": "external-consumer-exists",
+      "consumers": [
+        "hub",
+        "urbe",
+        "institution"
+      ],
+      "rationale": "Os três usam o SDK privado verificado da plataforma.",
+      "extraction_review": "ADR-0057"
+    }
+  ]
+}

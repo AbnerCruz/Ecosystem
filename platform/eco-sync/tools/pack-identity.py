@@ -8,12 +8,12 @@ import tempfile
 import zipfile
 
 NAME = "Ecosystem.Identity.Client"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SDK = "10.0.405"
-DIGEST = "303a1b3ffc8875e620c210ff2ee5e85f395f4934357ac1079afd4854503b2e81"
+DIGEST = "9e4c6c9c53bfd8664d5af23028d568b74f180070f6b3ad2084cddb32d75fa692"
 
 
-PROPS_DIGEST = "9a72b316e998584e0f96a8ad938c738b2182a26ef87e6eb7bc1a38b012c5f1a7"
+PROPS_DIGEST = "b527276918db55b95851f2fd6f51b1c1a77099e09c715a733d9c8f3f042eb00b"
 
 
 def pack(destination):

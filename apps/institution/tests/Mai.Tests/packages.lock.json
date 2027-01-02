@@ -39,9 +39,9 @@
       },
       "Ecosystem.Identity.Client": {
         "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "k5DB1jXRpBQJfXpzvVoFN0L0/MuiC9rO3aGgaBcdiunT7KLHKjYXTjFVuXzWXI7M2tSoEKoEbvC/lMGdhhdg0w=="
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "+cyQJdX/uTrfw9EAbr7UNpxTGC2crKxWbkYrNABxK3Qb2aP1ngic9FAKNIgm11a1UcRDR9KRUvVTG/XMdQTWSQ=="
       },
       "Avalonia": {
         "type": "Transitive",
@@ -203,7 +203,7 @@
         "dependencies": {
           "Avalonia": "[12.1.3, )",
           "Avalonia.Themes.Fluent": "[12.1.3, )",
-          "Ecosystem.Identity.Client": "[0.1.0, 0.1.0]"
+          "Ecosystem.Identity.Client": "[0.2.0, 0.2.0]"
         }
       }
     }
