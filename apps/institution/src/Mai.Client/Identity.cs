@@ -23,6 +23,9 @@ internal sealed class Identity : IDisposable
     private readonly AccountSession _session;
     private readonly string _instance;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    // Two views of this process can restore the same Android record. Keep
+    // single-use rotation and logout serialized even across Identity objects.
+    private static readonly SemaphoreSlim Rotation = new(1, 1);
     private CancellationTokenSource _lifetime = new();
     private MessagesInbox? _inbox;
     internal bool CurrentSession => !_disposed && _refresh.Current;
@@ -66,14 +69,7 @@ internal sealed class Identity : IDisposable
                 if (!ValidCallback(callback, request.State)) throw new UnauthorizedAccessException();
                 await _session.CompleteLoginAsync(request, callback, ct);
             }
-            var bearer = await _session.GetAccessTokenAsync(ct) ?? throw new UnauthorizedAccessException();
-            var subject = Subject(bearer);
-            if (_refresh.Binding is { } previous && previous.Subject != subject) throw new UnauthorizedAccessException();
-
-            using var query = new HttpRequestMessage(HttpMethod.Get, Who);
-            query.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-            using var result = await _http.SendAsync(query, ct);
-            var binding = await Identify(result, subject, _instance, ct);
+            var (binding, _) = await ConfirmAsync(_refresh.Binding, ct);
             ct.ThrowIfCancellationRequested();
             if(!_refresh.Current) throw new UnauthorizedAccessException();
             _refresh.Bind(binding);
@@ -90,22 +86,16 @@ internal sealed class Identity : IDisposable
                 try
                 {
                     if (life.IsCancellationRequested || _refresh.Binding != binding || !_refresh.Current) return null;
-                    var fresh = await _session.GetAccessTokenAsync(token);
-                    if (fresh == null || Subject(fresh) != subject || life.IsCancellationRequested)
-                        throw new UnauthorizedAccessException();
-                    using var probe=new HttpRequestMessage(HttpMethod.Get,Who);
-                    probe.Headers.Authorization=new AuthenticationHeaderValue("Bearer",fresh);
-                    using var answer=await _http.SendAsync(probe,token);
-                    if (await Identify(answer,subject,_instance,token)!=binding || life.IsCancellationRequested)
-                        throw new UnauthorizedAccessException();
-                    return _refresh.Current ? probe.Headers.Authorization : null;
+                    var (_, access) = await ConfirmAsync(binding, token);
+                    life.ThrowIfCancellationRequested();
+                    return _refresh.Current ? access : null;
                 }
                 catch (UnauthorizedAccessException)
                 {
                     Participant = null;
                     if (_session.State == SessionState.SignedIn && _refresh.Current)
                     {
-                        try { await _session.SignOutAsync(CancellationToken.None); }
+                        try { await RevokeAsync(); }
                         catch (SessionException ex) when (ex.Code == "remote_revocation_unconfirmed") { }
                     }
                     return null;
@@ -117,10 +107,65 @@ internal sealed class Identity : IDisposable
         {
             Participant = null;
             _inbox?.Dispose();
-            if (_session.State == SessionState.SignedIn && _refresh.Current) await _session.SignOutAsync(CancellationToken.None);
+            if (_session.State == SessionState.SignedIn && _refresh.Current) await RevokeAsync();
             throw;
         }
         finally { _gate.Release(); }
+    }
+
+    // Only the read-only proof can be retried. Never replay a message or a
+    // command, and never release a credential until the full binding matches.
+    private async Task<(MessagesBinding, AuthenticationHeaderValue)> ConfirmAsync(
+        MessagesBinding? expected, CancellationToken ct)
+    {
+        string? subject = expected?.Subject, rejected = null;
+        while (true)
+        {
+            string? bearer;
+            await Rotation.WaitAsync(ct);
+            try
+            {
+                if (!_refresh.Current) throw new UnauthorizedAccessException();
+                bearer = rejected == null
+                    ? await _session.GetAccessTokenAsync(ct)
+                    : await _session.RenewAfterUnauthorizedAsync(rejected, ct);
+            }
+            finally { Rotation.Release(); }
+            ct.ThrowIfCancellationRequested();
+            if (bearer == null) throw new UnauthorizedAccessException();
+            var (current, issuedAt) = Inspect(bearer);
+            subject ??= current;
+            if (current != subject) throw new UnauthorizedAccessException();
+            var access = new AuthenticationHeaderValue("Bearer", bearer);
+            using var query = new HttpRequestMessage(HttpMethod.Get, Who);
+            query.Headers.Authorization = access;
+            using var result = await _http.SendAsync(query, ct);
+            ct.ThrowIfCancellationRequested();
+            if (result.StatusCode == HttpStatusCode.Unauthorized && rejected == null)
+            {
+                rejected = bearer;
+                // MessagesSessions only admits a replacement with a strictly
+                // newer iat (whole seconds). An immediate retry can tie it.
+                if (issuedAt >= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+                    await Task.Delay(TimeSpan.FromSeconds(1), ct);
+                continue;
+            }
+            var binding = await Identify(result, subject, _instance, ct);
+            ct.ThrowIfCancellationRequested();
+            if (expected != null && binding != expected) throw new UnauthorizedAccessException();
+            return (binding, access);
+        }
+    }
+
+    private async Task RevokeAsync()
+    {
+        await Rotation.WaitAsync();
+        try
+        {
+            if (!_refresh.Current) throw new UnauthorizedAccessException();
+            await _session.SignOutAsync(CancellationToken.None);
+        }
+        finally { Rotation.Release(); }
     }
 
     private static bool ValidCallback(Uri uri, string state)
@@ -143,7 +188,7 @@ internal sealed class Identity : IDisposable
 
     // Filter a wrong resource before transmission. Only the TLS service validates
     // the JWT signature, live IdP session and current participant authorization.
-    private static string Subject(string bearer)
+    private static (string Subject, long? IssuedAt) Inspect(string bearer)
     {
         if (bearer.Length > 16384 || bearer.StartsWith("inst_", StringComparison.Ordinal) ||
             bearer.Split('.') is not [{ Length: > 0 }, var payload, { Length: > 0 }]) throw new UnauthorizedAccessException();
@@ -156,7 +201,8 @@ internal sealed class Identity : IDisposable
                 jwt.TryGetProperty("aud", out var aud) && (Text(jwt, "aud") == MaiProfile.Audience ||
                     aud.ValueKind == JsonValueKind.Array && aud.GetArrayLength() == 1 &&
                     aud[0].ValueKind == JsonValueKind.String && aud[0].GetString() == MaiProfile.Audience))
-                return subject;
+                return (subject, jwt.TryGetProperty("iat", out var issued) && issued.ValueKind == JsonValueKind.Number &&
+                    issued.TryGetInt64(out var seconds) ? seconds : null);
         }
         catch (Exception ex) when (ex is FormatException or JsonException) { }
         throw new UnauthorizedAccessException();
@@ -212,18 +258,17 @@ internal sealed class Identity : IDisposable
         // Another activity can install a different account while a confirmation is open.
         // Serialize comparison and storage changes across views in this process.
         private static readonly object Gate=new();
-        internal bool Current
+        private bool ReadCurrent(out string? token)
         {
-            get
-            {
-                lock(Gate)
-                {
-                    if(_store.Load() is not {} raw) return Binding==null;
-                    var saved=JsonSerializer.Deserialize<Saved>(raw,new JsonSerializerOptions { AllowDuplicateProperties=false });
-                    return Binding!=null && saved?.Binding==Binding && saved.Session==Session;
-                }
-            }
+            token = _token;
+            if (_store.Load() is not { } raw) return Binding == null;
+            var saved = JsonSerializer.Deserialize<Saved>(raw, new JsonSerializerOptions { AllowDuplicateProperties=false });
+            if (Binding == null || saved?.Binding != Binding || saved.Session != Session ||
+                string.IsNullOrWhiteSpace(saved.RefreshToken)) return false;
+            token = saved.RefreshToken;
+            return true;
         }
+        internal bool Current { get { lock (Gate) return ReadCurrent(out _); } }
 
         public string? ReadDrafts()
         {
@@ -243,7 +288,11 @@ internal sealed class Identity : IDisposable
             }
         }
 
-        public string? Load() => _token;
+        public string? Load()
+        {
+            // A sibling view may already have exchanged the original token.
+            lock (Gate) return ReadCurrent(out var token) ? token : throw new UnauthorizedAccessException();
+        }
         public void Save(string? value)
         {
             lock(Gate)
@@ -279,8 +328,7 @@ internal sealed class Identity : IDisposable
         {
             Participant = null;
             _inbox = null;
-            if(!_refresh.Current) throw new UnauthorizedAccessException();
-            await _session.SignOutAsync(CancellationToken.None);
+            await RevokeAsync();
         }
         finally { _lifetime = new(); _gate.Release(); }
     }
@@ -292,6 +340,15 @@ internal sealed class Identity : IDisposable
         _lifetime.Cancel();
         Participant = null;
         _inbox?.Dispose();
-        _http.Dispose();
+        _ = CloseTransportAsync();
+    }
+
+    private async Task CloseTransportAsync()
+    {
+        // HttpClient.Dispose would cancel a rotation after the issuer had
+        // consumed the old token. Let the SDK finish saving its successor.
+        await _gate.WaitAsync();
+        try { _http.Dispose(); }
+        finally { _gate.Release(); }
     }
 }

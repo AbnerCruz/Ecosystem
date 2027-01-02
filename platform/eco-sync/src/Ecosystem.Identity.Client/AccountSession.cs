@@ -77,21 +77,38 @@ public sealed class AccountSession(HttpClient http, IssuerEndpoints endpoints, I
     }
 
     /// <summary>A valid access token, renewed if needed; null when the session is signed out or was ended by the issuer.</summary>
-    public async Task<string?> GetAccessTokenAsync(CancellationToken ct)
+    public Task<string?> GetAccessTokenAsync(CancellationToken ct) => AcquireAsync(null, ct);
+
+    /// <summary>After a 401, replace only the rejected bearer. A delayed 401 must not
+    /// discard a newer token. The caller still has to recheck the resource and binding.</summary>
+    public Task<string?> RenewAfterUnauthorizedAsync(string rejectedAccessToken, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rejectedAccessToken);
+        return AcquireAsync(rejectedAccessToken, ct);
+    }
+
+    private async Task<string?> AcquireAsync(string? rejected, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
         {
             if (State != SessionState.SignedIn) return null;
+            ct.ThrowIfCancellationRequested();
+            if (rejected is not null && rejected == _accessToken) Invalidate();
             if (Fresh()) return _accessToken;
             var refresh = store.Load();
             if (refresh is null) { State = State == SessionState.Ended ? SessionState.Ended : SessionState.SignedOut; return null; }
+            // The issuer consumes a single-use refresh at dispatch. A cancelled
+            // screen must not discard its replacement. Keep the HTTP timeout and
+            // serialize sign-out until the rotation is safely in the native store.
+            ct.ThrowIfCancellationRequested();
             var tokens = await TokenRequestAsync(new Dictionary<string, string>
             {
                 ["grant_type"] = "refresh_token", ["refresh_token"] = refresh, ["client_id"] = endpoints.ClientId,
-            }, ct);
+            }, CancellationToken.None);
             if (tokens is null) { End(); return null; }
             Accept(tokens);
+            ct.ThrowIfCancellationRequested();
             return _accessToken;
         }
         finally { _gate.Release(); }
@@ -156,7 +173,7 @@ public sealed class AccountSession(HttpClient http, IssuerEndpoints endpoints, I
         store.Save(null);
     }
 
-    /// <summary>The token answer, or null on invalid_grant / invalid_client (the issuer refused). Other failures throw.</summary>
+    /// <summary>The token answer, or null only on invalid_grant. A client configuration error does not revoke a user grant.</summary>
     private async Task<TokenResponse?> TokenRequestAsync(Dictionary<string, string> form, CancellationToken ct)
     {
         using var body = new FormUrlEncodedContent(form);
@@ -164,7 +181,7 @@ public sealed class AccountSession(HttpClient http, IssuerEndpoints endpoints, I
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
         {
             var err = await response.Content.ReadFromJsonAsync<TokenError>(ct);
-            if (err?.Error is "invalid_grant" or "invalid_client") return null;
+            if (err?.Error is "invalid_grant") return null;
             throw new SessionException(err?.Error ?? "token_error");
         }
         if (!response.IsSuccessStatusCode) throw new SessionException("issuer_unavailable");
