@@ -1,3 +1,9 @@
+### 2027-01-02 UTC — Numa · persistência da Conta Abi · ECO-1107 P11/P25, RM-F0-14, REQ-066
+
+- A Conta Abi oferece **Remember me** no login do Abihub e do Numa. O aparelho pessoal pode manter uma sessão por até 30 dias sem uso ou 90 dias no total. O modo comum continua com 30 minutos e 10 horas.
+- O Numa recupera uma falha de gravação durante a rotação. Relê o registro cifrado e repete só a gravação local, uma vez, se o estado original continuar intacto. A recusa definitiva encerra as operações vinculadas mesmo que a tela tenha fechado.
+- Passaram 17 testes do cliente, 20 de interface sem aparelho e as duas modalidades do P11Numa. O catálogo consultado continua em 2.0.3. Acompanhar a próxima integração e a fila própria na Qnax. Registro em `docs/governance/handoffs/HO-20270102-numa-sessao-persistente.json`.
+
 ### 2027-01-02 UTC — Numa e Conta Abi, ECO-1107 P11/P25, RM-F0-14, REQ-066
 
 - Em revisão na branch `fix/numa-retomar-conta` sobre o SDK do PR #1359. O comando **Retomar Conta Abi** consulta o cofre selecionado sem reenviar a ativação. Um 401 na leitura permite renovar e repetir uma vez. A sessão encerrada no emissor ainda requer nova entrada.

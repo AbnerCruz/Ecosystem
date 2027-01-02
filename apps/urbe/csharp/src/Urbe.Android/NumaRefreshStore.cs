@@ -113,7 +113,17 @@ internal abstract class NumaRefreshStore : IRefreshTokenStore, INumaLocalSelecti
                     return;
                 }
                 var record = ReadRecord();
-                WriteRecord(new(refreshToken, record?.Selection), allowCreate: record == null);
+                var next = new StoredSession(refreshToken, record?.Selection);
+                try { WriteRecord(next, allowCreate: record == null); }
+                catch (IOException) when (record != null && record.RefreshToken != refreshToken)
+                {
+                    // The issuer already consumed the old refresh. Only retry the local
+                    // write, once, with the same key and the same vault selection.
+                    var persisted = ReadRecord();
+                    if (persisted == next) return;
+                    if (persisted != record) throw;
+                    WriteRecord(next, allowCreate: false);
+                }
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             { throw new SessionException("numa_store_write_failed"); }

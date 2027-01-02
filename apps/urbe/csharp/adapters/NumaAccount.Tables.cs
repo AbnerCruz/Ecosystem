@@ -215,7 +215,9 @@ public sealed partial class MainView
         var stored = !hasSession && device.MayHaveStoredSession;
         if (!HasPendingActivation && (!hasSession && _workspace == null || hasSession && device.Discovery != null && _accountTables == null))
             yield return new DialogItem(stored || hasSession ? "Retomar Conta Abi" : "Conectar à Conta Abi",
-                Detail: "Conecta e sincroniza o cofre privado da conta. Sua pasta local não será enviada automaticamente.", Run: () =>
+                Detail: stored || hasSession
+                    ? "Confere o acesso ao cofre da conta sem enviar sua pasta local."
+                    : "Use “Remember me” só no seu aparelho. A pasta local não é enviada.", Run: () =>
                 {
                     // A stale Resume action must never become an interactive login after sign-out.
                     if ((stored || hasSession) && !device.HasSession && !device.MayHaveStoredSession) return Task.CompletedTask;
