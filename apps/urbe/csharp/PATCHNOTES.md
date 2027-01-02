@@ -1,10 +1,11 @@
 # Numa — Notas da versão atual
 
-**Versão canônica preparada:** 2.0.0-beta.99
+**Versão canônica preparada:** 2.0.0-beta.100
 **Canal:** Numa 2.0 nativo, beta
 **Publicação:** manual, somente quando autorizada.
 **Atualização no Android:** instala por cima da beta anterior (app.urbe.csharp, mesmo certificado).
 
+- Na edição com Conta Abi, marque **Remember me** (Lembrar de mim) ao entrar no seu aparelho pessoal para manter a sessão por mais tempo. O Numa tenta salvar a renovação mais uma vez se houver uma falha temporária de gravação.
 - Na edição com Conta Abi, **Retomar Conta Abi** volta a consultar o cofre já escolhido. Se o acesso precisar de renovação, o Numa tenta a consulta mais uma vez. A sessão expirada ou revogada ainda exige nova entrada.
 - No celular, abra os arquivos pela pasta e as ferramentas pela grade. Use o **+** para criar uma nota ou projeto e **Conta** para gerenciar seus arquivos.
 - Na nota, alterne entre **Leitura**, **Edição** e **Fonte** na barra inferior. Toque no menu radial para buscar na nota, abrir os arquivos ou chamar o Assistente. Em Leitura, a busca mantém o texto protegido.

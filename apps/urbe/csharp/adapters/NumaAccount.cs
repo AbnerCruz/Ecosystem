@@ -120,12 +120,20 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
 
     private async Task<string?> AccessAsync(string? rejected, CancellationToken token)
     {
-        var access = rejected == null
-            ? await account.GetAccessTokenAsync(token).ConfigureAwait(false)
-            : await account.RenewAfterUnauthorizedAsync(rejected, token).ConfigureAwait(false);
-        token.ThrowIfCancellationRequested();
-        if (account.State == SessionState.Ended) Dispose();
-        return string.IsNullOrWhiteSpace(access) || !SignedIn ? null : access;
+        try
+        {
+            var access = rejected == null
+                ? await account.GetAccessTokenAsync(token).ConfigureAwait(false)
+                : await account.RenewAfterUnauthorizedAsync(rejected, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return string.IsNullOrWhiteSpace(access) || !SignedIn ? null : access;
+        }
+        finally
+        {
+            // Notify dependent operations even if the screen closed during a definitive
+            // refusal. Neither a cancelled caller nor a network failure ends a valid session.
+            if (account.State == SessionState.Ended) Dispose();
+        }
     }
 
     // Called only for the registered service after native sign-in or restoration.
@@ -190,10 +198,7 @@ public sealed class NumaAccount(AccountSession account) : IDisposable
         var token = pending.Token;
         token.ThrowIfCancellationRequested();
         if (account.State != SessionState.SignedIn) return false;
-        var access = await account.GetAccessTokenAsync(token);
-        token.ThrowIfCancellationRequested();
-        if (account.State == SessionState.Ended) Dispose();
-        return SignedIn && !string.IsNullOrWhiteSpace(access);
+        return await AccessAsync(null, token).ConfigureAwait(false) is not null;
     }
 
     public async Task SignOutAsync(CancellationToken ct)

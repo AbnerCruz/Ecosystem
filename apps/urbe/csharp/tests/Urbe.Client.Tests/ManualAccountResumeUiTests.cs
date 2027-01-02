@@ -61,6 +61,8 @@ public sealed partial class HeadlessUiTests
                 var menu = view.ShowWorkspaceAccountAsync();
                 await UiWait.UntilAsync(() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == resume),
                     resume, 5000, () => Dispatcher.UIThread.RunJobs());
+                IEnumerable<string?> MenuText() => view.Dialogs.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text);
+                Assert.DoesNotContain(MenuText(), t => t?.Contains("Remember me") == true);
                 if (change == "logout")
                 {
                     await MainView.DeviceLogin.SignOutAsync();
@@ -76,6 +78,13 @@ public sealed partial class HeadlessUiTests
                     Assert.Equal(2, wire.Requests.Count);
                     Assert.Null(view.AccountNoteCreated);
                     Assert.Null(credentials.Load());
+                    var login = view.ShowWorkspaceAccountAsync();
+                    await UiWait.UntilAsync(() => MenuText().Contains("Conectar à Conta Abi"),
+                        "Conectar à Conta Abi", 5000, () => Dispatcher.UIThread.RunJobs());
+                    Assert.Contains(MenuText(), t => t?.Contains("Remember me") == true);
+                    view.Dialogs.Cancel();
+                    await login;
+                    Assert.Equal(0, browser);
                     return true;
                 }
                 Assert.True(wire.Requests.Count >= 4);

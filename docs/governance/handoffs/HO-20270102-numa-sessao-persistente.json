@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-numa-sessao-persistente",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T12:56:40Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "fix/numa-sessao-persistente",
+  "base_commit": "62cdd7d36641a285242e88eea870c5cf97becb2d",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/src/Urbe.Android/NumaRefreshStore.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ManualAccountResumeUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NumaRefreshPersistenceTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NumaSessionLifetimeTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/Urbe.Client.Tests.csproj",
+    "docs/governance/handoffs/HO-20270102-numa-sessao-persistente.json"
+  ],
+  "work_completed": [
+    "S1/P11/P25, #1107, RM-F0-14 e REQ-066. Dispensa de G2 para implementação e testes conforme decisão do titular em #1107, comentário 7583537691.",
+    "Continuação do #1360. Base local 62cdd7d3 com os dois documentos de b84a1540 incorporados para a conferência. A atualização do produto preserva o SDK 0.2.0, o formato cifrado, a identidade e a edição.",
+    "Se a gravação da credencial sucessora falhar por E/S, o Numa aceita uma gravação já concluída ou faz uma única nova tentativa local após conferir o estado anterior completo. Não repete o POST, não cria uma chave na tentativa e não troca de cofre.",
+    "O aviso definitivo de encerramento alcança o cofre e Mensagens mesmo com cancelamento da tela. Indisponibilidade temporária mantém uma sessão válida. A opção de login prolongado é indicada ao conectar, sem abertura automática após sair.",
+    "Na Qnax, backup verificado, política de sessão opcional confirmada, acesso administrativo temporário removido e recusado após remoção. Telas públicas dos dois clientes exibiram Remember me. Sem alterações de publicação ou assinatura neste PR."
+  ],
+  "verification": [
+    {
+      "kind": "automated",
+      "check": "Persistência, rotação e encerramento",
+      "result": "passed",
+      "evidence": "Três falhas de gravação e quatro de encerramento reproduzidas antes dos ajustes. Depois, 17 testes Release com o SDK conferido, inclusive cofre e UserInfo. Chaves descartáveis na prova de arquivo."
+    },
+    {
+      "kind": "automated",
+      "check": "Interface de conta, retomada e versão",
+      "result": "passed",
+      "evidence": "O caso de saída não mostrava a orientação de login. Após a alteração, 20 testes Avalonia headless passaram. Reabertura do menu após sair sem visita automática ao navegador."
+    },
+    {
+      "kind": "automated",
+      "check": "P11Numa e --store",
+      "result": "passed",
+      "evidence": "Ambas as execuções Release passaram com emissor e navegador sintéticos, rotação e seleção cifrada após reabertura."
+    }
+  ],
+  "known_issues": [
+    "Não houve autenticação de pessoa real, teste em aparelho físico ou espera do período de inatividade. Os testes de falha de E/S não identificam a causa de uma recusa histórica específica."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir a revisão integrada, os dois checks oficiais e a entrega pelo canal privado. Última publicação verificada em https://abicruz.com.br/abi/urbe/current/catalog.json foi a geração 2, 2.0.3, código 2000089. Nenhuma reserva de 2000090 observada na consulta. Conferir o diário antes de recuperar uma tentativa."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "ecosystem.json",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/v2/ROADMAP.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "tools/numa-automatic/README.md",
+    "docs/distribution/abi-fleet.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O emissor governa a sessão e a revogação."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Cada consumidor mantém o próprio cofre e usa o pacote verificado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "O Numa e a Mai continuam independentes do Hub."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "PKCE, escopo, audiência, titular e recusa permanecem obrigatórios."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Execução em processo e headless registrada separadamente de DEVICE."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reutiliza o cliente do ADR-0057 sem dependência entre produtos."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "Persistência de credencial rotacionada e encerramento das operações associadas à sessão."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "numa-rotation-persistence",
+      "status": "product-specific",
+      "rationale": "O Numa grava a seleção do cofre junto com a credencial em um único registro Android. A rotação HTTP continua no SDK comum do ADR-0057."
+    }
+  ]
+}
