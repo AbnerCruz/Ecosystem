@@ -537,6 +537,7 @@ public sealed class GitView : UserControl
     // ---------- Sending and receiving (remote) ----------
 
     private bool _accountOpen;
+    private bool _reconfigureUnavailableToken;
     private string? _remoteStatus;
     private bool _remoteBusy;
 
@@ -555,19 +556,23 @@ public sealed class GitView : UserControl
 
     public void OpenAccount() { _accountOpen = true; Refresh(); }
 
-    public void SaveAccount(GitAccount account)
+    /// <returns>True when the account was written.</returns>
+    public bool SaveAccount(GitAccount account)
     {
         try
         {
             _shell.SaveGitAccount(account);
             _accountOpen = false;
             _remoteStatus = "Conta salva.";
+            Refresh();
+            return true;
         }
         catch (InvalidOperationException ex)
         {
             _remoteStatus = "Não foi possível: " + ex.Message;
+            Refresh();
+            return false;
         }
-        Refresh();
     }
 
     /// <summary>Receives the server's versions and merges them into this line (pull).</summary>
@@ -657,14 +662,24 @@ public sealed class GitView : UserControl
         var user = Box("Opcional no GitHub", account.Username, "AccountUser");
         var secret = Box("ghp_…", account.Token, "AccountToken");
         secret.PasswordChar = '•';
-        var save = Named(LunetUi.Button("Salvar conta", ButtonKind.Secondary, LunetIcons.Check, () => Run(() => SaveAccount(new GitAccount
+        // Once the person chose «Informar novo token», stay in that mode until a successful save.
+        var replacing = _reconfigureUnavailableToken;
+        var save = Named(LunetUi.Button("Salvar conta", ButtonKind.Secondary, LunetIcons.Check, () => Run(() =>
         {
-            Name = (name.Text ?? "").Trim(), Email = (email.Text ?? "").Trim(), Username = (user.Text ?? "").Trim(), Token = (secret.Text ?? "") == account.Token ? account.Token : (secret.Text ?? "").Trim(),
-            TokenUnavailable = account.TokenUnavailable,
-        }))), "SaveAccount");
+            var next = new GitAccount
+            {
+                Name = (name.Text ?? "").Trim(), Email = (email.Text ?? "").Trim(), Username = (user.Text ?? "").Trim(),
+                Token = (secret.Text ?? "") == account.Token ? account.Token : (secret.Text ?? "").Trim(),
+                TokenUnavailable = account.TokenUnavailable && !replacing,
+                ReplaceUnavailableToken = replacing,
+            };
+            if (SaveAccount(next) && replacing) _reconfigureUnavailableToken = false;
+        })), "SaveAccount");
         save.HorizontalAlignment = HorizontalAlignment.Left;
-        if (account.TokenUnavailable) { secret.IsEnabled = false; save.IsEnabled = false; }
-        var tokenHint = account.TokenUnavailable ? "O cofre não pôde ser lido. Nada será alterado até a leitura voltar a funcionar."
+        if (account.TokenUnavailable && !replacing) { secret.IsEnabled = false; save.IsEnabled = false; }
+        var tokenHint = account.TokenUnavailable && !replacing
+            ? "O cofre não pôde ser lido. Nada será alterado até a leitura voltar, ou até você informar um token novo."
+            : replacing ? "Informe um token novo (não deixe em branco). O valor ilegível no cofre não será lido; só o novo será gravado."
             : _shell.SecretsAreSessionOnly ? "Cofre do sistema indisponível: fica só nesta sessão; nunca vai para a pasta do jogo."
             : _shell.SecretVault is not null ? "Fica no cofre do sistema; nunca vai para a pasta do jogo."
             : "Fica só neste aparelho; nunca vai para a pasta do jogo.";
@@ -673,6 +688,16 @@ public sealed class GitView : UserControl
             LunetUi.Field("Seu nome", name), LunetUi.Field("Seu e-mail", email), LunetUi.Field("Usuário do servidor", user),
             LunetUi.Field("Token de acesso", secret, tokenHint), save,
         }) _page.Children.Add(c);
+        if (account.TokenUnavailable && !replacing)
+        {
+            var reconfigure = Named(LunetUi.Button("Informar novo token", ButtonKind.Secondary, LunetIcons.Edit, () =>
+            {
+                _reconfigureUnavailableToken = true;
+                Refresh();
+            }), "ReconfigureToken");
+            reconfigure.HorizontalAlignment = HorizontalAlignment.Left;
+            _page.Children.Add(reconfigure);
+        }
     }
 
     private void Run(Action action)

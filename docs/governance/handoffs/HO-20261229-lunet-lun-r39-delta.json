@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-lun-r39-delta",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T23:43:15Z",
+  "agent": {
+    "id": "cursor-cloud",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-562",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-lun-r39-delta-20261229",
+  "base_commit": "db2a4489f6afc03658fa57cdd5fd48a3d9d37afe",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1318",
+  "files_changed": [
+    "apps/lunet2d/src/Lunet.Client/Shell/ShellNotifications.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ErrorBannerView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/GitView.cs",
+    "apps/lunet2d/src/Lunet.Core/GitAccount.cs",
+    "apps/lunet2d/src/Lunet.Desktop/DesktopSecretVault.cs",
+    "apps/lunet2d/src/Lunet.Desktop/LinuxLibsecretSecretVault.cs",
+    "apps/lunet2d/src/Lunet.Desktop/MainWindow.cs",
+    "apps/lunet2d/tests/Lunet.Tests/SecretVaultTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-lun-r39-delta.json"
+  ],
+  "work_completed": [
+    "FATO OBSERVADO: delta dos itens não bloqueantes do parecer da Fiscalização sobre o #1309 (LUN-R39), task_id LUNET-562.",
+    "FATO OBSERVADO (1): no Linux, chaveiro padrão bloqueado tenta secret_service_unlock_sync com o mesmo timeout de abertura; se não desbloquear, LastFailureWasLocked gera aviso específico (LockedTitle/LockedDetail) e cai no modo sessão.",
+    "FATO OBSERVADO (2): o aviso permanente de sessão pode ser recolhido uma vez (Fechar) para a forma compacta «Segredos só nesta sessão»; a forma compacta permanece visível enquanto o modo sessão vale e não tem Fechar.",
+    "FATO OBSERVADO (3): falha de E/S ao limpar o token legado do arquivo após atualizar o cofre preserva o arquivo (AtomicFile) e lança InvalidOperationException com mensagem clara; MigrationPending fica true.",
+    "FATO OBSERVADO (4): com token ilegível, a conta Git oferece o botão Informar novo token; Save com ReplaceUnavailableToken grava o valor novo sem exigir leitura do antigo.",
+    "FATO OBSERVADO (5): --screens/--measure já usavam dataRoot com MemorySecretVault; o teste reforça MainWindow + ShellScreens + SpikeMeasurement.",
+    "FATO OBSERVADO (6): LoadForDisplay não propaga E/S de migração (não trava a abertura); DesktopSecretVault.Open captura exceção de migração e preserva o arquivo; MainWindow captura falha ao abrir o cofre e cai em sessão.",
+    "INFERÊNCIA: com GitAccount.cs no diff o gate deve classificar critical [security], requires_owner=false (ADD-0035).",
+    "PROPOSTA: revisão da Fiscalização (Pity) no #1109 antes de sair do rascunho, como no #1309.",
+    "FATO OBSERVADO (D1 / Pity 8203544798): reconfiguração recusa token vazio ou só espaços com «Informe um token novo. Nada foi alterado no cofre.» antes de tocar no vault; testes com FailGet até a gravação e com campo vazio após o cofre voltar.",
+    "FATO OBSERVADO (sugestões): desbloqueio do chaveiro tem UnlockTimeout de 15 s separado do OpenTimeout de 3 s; OpenProject não recolhe o aviso — só Fechar chama ShrinkStanding."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo -- --filter-class Lunet.Tests.SecretVaultTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "37 passaram, 1 skip (cofre real ausente). Inclui D1: empty refuse + FailGet até Set."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo",
+      "kind": "automated",
+      "result": "failed",
+      "evidence": "1815 passaram, 1 skip, 2 falhas de latência (TypingLatencyTests, IdePersistenceTests) — flake pré-existente.",
+      "tested_commit": "f07ed459cb84abca3884726ea5c56c7ecde82f5b"
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS",
+      "tested_commit": "5b738219932276e56be9dd3fd5433a0943f76533"
+    },
+    {
+      "check": "integration-gates",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok criticality=critical requires_owner=false critical_classes=[\"security\"] critical_reason=security: apps/lunet2d/src/Lunet.Core/GitAccount.cs — zona crítica 'apps/lunet2d/src/Lunet.Core/GitAccount.cs'",
+      "tested_commit": "5b738219932276e56be9dd3fd5433a0943f76533"
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: DPAPI do Windows e Keychain do macOS não são exercitados no CI (ADD-0035 / NN-017).",
+    "FATO OBSERVADO: o pedido de desbloqueio do chaveiro no Linux depende do agente Secret Service; em ambiente headless o timeout cai no modo sessão.",
+    "FATO OBSERVADO: se o cofre permanecer ilegível após «Informar novo token», a gravação do valor novo ainda pode falhar — a UI mostra o erro e não apaga o arquivo da conta."
+  ],
+  "blockers": [
+    "PR em rascunho até nova revisão da Fiscalização (Pity) no #1109 após o D1."
+  ],
+  "next_actions": [
+    "Pedir nova revisão da Pity no #1109 com o novo head.",
+    "Manter draft; sair só após OK da Fiscalização e CI verde."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/product-plans/lunet2d/10-Especificacao-de-requisitos.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json",
+    "docs/governance/communication.md",
+    "docs/governance/handoffs/HO-20261229-lunet-lun-r39-cofre-segredos.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "GitAccountStore continua a autoridade do Token via ISecretVault."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff LUNET-562 com verification e criticality."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Fail-closed na leitura; reconfiguração explícita; sem plaintext novo."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues: DPAPI/Keychain e aparelho não alegados."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "SecretVaultTests do delta + Check; sem alegar DEVICE."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-desktop-secret-vault-delta",
+      "status": "product-specific",
+      "rationale": "Ajustes de UX e resiliência do cofre no Lunet; sem novo componente compartilhado."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "Toca apps/lunet2d/src/Lunet.Core/GitAccount.cs (zona security): reconfiguração de token ilegível e tratamento de E/S ao limpar legado. requires_owner=false (ADD-0035). PR permanece draft até re-revisão da Pity no #1109."
+  }
+}

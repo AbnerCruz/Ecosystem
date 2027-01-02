@@ -21,11 +21,16 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     private const string SchemaName = "io.lunet.studio.Secret";
     private const int OpenSession = 1 << 1; // SECRET_SERVICE_OPEN_SESSION
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(3);
+    /// <summary>Separate budget for unlocking a locked default keyring (does not share <see cref="OpenTimeout"/>).</summary>
+    private static readonly TimeSpan UnlockTimeout = TimeSpan.FromSeconds(15);
 
     private readonly IntPtr _schema;
     private readonly IntPtr _strHash;
     private readonly IntPtr _strEqual;
     private readonly Lock _gate = new();
+
+    /// <summary>True when the last <see cref="TryCreate"/> saw a locked default keyring that did not unlock in time.</summary>
+    public static bool LastFailureWasLocked { get; set; }
 
     private LinuxLibsecretSecretVault(IntPtr schema, IntPtr strHash, IntPtr strEqual)
     {
@@ -35,11 +40,12 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     }
 
     /// <summary>
-    /// Opens libsecret when a session bus and an unlocked default keyring exist. Null when unavailable
-    /// (headless CI, no Secret Service, locked keyring), so startup never waits on an unlock prompt.
+    /// Opens libsecret when a session bus exists. A locked default keyring is unlocked once with a short timeout;
+    /// if unlock fails, returns null and sets <see cref="LastFailureWasLocked"/> so the UI can say so.
     /// </summary>
     public static LinuxLibsecretSecretVault? TryCreate()
     {
+        LastFailureWasLocked = false;
         if (!OperatingSystem.IsLinux() || !HasSessionBus()) return null;
         try
         {
@@ -63,47 +69,77 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
 
     private static LinuxLibsecretSecretVault? Open(IntPtr strHash, IntPtr strEqual)
     {
-        var cancellable = g_cancellable_new();
-        var cancelGate = new Lock();
-        var finished = false;
-        using var timer = new Timer(_ =>
-        {
-            lock (cancelGate) if (!finished) g_cancellable_cancel(cancellable);
-        }, null, OpenTimeout, Timeout.InfiniteTimeSpan);
-        try
+        IntPtr service;
+        using (var open = new CancellableTimeout(OpenTimeout))
         {
             var error = IntPtr.Zero;
-            var service = secret_service_get_sync(OpenSession, cancellable, ref error);
+            service = secret_service_get_sync(OpenSession, open.Handle, ref error);
             if (TakeError(error) || service == IntPtr.Zero) return null;
+            error = IntPtr.Zero;
+            var collection = secret_collection_for_alias_sync(service, "default", 0, open.Handle, ref error);
+            if (TakeError(error) || collection == IntPtr.Zero)
+            {
+                g_object_unref(service);
+                return null;
+            }
             try
             {
-                error = IntPtr.Zero;
-                var collection = secret_collection_for_alias_sync(service, "default", 0, cancellable, ref error);
-                if (TakeError(error) || collection == IntPtr.Zero) return null;
-                var locked = secret_collection_get_locked(collection);
-                g_object_unref(collection);
-                if (locked) return null;
+                if (secret_collection_get_locked(collection))
+                {
+                    // Unlock gets its own timeout so typing the keyring password is not racing the open budget.
+                    using var unlock = new CancellableTimeout(UnlockTimeout);
+                    if (!TryUnlock(service, collection, unlock.Handle))
+                    {
+                        LastFailureWasLocked = true;
+                        g_object_unref(service);
+                        return null;
+                    }
+                }
             }
-            finally { g_object_unref(service); }
+            finally { g_object_unref(collection); }
         }
-        finally
-        {
-            lock (cancelGate) finished = true;
-            g_object_unref(cancellable);
-        }
-
-        var key = Marshal.StringToCoTaskMemUTF8("key");
-        var types = g_hash_table_new(strHash, strEqual);
         try
         {
-            g_hash_table_insert(types, key, IntPtr.Zero); // SECRET_SCHEMA_ATTRIBUTE_STRING = 0
-            var schema = secret_schema_newv(SchemaName, 0, types);
-            return schema == IntPtr.Zero ? null : new LinuxLibsecretSecretVault(schema, strHash, strEqual);
+            var key = Marshal.StringToCoTaskMemUTF8("key");
+            var types = g_hash_table_new(strHash, strEqual);
+            try
+            {
+                g_hash_table_insert(types, key, IntPtr.Zero); // SECRET_SCHEMA_ATTRIBUTE_STRING = 0
+                var schema = secret_schema_newv(SchemaName, 0, types);
+                return schema == IntPtr.Zero ? null : new LinuxLibsecretSecretVault(schema, strHash, strEqual);
+            }
+            finally
+            {
+                g_hash_table_unref(types);
+                Marshal.FreeCoTaskMem(key);
+            }
         }
-        finally
+        finally { g_object_unref(service); }
+    }
+
+    /// <summary>GCancellable that cancels itself after a timeout.</summary>
+    private sealed class CancellableTimeout : IDisposable
+    {
+        private readonly Lock _gate = new();
+        private bool _finished;
+        private readonly Timer _timer;
+
+        public IntPtr Handle { get; }
+
+        public CancellableTimeout(TimeSpan timeout)
         {
-            g_hash_table_unref(types);
-            Marshal.FreeCoTaskMem(key);
+            Handle = g_cancellable_new();
+            _timer = new Timer(_ =>
+            {
+                lock (_gate) if (!_finished) g_cancellable_cancel(Handle);
+            }, null, timeout, Timeout.InfiniteTimeSpan);
+        }
+
+        public void Dispose()
+        {
+            lock (_gate) _finished = true;
+            _timer.Dispose();
+            g_object_unref(Handle);
         }
     }
 
@@ -179,6 +215,21 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
         }
     }
 
+    private static bool TryUnlock(IntPtr service, IntPtr collection, IntPtr cancellable)
+    {
+        var objects = g_list_append(IntPtr.Zero, collection);
+        try
+        {
+            var error = IntPtr.Zero;
+            var unlocked = IntPtr.Zero;
+            var count = secret_service_unlock_sync(service, objects, cancellable, ref unlocked, ref error);
+            if (unlocked != IntPtr.Zero) g_list_free(unlocked);
+            if (TakeError(error)) return false;
+            return count > 0 || !secret_collection_get_locked(collection);
+        }
+        finally { g_list_free(objects); }
+    }
+
     private static bool TakeError(IntPtr error)
     {
         if (error == IntPtr.Zero) return false;
@@ -198,6 +249,9 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
     [DllImport(Libsecret)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool secret_collection_get_locked(IntPtr collection);
+
+    [DllImport(Libsecret)]
+    private static extern int secret_service_unlock_sync(IntPtr service, IntPtr objects, IntPtr cancellable, ref IntPtr unlocked, ref IntPtr error);
 
     [DllImport(Libsecret)]
     private static extern IntPtr secret_password_lookupv_sync(IntPtr schema, IntPtr attributes, IntPtr cancellable, ref IntPtr error);
@@ -236,4 +290,10 @@ public sealed class LinuxLibsecretSecretVault : ISecretVault
 
     [DllImport(GLib)]
     private static extern void g_hash_table_unref(IntPtr table);
+
+    [DllImport(GLib)]
+    private static extern IntPtr g_list_append(IntPtr list, IntPtr data);
+
+    [DllImport(GLib)]
+    private static extern void g_list_free(IntPtr list);
 }

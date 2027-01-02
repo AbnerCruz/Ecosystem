@@ -33,6 +33,14 @@ public static class DesktopSecretVault
         "Chaves de IA e o token Git ficam só nesta sessão, na memória. "
         + "Ative o cofre do sistema (DPAPI, Keychain ou Secret Service) e reabra o Lunet para guardá-los.";
 
+    public static string LockedTitle => "Cofre do sistema bloqueado";
+
+    public static string LockedDetail =>
+        "O chaveiro está bloqueado. Desbloqueie-o e reabra o Lunet para guardar as chaves de IA e o token Git. "
+        + "Enquanto isso, eles ficam só nesta sessão, na memória.";
+
+    public static string SessionCompactTitle => "Segredos só nesta sessão";
+
     /// <summary>Opens the OS vault of this platform, or the session vault when it is unavailable.</summary>
     public static DesktopSecretVaultResult Open(string protectedDirectory, string legacySecretsFile) =>
         Open(legacySecretsFile, () => TryCreateOsVault(protectedDirectory));
@@ -46,7 +54,15 @@ public static class DesktopSecretVault
 
         if (os is not null && Probe(os))
         {
-            var migration = SecretVaultMigration.MigrateLegacyFile(legacySecretsFile, os, persistent: true);
+            SecretMigrationResult migration;
+            try { migration = SecretVaultMigration.MigrateLegacyFile(legacySecretsFile, os, persistent: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                // Never lose the legacy file or block startup on a migration I/O failure.
+                return new DesktopSecretVaultResult(os, DesktopSecretBackend.OperatingSystem,
+                    new SecretMigrationResult(SecretMigrationStatus.FailedPreserved, 0, ex.Message),
+                    "Não foi possível migrar os segredos antigos para o cofre. O arquivo antigo foi mantido.");
+            }
             string? warning = migration.Status == SecretMigrationStatus.FailedPreserved
                 ? "Não foi possível migrar os segredos antigos para o cofre. O arquivo antigo foi mantido."
                 : null;
@@ -54,7 +70,10 @@ public static class DesktopSecretVault
         }
 
         var session = new SessionSecretVault(legacySecretsFile);
-        return new DesktopSecretVaultResult(session, DesktopSecretBackend.Session, session.Migration, UnavailableDetail);
+        var detail = OperatingSystem.IsLinux() && LinuxLibsecretSecretVault.LastFailureWasLocked
+            ? LockedDetail
+            : UnavailableDetail;
+        return new DesktopSecretVaultResult(session, DesktopSecretBackend.Session, session.Migration, detail);
     }
 
     /// <summary>The OS vault of the current platform, or null when unavailable.</summary>

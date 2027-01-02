@@ -56,11 +56,20 @@ public sealed class ErrorBannerView : UserControl
         }
         IsVisible = true;
 
+        var secrets = error.Kind == ShellNotifications.KindSecrets;
+        var compact = secrets && _notifications.StandingMinimized && _notifications.IsShowingStanding;
+        _host.Background = LunetTokens.Brush(secrets ? LunetTokens.Color.InfoSoft : LunetTokens.Color.DangerSoft);
+        _host.BorderBrush = LunetTokens.Brush(secrets ? LunetTokens.Color.Info : LunetTokens.Color.Danger);
+        _host.Padding = compact
+            ? new Thickness(LunetTokens.Space.M, LunetTokens.Space.Xxs)
+            : new Thickness(LunetTokens.Space.M, LunetTokens.Space.S);
+
         var body = new StackPanel { Spacing = LunetTokens.Space.Xxs };
-        var title = LunetUi.Text(error.Title, LunetTokens.Type.Callout, LunetTokens.Color.Danger, FontWeight.SemiBold);
+        var title = LunetUi.Text(error.Title, LunetTokens.Type.Callout,
+            secrets ? LunetTokens.Color.Info : LunetTokens.Color.Danger, FontWeight.SemiBold);
         title.Name = "ErrorBannerTitle";
         body.Children.Add(title);
-        if (error.Detail.Length > 0)
+        if (!compact && error.Detail.Length > 0)
         {
             var detail = LunetUi.Text(error.Detail, LunetTokens.Type.Caption, LunetTokens.Color.TextPrimary);
             detail.Name = "ErrorBannerDetail";
@@ -84,10 +93,15 @@ public sealed class ErrorBannerView : UserControl
             actions.Children.Add(button);
         }
 
-        var close = LunetUi.IconButton(LunetIcons.Close, "Fechar", () => _notifications.Dismiss(), LunetTokens.Color.Danger);
+        var close = LunetUi.IconButton(LunetIcons.Close, "Fechar", () =>
+        {
+            if (_notifications.IsShowingStanding) _notifications.ShrinkStanding();
+            else _notifications.Dismiss();
+        }, secrets ? LunetTokens.Color.Info : LunetTokens.Color.Danger);
         close.Name = "ErrorBannerClose";
         AutomationProperties.SetName(close, "Fechar");
-        close.IsVisible = !_notifications.IsShowingStanding;
+        // Standing notices may shrink once via Fechar; the compact form stays while the condition holds.
+        close.IsVisible = !(_notifications.IsShowingStanding && _notifications.StandingMinimized);
 
         var row = new DockPanel();
         DockPanel.SetDock(close, Dock.Right);
