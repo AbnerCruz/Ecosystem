@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-abihub-verificacao-publica-12",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T10:25:23Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "abi-site",
+  "state": "verifying",
+  "branch": "codex/abihub-verificacao-publica-12",
+  "base_commit": "17f35d0dabe612be1f43df5b013be35869938af9",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/workflows/abihub-verificacao-publica-12.yml",
+    "docs/governance/handoffs/HO-20270102-abihub-verificacao-publica-12.json"
+  ],
+  "work_completed": [
+    "Diagnóstico isolado do Abihub já servido pelo site. A única execução prevista ocorre no repositório público por push do titular que altere o workflow na branch indicada. Manter a definição fora da main.",
+    "Conferir por GET sem redirecionamentos exatamente os 5968326 bytes do piloto 12, SHA-256 846104c189b68296055e364ffaaf3011fe3ad763820e6f0fea13b05b157a866b. A origem, a revisão do verificador e a bancada de emuladores são fixas. Usar somente o primeiro emulador da bancada descartável.",
+    "O diagnóstico usa apenas leitura, sem segredos de produção, credenciais persistentes, envio de APK ou de artefatos, acesso à VPS, autenticação de usuário ou alteração de serviços. Sem fila ou agendamento adicional."
+  ],
+  "verification": [
+    {
+      "check": "Sintaxe e isolamento",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "PyYAML, bash -n nos dois scripts e AST do leitor das provas. Os dois SHA-256 correspondem aos arquivos do commit 17f35d0dabe612be1f43df5b013be35869938af9. Handoff validado com o schema do repositório."
+    },
+    {
+      "check": "Caminhos de sucesso e recusa",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Nove cenários locais com GET, SDK e emulador simulados. Recusou resposta 302, tamanho incorreto, digest diferente, código 10, prazo esgotado, uma partida, duas partidas iguais e retorno de erro da bancada. O marcador do log privado não foi exposto."
+    },
+    {
+      "check": "Piloto público no Android 13",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Consultar a execução da branch, conferir o código 12, o hash e as duas linhas PASS launch em ordem, com o mesmo APK, pacote e certificado. Falha ou ausência da execução deixa a prova inconclusiva."
+    }
+  ],
+  "known_issues": [
+    "A prova cobre uma instalação limpa, o App Link e duas aberturas a frio no emulador. Não comprova atualização sobre outra versão, preservação de sessão, login ou uso em aparelho físico.",
+    "O diagnóstico não emite recibo de publicação nem autorização de troca. Uma definição de CI global pode executar separadamente em pushes da branch."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir as linhas de prova na execução original. Não integrar a definição de diagnóstico à main. Não repetir assinatura, reserva nem publicação."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/abi-site/PUBLICACAO.md",
+    "apps/abi-site/check-pilot-launch.sh",
+    "tools/numa-return/android-pair.sh"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "A branch, o escopo, o digest e os critérios de conferência estão documentados."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Acesso de leitura do repositório público e execução isolada. Sem permissão para publicar, assinar ou enviar arquivos."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A sonda de emulador é separada da simulação local e de uma instalação física."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "control-plane"
+    ],
+    "reason": "Workflow de diagnóstico em branch isolada, sem mudar o controle de distribuição."
+  }
+}

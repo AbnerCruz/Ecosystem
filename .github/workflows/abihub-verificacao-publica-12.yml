@@ -1,0 +1,87 @@
+name: Abihub 12 · instalação limpa e duas aberturas na API 33
+on:
+  push:
+    branches: ['codex/abihub-verificacao-publica-12']
+    paths: ['.github/workflows/abihub-verificacao-publica-12.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    if: >-
+      github.repository == 'AbnerCruz/Ecosystem' && github.repository_id == '1398477796' &&
+      github.event.repository.private == false && github.actor_id == '64279184' &&
+      github.ref == 'refs/heads/codex/abihub-verificacao-publica-12' &&
+      github.event.deleted == false && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 17f35d0dabe612be1f43df5b013be35869938af9
+          persist-credentials: false
+          sparse-checkout: |
+            apps/abi-site
+            tools/numa-return
+      - name: Conferir o APK público e executar a sonda original em Android 13 com KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_ARCH" == X64 && -c /dev/kvm ]]
+          [[ "$(git rev-parse HEAD)" == 17f35d0dabe612be1f43df5b013be35869938af9 ]]
+          sha256sum --check --strict - <<'HASHES'
+          41f7e540d973278f5399362605e91825999291fa5b5a582abc7d70d1febf3ffc  apps/abi-site/check-pilot-launch.sh
+          37791eb7b8ca6e3c4d5185cb00651a28d88a3bcf6742e02de5520076100a51cb  tools/numa-return/android-pair.sh
+          HASHES
+
+          work=$(mktemp -d "$RUNNER_TEMP/abihub-12.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          apk="$work/Abihub.apk"
+          expected=846104c189b68296055e364ffaaf3011fe3ad763820e6f0fea13b05b157a866b
+          # curl -q ignores local curlrc. Do not follow redirects or retry a changed response.
+          status=$(curl -q --silent --show-error --fail --request GET --proto '=https' --max-redirs 0 \
+            --connect-timeout 15 --max-time 120 --max-filesize 5968326 \
+            --header 'Accept-Encoding: identity' --header 'Cache-Control: no-store' \
+            --output "$apk" --write-out '%{http_code}' https://abicruz.com.br/Abihub.apk)
+          [[ "$status" == 200 && "$(stat -c '%s' "$apk")" == 5968326 ]]
+          [[ "$(sha256sum "$apk" | cut -d' ' -f1)" == "$expected" ]]
+          printf 'GET %s Abihub.apk bytes=5968326 sha256=%s\n' "$status" "$expected"
+
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          export PATH="$bt:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          if [[ ! -x "$bt/apksigner" ]]; then sdkmanager 'build-tools;37.0.0' >/dev/null; fi
+          [[ -x "$bt/apksigner" && "$(command -v apksigner)" == "$bt/apksigner" ]]
+          [[ "$(apkanalyzer manifest version-code "$apk")" == 12 ]]
+          [[ "$(apkanalyzer manifest version-name "$apk")" == 0.0.1-alpha.1 ]]
+          printf 'APK io.ecosystem.hub.pilot version=0.0.1-alpha.1 code=12\n'
+
+          # Same clean KVM bench as the previous public pilot. Only the first AVD receives the APK.
+          cat > "$work/run.sh" <<'SH'
+          set -euo pipefail
+          export ANDROID_SERIAL="${NUMA_PAIR_A:?}"
+          [[ "$ANDROID_SERIAL" == emulator-5554 ]]
+          adb shell input keyevent KEYCODE_HOME
+          sleep 45
+          timeout -k 10s 6m bash apps/abi-site/check-pilot-launch.sh "$1" "$2"
+          SH
+          if bash tools/numa-return/android-pair.sh bash "$work/run.sh" "$apk" "$expected" >"$work/bench.log" 2>&1; then
+            python3 -ISB - "$work/bench.log" "$expected" <<'PY'
+          from pathlib import Path
+          import sys
+          records = Path(sys.argv[1]).read_text(errors='replace').splitlines()
+          lines = [r for r in records if r.startswith('PASS launch ')]
+          cert = '3b14d6d48e930f5e434908693a764c027607500e9679c7a610cba6eff81a4b6e'
+          binding = f'package=io.ecosystem.hub.pilot sha256={sys.argv[2]} cert={cert} api=33'
+          if lines != [f'PASS launch {n} {binding}' for n in (1, 2)]:
+              raise SystemExit('Inconclusive launch evidence')
+          for line in lines:
+              print(line)
+          PY
+          else
+            rc=$?
+            echo "Android bench or probe failed (exit $rc). No receipt issued." >&2
+            grep -E '^(App Link verification timeout before launch\.|App Link query failed before launch\.|No unambiguous default network before installation\.|KVM unavailable|ARM64 required|Abihub login control missing or unavailable|Launch refused attempt=[12] expected=COLD observed=(COLD|WARM|HOT|unknown) status_ok=(true|false) target_ok=(true|false)|Timeout observation wait_ms=[0-9a-z]+ frames=[0-9a-z]+,[0-9a-z]+)$' "$work/bench.log" >&2 || true
+            exit "$rc"
+          fi
