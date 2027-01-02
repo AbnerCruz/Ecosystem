@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-mai-identidade-android",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-01T17:45:43Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "work/mai-identidade-android-20270101",
+  "base_commit": "b0c5f3ab43c790a32eee0708cb74309986cca80b",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/governance/decisions.json",
+    "docs/governance/handoffs/HO-20270101-mai-identidade-android.json",
+    "docs/architecture/mai-account-candidate/README.md",
+    "docs/architecture/mai-account-candidate/identity.json"
+  ],
+  "work_completed": [
+    "Preparar a consulta pendente da identidade Android da Mai, conforme DEC-0030. Conferir os valores da fonte e o escopo real de consulta do Abihub. O catálogo instalado e os registros de decisão vigentes ficam intactos.",
+    "Registrar a escolha A recebida do titular e materializar a identidade candidata. A confirmação autenticada no portal permanece disponível após a integração da consulta."
+  ],
+  "verification": [
+    {
+      "check": "Vínculo da alternativa A",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Os campos do XML MaiAccount.props e de hub-android-query-scope.json coincidem. A serialização dos oito campos em UTF-8 conforme InstallationPolicy.ApprovalOptionFor resulta em 18E1C2DF6E7BE075C60A0DC6CFD136C1EFC97EF6A07187ED04C92B82AAEEB8AA."
+    },
+    {
+      "check": "Identidade do certificado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O DER obtido na restauração coincidiu com o DER original. JDK e OpenSSL verificaram a assinatura de um desafio com validade de dez minutos. Ambientes isolados no mesmo host, com um operador. A conferência da origem e da exclusividade permanece separada."
+    },
+    {
+      "check": "Conferência local do candidato",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Coincidência com o XML, com o certificado público, com o escopo do Abihub e com a alternativa A. A alteração individual de cada um dos nove campos invalidou a conferência. Nenhuma colisão com os registros da tabela ativa."
+    }
+  ],
+  "known_issues": [
+    "O ensaio não valida a cadeia de custódia, o App Link, o acesso de um participante ou a instalação do APK. O cliente e a emissão permanecem fechados."
+  ],
+  "blockers": [
+    "O titular já escolheu A na conversa. O formato de aprovação aceito pelo Abihub e pelo primeiro canal exige o registro da resposta pelo portal. A comprovação independente de custódia segue separada."
+  ],
+  "next_actions": [
+    "Preservar a revisão de distribuição do Numa até a conclusão da publicação. Integrar a consulta pelo fluxo oficial e aguardar o registro autenticado da alternativa escolhida. A entrada candidata permanece inativa."
+  ],
+  "decisions_required": [
+    "DEC-0089"
+  ],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "apps/institution/AGENTS.md",
+    "apps/institution/CONTA-ABI.md",
+    "apps/institution/ROADMAP.md",
+    "apps/institution/deploy/messages/README.md",
+    "docs/eco/15-Mai.md",
+    "docs/governance/responses/DEC-0077.md",
+    "docs/governance/communication.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "apps/institution/src/Mai.Android/MaiAccount.props",
+    "docs/architecture/hub-android-query-scope.json",
+    "docs/architecture/hub-android-products.json",
+    "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+    "docs/governance/responses/DEC-0030.md",
+    "tools/mai-distribution/first_channel.py",
+    ".github/scripts/apply-decision.cs"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Este registro identifica origem, escopo, testes e limites."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "Consulta direta dos contratos de Mensagens e de identidade indicados neste registro."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A consulta expõe a impressão digital pública do certificado. Não inclui material privado nem altera confiança ou acessos."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A prova da assinatura do desafio e as pendências operacionais são registradas separadamente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-identidade-android",
+      "status": "product-specific",
+      "rationale": "Aplica o contrato existente do Abihub à edição exclusiva da Mai."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security",
+      "distribution"
+    ],
+    "reason": "Consulta sobre o certificado de instalação. Nenhum registro de aprovação ou ativação."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "ProductId": "institution",
+  "PackageId": "com.abicruz.mai",
+  "Repository": "AbnerCruz/Ecosystem",
+  "TagPrefix": "institution-account-v",
+  "CertificateSha256": "0C300AB4D04CC9DB5F9BDB6AD27B3E978A93047D308DB472670EC827B26E3238",
+  "ApprovalDecision": "DEC-0089",
+  "ApprovalOption": "A — Aprovar institution, com.abicruz.mai, AbnerCruz/Ecosystem, institution-account-v, certificado 0C300AB4D04CC9DB5F9BDB6AD27B3E978A93047D308DB472670EC827B26E3238 (chave privada); configuração SHA-256 18E1C2DF6E7BE075C60A0DC6CFD136C1EFC97EF6A07187ED04C92B82AAEEB8AA",
+  "IdentitySource": "apps/institution/src/Mai.Android/MaiAccount.props",
+  "PublicDevelopmentKey": false
+}

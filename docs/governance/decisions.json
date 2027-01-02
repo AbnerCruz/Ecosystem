@@ -3079,6 +3079,40 @@
       "decidedAt": "2026-12-29",
       "record": "docs/governance/responses/DEC-0087.md",
       "consequencesApplied": false
+    },
+    {
+      "id": "DEC-0089",
+      "status": "pending",
+      "component": "hub",
+      "blocking": true,
+      "title": "Identidade de instalação da Mai com Conta Abi no Abihub",
+      "context": "Em 01/01/2027 o proprietário escolheu a alternativa A na conversa sobre a Mai. O registro autenticado pelo portal ainda é necessário para que InstallationPolicy e a conferência do primeiro canal aceitem o vínculo. A edição Conta tem o pacote com.abicruz.mai e o prefixo institution-account-v. A prévia e o cliente histórico da Instituição ficam separados. O certificado público observado antes do ensaio confere com o da chave restaurada. A assinatura de um desafio foi verificada fora da VPS. A conferência da cadeia de custódia e do uso exclusivo continua pendente. O Abihub ainda não tem uma entrada ativa para a Mai.",
+      "question": "Formalizar para o Abihub a identidade de instalação e atualização da Mai escolhida na conversa de 01/01/2027?",
+      "alternatives": [
+        {
+          "option": "A — Aprovar institution, com.abicruz.mai, AbnerCruz/Ecosystem, institution-account-v, certificado 0C300AB4D04CC9DB5F9BDB6AD27B3E978A93047D308DB472670EC827B26E3238 (chave privada); configuração SHA-256 18E1C2DF6E7BE075C60A0DC6CFD136C1EFC97EF6A07187ED04C92B82AAEEB8AA",
+          "consequences": "Permite propor a associação exata após validar a recuperação e a exclusividade do certificado. Trocar o pacote, o canal, a origem ou o certificado exige outra decisão."
+        },
+        {
+          "option": "B — Manter o cadastro de instalação da Mai suspenso",
+          "consequences": "O Abihub continua sem oferecer a instalação da Mai até uma nova revisão da identidade. A prévia e os demais apps permanecem intactos."
+        }
+      ],
+      "consequences": "Esta decisão trata somente da identidade. A primeira emissão ainda depende de autorização para a versão e o estágio, Conta Abi, Mensagens, validação dos bytes e publicação pela VPS. Nenhum acesso de usuário é concedido.",
+      "manifestCompatibility": "NN-008, NN-009, NN-011, NN-016 e NN-017. Preserva a DEC-0030, os canais existentes e a distinção entre o ensaio e a produção.",
+      "recommendation": "A, condicionada à conferência independente da custódia antes de ativar a identidade.",
+      "related": [
+        "docs/architecture/mai-account-candidate/README.md",
+        "docs/architecture/mai-account-candidate/identity.json",
+        "apps/institution/src/Mai.Android/MaiAccount.props",
+        "docs/architecture/hub-android-query-scope.json",
+        "docs/architecture/hub-android-products.json",
+        "apps/hub/src/Hub.Core/InstallationPolicy.cs",
+        "apps/institution/CONTA-ABI.md",
+        "docs/governance/responses/DEC-0030.md"
+      ],
+      "raisedBy": "codex",
+      "raisedAt": "2027-01-01"
     }
   ]
 }
