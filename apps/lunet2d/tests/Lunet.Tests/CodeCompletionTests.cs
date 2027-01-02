@@ -274,6 +274,64 @@ public sealed class CodeCompletionTests
         finally { TempDirectory.Delete(root); }
     }
 
+    [Fact]
+    public void EditingOutsideCurrentWord_ClosesCompletionList()
+    {
+        var root = NewRoot();
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var (window, _, editor, code) = OpenEditor(root);
+                code.Text = "using Lunet;\nusing Lunet.Graphics;\npublic sealed class G : Game\n{\n    SpriteBatch b = null!;\n    void M() { b.Dr }\n}\n";
+                code.Caret = code.Text.IndexOf("b.Dr", StringComparison.Ordinal) + 4;
+                Wait(editor.SuggestCodeAsync());
+                Assert.True(editor.IsCompletionOpen);
+                var caretInWord = code.Caret;
+
+                // An edit after the word leaves the caret inside it, and still closes the list.
+                code.Editor.Document.Insert(code.Text.Length, "// fora\n");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(caretInWord, code.Caret);
+                Assert.False(editor.IsCompletionOpen);
+                Assert.Equal(-1, editor.CompletionAnchor);
+
+                // So does an edit before it.
+                Wait(editor.SuggestCodeAsync());
+                Assert.True(editor.IsCompletionOpen);
+                code.Editor.Document.Insert(0, " ");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.False(editor.IsCompletionOpen);
+                Assert.Equal(-1, editor.CompletionAnchor);
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
+    [Fact]
+    public void TypingNonIdentifier_ClosesCompletionList()
+    {
+        var root = NewRoot();
+        try
+        {
+            UiSession.Run(() =>
+            {
+                var (window, _, editor, code) = OpenEditor(root);
+                code.Text = "using Lunet;\nusing Lunet.Graphics;\npublic sealed class G : Game\n{\n    SpriteBatch b = null!;\n    void M() { b.Dr }\n}\n";
+                code.Caret = code.Text.IndexOf("b.Dr", StringComparison.Ordinal) + 4;
+                Wait(editor.SuggestCodeAsync());
+                Assert.True(editor.IsCompletionOpen);
+                var at = code.Caret;
+                code.Replace(at, at, " ", at + 1);
+                WaitUntil(() => !editor.IsCompletionOpen);
+                Assert.False(editor.IsCompletionOpen);
+                window.Close();
+            });
+        }
+        finally { TempDirectory.Delete(root); }
+    }
+
     private static void WaitUntil(Func<bool> ready)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
