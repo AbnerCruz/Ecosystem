@@ -3082,7 +3082,7 @@
     },
     {
       "id": "DEC-0089",
-      "status": "pending",
+      "status": "decided",
       "component": "hub",
       "blocking": true,
       "title": "Identidade de instalação da Mai com Conta Abi no Abihub",
@@ -3112,7 +3112,11 @@
         "docs/governance/responses/DEC-0030.md"
       ],
       "raisedBy": "codex",
-      "raisedAt": "2027-01-01"
+      "raisedAt": "2027-01-01",
+      "decision": "Alternativa A — A — Aprovar institution, com.abicruz.mai, AbnerCruz/Ecosystem, institution-account-v, certificado 0C300AB4D04CC9DB5F9BDB6AD27B3E978A93047D308DB472670EC827B26E3238 (chave privada); configuração SHA-256 18E1C2DF6E7BE075C60A0DC6CFD136C1EFC97EF6A07187ED04C92B82AAEEB8AA (escolhida pelo proprietário pelo portal; Issue https://github.com/AbnerCruz/Ecosystem/issues/1361).",
+      "decidedAt": "2027-01-02",
+      "record": "docs/governance/responses/DEC-0089.md",
+      "consequencesApplied": false
     }
   ]
 }
