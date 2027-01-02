@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-mai-registro-dec0089",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T12:40:22Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "institution",
+  "state": "review",
+  "branch": "codex/mai-registro-dec0089",
+  "base_commit": "b84a15400df291fb99c2803cbce6a7117f09fd09",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/architecture/mai-account-candidate/README.md",
+    "docs/distribution/abi-fleet.md",
+    "docs/governance/handoffs/HO-20270102-mai-registro-dec0089.json"
+  ],
+  "work_completed": [
+    "Registrar no roteiro de publicação e na proposta da Mai o resultado do fluxo oficial da DEC-0089. O titular já havia escolhido A. Delegou ao Codex apenas o envio da Issue #1361. A automação autenticou a conta do titular e gravou os dois arquivos da resposta. A regra geral para outras decisões continua igual.",
+    "Preservar a distinção entre o vínculo aprovado e a futura inscrição no instalador. A dispensa de G2 para implementação e testes da missão #1107 permanece restrita àquele escopo."
+  ],
+  "verification": [
+    {
+      "check": "Registro e identidade na revisão principal",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A execução https://github.com/AbnerCruz/Ecosystem/actions/runs/53298529145 encerrou a Issue #1361 e registrou a alternativa A. O código 1138b37929cd foi recalculado a partir da opção e das consequências. O pacote, o certificado, o canal e a opção conferem com identity.json."
+    },
+    {
+      "check": "Documentos de controle",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Na revisão b84a15400df291fb99c2803cbce6a7117f09fd09 a conferência de origem e conteúdo consistiu na comparação dos blobs Git, da Issue encerrada, da resposta e dos cinco documentos. Apenas o registro da DEC-0089 mudou entre as duas medições de controle."
+    }
+  ],
+  "known_issues": [
+    "A edição Conta permanece fora da lista de instalações. O registro não testa um APK, uma sessão nem a recuperação da chave. A aplicação completa das consequências ainda depende das condições de distribuição."
+  ],
+  "blockers": [
+    "Para a primeira emissão continuam necessárias a confirmação independente de recuperação e exclusividade, a validação da Conta e Mensagens e a autorização aplicável à primeira versão e aos bytes."
+  ],
+  "next_actions": [
+    "Conferir a renovação do índice quando as duas execuções oficiais da revisão integrada terminarem. Seguir o roteiro de publicação sem repetir a pergunta se a identidade permanecer idêntica."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "MANIFEST.md",
+    "docs/governance/responses/DEC-0089.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/adr/0007-resposta-a-decisoes-pelo-portal.md",
+    "docs/governance/communication.md",
+    "docs/architecture/distribution.md",
+    "tools/mai-distribution/REVIEW.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Vínculos para a decisão, a Issue e a execução que gravou a resposta."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Somente documentação. A identidade publicada continua fora do instalador."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "A conferência dos metadados e os testes operacionais estão registrados separadamente."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "mai-identidade-android",
+      "status": "product-specific",
+      "rationale": "Aplica o contrato existente do Abihub à edição exclusiva da Mai."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution",
+      "security"
+    ],
+    "reason": "Documentação da identidade aprovada e atualização do roteiro. Nenhuma política, chave ou autorização de execução foi alterada."
+  }
+}

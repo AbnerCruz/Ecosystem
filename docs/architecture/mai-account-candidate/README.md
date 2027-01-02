@@ -16,19 +16,13 @@ O vínculo calculado com os oito campos de
 Alterar um dos campos exige nova conferência. A proposta fica fora
 do catálogo que o aplicativo incorpora.
 
-## Registro pelo portal
+## Decisão registrada em 2 de janeiro de 2027
 
-A escolha do titular está documentada acima. O Abihub e a
-[conferência da primeira publicação](../../../tools/mai-distribution/first_channel.py)
-exigem a resposta autenticada pelo portal. O [registrador](../../../.github/scripts/apply-decision.cs)
-só aceita a resposta inicial se a fila do portal ainda marcar a decisão
-como pendente e o arquivo de resposta estiver livre. Preencher o resultado
-manualmente impediria o registro autenticado.
+A [resposta à DEC-0089](../../governance/responses/DEC-0089.md) registra a alternativa A. O titular escolheu a identidade e delegou expressamente ao Codex o envio da [Issue #1361](https://github.com/AbnerCruz/Ecosystem/issues/1361) pela conta conectada. A delegação se limitou a este registro. A [automação de decisões](https://github.com/AbnerCruz/Ecosystem/actions/runs/53298529145) conferiu a autoria da conta e o código da alternativa `1138b37929cd` e gravou a resposta na revisão `b84a15400df291fb99c2803cbce6a7117f09fd09`.
 
-Quando a consulta estiver na revisão principal, o titular poderá formalizar
-a escolha pelo portal. O código da alternativa A conferido com o texto
-e a consequência é `1138b37929cd`. O registro depende da autoria
-do titular no GitHub.
+Ao retomar, compare a identidade candidata com a resposta e com os campos da edição Conta. Se o vínculo continuar idêntico, prossiga a partir das verificações pendentes. Não abra outra consulta nem edite o registro gerado. Uma mudança de identidade exige nova decisão.
+
+## Antes da primeira entrega
 
 A conferência independente da custódia, o perfil da Conta, a sessão de
 Mensagens e a autorização sobre os bytes da primeira edição permanecem

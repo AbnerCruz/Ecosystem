@@ -11,7 +11,7 @@
 | --- | --- |
 | Numa Conta Abi | Usar a [automação própria](../../tools/numa-automatic/README.md). A integração oficial de uma mudança elegível dispara o fluxo. O GitHub ainda compila e testa. A Qnax decide, assina e publica. No canal direto, `manual` desativa o publicador legado. Não disparar o fluxo da beta para atualizar a edição Conta. |
 | Abihub instalado pelo site | Conferir o [piloto](../../apps/hub/docs/empacotamento-piloto.md) e a [publicação do site](../../apps/abi-site/PUBLICACAO.md). Usar o código do piloto, a mesma identidade e o alvo `PackageUnsignedHubPilot`. Comparar o [APK servido](https://abicruz.com.br/Abihub.apk) com o recibo e o histórico antes de reservar outro código. A entrega manual do 12 sucedeu o 10. Preservar a exceção histórica sem atribuir testes que não ocorreram. |
-| Primeira Mai com Conta Abi | Conferir a [edição Conta](../../apps/institution/CONTA-ABI.md), a [decisão de instalação](https://github.com/AbnerCruz/Ecosystem/pull/1353) e o [roteiro da primeira edição](../../tools/mai-distribution/REVIEW.md). A prévia local tem outra identidade. Conferir a recuperação independente, o perfil da Conta, os App Links e a sessão real de Mensagens. Se houver respostas da Mai, demonstrar a inferência com o modelo real. |
+| Primeira Mai com Conta Abi | Conferir a [edição Conta](../../apps/institution/CONTA-ABI.md), a [identidade aprovada na DEC-0089](../governance/responses/DEC-0089.md) e o [roteiro da primeira edição](../../tools/mai-distribution/REVIEW.md). A prévia local tem outra identidade. Conferir a recuperação independente, o perfil da Conta, os App Links e a sessão real de Mensagens. Se houver respostas da Mai, demonstrar a inferência com o modelo real. |
 | Outra edição Android | Determinar se já tem canal privado inscrito. Para uma atualização, retomar o diário do produto. Para a primeira entrega, usar os critérios de entrada abaixo. Um produto no inventário não está automaticamente autorizado a assinar. |
 
 ## Como retomar sem duplicar uma entrega
@@ -33,7 +33,7 @@ O controlador do Eco-Deploy confere o inventário da Qnax a cada 15 minutos. Par
 | --- | --- |
 | Numa | Canal privado existente. O catálogo e o download da geração 2 correspondem à versão 2.0.3, código 2000089. A fila própria continua responsável por este produto. |
 | Abihub | O site distribui o instalador. O histórico do piloto deve ser reconciliado antes de automatizar seu sucessor. |
-| Mai | A edição com Conta Abi aguarda a inscrição da identidade privada, a primeira entrega verificada e o suporte do instalador. |
+| Mai | A [identidade da edição Conta](../architecture/mai-account-candidate/README.md) recebeu a aprovação A. Faltam as verificações de custódia e dos serviços, a primeira entrega verificada e a inscrição no piloto. |
 | Lunet2D | A chave pública de desenvolvimento não qualifica o aplicativo para o canal privado. |
 | Ecosystem AI | A prévia Android e a distribuição para desktop são distintas. A prévia ainda não tem canal privado. |
 | Atlas Forge, Math Authoring e Tabletop RPG | A distribuição atual é de pacotes web ou bibliotecas. |
