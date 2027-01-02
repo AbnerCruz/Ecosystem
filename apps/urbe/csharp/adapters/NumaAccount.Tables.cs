@@ -217,8 +217,9 @@ public sealed partial class MainView
             yield return new DialogItem(stored || hasSession ? "Retomar Conta Abi" : "Conectar à Conta Abi",
                 Detail: "Conecta e sincroniza o cofre privado da conta. Sua pasta local não será enviada automaticamente.", Run: () =>
                 {
-                    if (device.Discovery != null && _snapshot is null) { ShowFirstRun(); return Task.CompletedTask; }
-                    if (device.Discovery != null && Customization.Device.Get(RecoveredLocalKey) == "1" && _workspace == null)
+                    // A stale Resume action must never become an interactive login after sign-out.
+                    if ((stored || hasSession) && !device.HasSession && !device.MayHaveStoredSession) return Task.CompletedTask;
+                    if (device.Discovery != null && _snapshot != null && Customization.Device.Get(RecoveredLocalKey) == "1" && _workspace == null)
                         return ConnectRecoveredLocalAsync(device);
                     return AccountStartup = ConnectAsync(_typedVaultKey, _tablesGeneration, device, requested: true, activate: device.Discovery != null);
                 });
@@ -321,12 +322,16 @@ public sealed partial class MainView
         try
         {
             var selection = device.LastSelection();
+            // An existing authenticated selection is always resumed by GET, even
+            // on an explicit tap. Only first activation requires a local folder.
+            if (selection != null) activate = false;
+            if (requested && activate && _snapshot == null) { ShowFirstRun(); return; }
             NumaVaultSession? host = null;
             NumaWorkspace? workspace = null;
             bool offline = false;
             try
             {
-                if (!await device.ConnectAsync(requested, restoreOnly: !requested)) return;
+                if (!await device.ConnectAsync(requested, restoreOnly: !requested || selection != null)) return;
                 if (resume != null && !ActivationMatches(resume)) return;
                 if (_accountTables != null || generation != _tablesGeneration) return;
                 if (requested && activate && selection == null && SameVault() && key != null &&
@@ -342,7 +347,11 @@ public sealed partial class MainView
                     if (generation != _tablesGeneration || _accountTables != null) return;
                     // Success and definitive refusal both conclude the POST intent.
                     if (activate) { _pendingActivation = null; StopInitialActivationRetry(reset: true); }
-                    if (host == null)
+                    // A renewed credential may re-open only the recorded account,
+                    // vault and space. A new history generation is reconciled below.
+                    if (host == null || selection != null &&
+                        (host.Binding != (selection with { HistoryGeneration = host.Binding.HistoryGeneration }) ||
+                         host.Binding.Origin.AbsoluteUri != selection.Origin.AbsoluteUri))
                     {
                         device.RememberSelection(null);
                         ShowLifeNotice(activate

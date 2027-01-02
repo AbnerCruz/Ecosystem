@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-numa-retomar-conta",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T10:55:04Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "urbe",
+  "state": "review",
+  "branch": "fix/numa-retomar-conta",
+  "base_commit": "d77af14e83c7a7702707da7b765cbee12006249a",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "apps/urbe/AGENTSCHAT.md",
+    "apps/urbe/csharp/PATCHNOTES-HISTORY.md",
+    "apps/urbe/csharp/PATCHNOTES.md",
+    "apps/urbe/csharp/adapters/NumaAccount.Tables.cs",
+    "apps/urbe/csharp/adapters/NumaAccount.cs",
+    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
+    "apps/urbe/csharp/src/Urbe.Android/Urbe.Android.csproj",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/ManualAccountResumeUiTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NumaSubjectRenewalTests.cs",
+    "apps/urbe/csharp/tests/Urbe.Client.Tests/NumaVaultRenewalTests.cs",
+    "docs/governance/handoffs/HO-20270102-numa-retomar-conta.json"
+  ],
+  "work_completed": [
+    "S1/P11/P25, #1107, RM-F0-14 e REQ-066. Dispensa de G2 para implementação e testes conforme decisão do titular em #1107, comentário 7583537691.",
+    "Retomar Conta Abi reconfirma pelo GET a seleção anterior, inclusive sem a pasta local aberta. A retomada dispensa o navegador e não cria um novo vínculo. A primeira ativação continua explícita. O comando antigo de retomada perde efeito depois da saída.",
+    "Após um 401 no GET do cofre ou UserInfo, o Numa usa o SDK do PR #1359 e repete a consulta uma vez. Confere sujeito, origem e vínculo. A recusa persistente bloqueia o acesso. A seleção não é descartada por um 401 nem tratada como autorização offline. Nenhuma repetição de escrita ou alteração nas ferramentas de distribuição.",
+    "Notas e número da beta local seguem o incremento canônico do integrador. Nenhuma troca de estágio ou envio de APK da beta. A edição Conta Abi usa a sequência independente do canal privado."
+  ],
+  "verification": [
+    {
+      "kind": "automated",
+      "check": "Retomada manual em Avalonia",
+      "result": "passed",
+      "evidence": "Falhas de POST ao retomar, retorno ao assistente sem pasta e troca de sujeito reproduzidas antes do ajuste. 28 testes de conta e área de trabalho passaram, incluindo sete novos casos de retomada."
+    },
+    {
+      "kind": "automated",
+      "check": "Validação da leitura após 401",
+      "result": "passed",
+      "evidence": "Release com o SDK privado 0.2.0. Nove cenários de cofre e quatro de UserInfo no cliente nativo, incluindo recusa persistente, 403, 404, mudança de titular e nenhuma repetição de POST."
+    },
+    {
+      "kind": "automated",
+      "check": "P11Numa",
+      "result": "passed",
+      "evidence": "Composição Release, P11Numa e --store. Navegador e emissor sintéticos, rotação, seleção cifrada, encerramento e reabertura."
+    },
+    {
+      "kind": "automated",
+      "check": "Versão e consistência",
+      "result": "passed",
+      "evidence": "Notas incorporadas na versão canônica de preparação, git diff --check e 22 verificações do repositório."
+    }
+  ],
+  "known_issues": [
+    "Sem teste em aparelho Android ou autenticação de pessoa real. A perda de uma sessão por expiração ou revogação no emissor ainda exige uma nova entrada."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Aguardar a integração do SDK #1359 antes da entrega do Numa. Conferir o estado combinado e o recibo do canal privado sem confundir compilação com publicação.",
+    "Canal Numa Conta Abi em https://abicruz.com.br/abi/urbe/current/catalog.json. Geração 2, 2.0.3, código 2000089 publicado na consulta anterior. Conferir o próximo código no recibo do Eco-Deploy."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "ecosystem.json",
+    "docs/eco/17-Contratos.md",
+    "docs/adr/0057-cliente-interno-da-conta-eco.md",
+    "docs/adr/0059-cofre-da-conta-abi-no-numa.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "platform/eco-sync/ops/SERVICO.md",
+    "apps/urbe/AGENTS.md",
+    "apps/urbe/docs/v2/ROADMAP.md",
+    "docs/adr/0061-ativacao-autonoma-cofre-numa.md",
+    "tools/numa-automatic/README.md",
+    "docs/distribution/abi-fleet.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "O emissor governa a sessão e a revogação."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Cada consumidor mantém o próprio cofre e usa o pacote verificado."
+    },
+    {
+      "id": "NN-003",
+      "evidence": "O Numa e a Mai continuam independentes do Hub."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "PKCE, escopo, audiência, titular e recusa permanecem obrigatórios."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Execução em processo e headless registrada separadamente de DEVICE."
+    },
+    {
+      "id": "NN-022",
+      "evidence": "Reutiliza o cliente do ADR-0057 sem dependência entre produtos."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "security"
+    ],
+    "reason": "Retomada de uma sessão de identidade e confirmação do vínculo autorizado do cofre."
+  },
+  "reuse_assessment": [
+    {
+      "subject": "numa-resume-private-vault",
+      "status": "product-specific",
+      "rationale": "O Numa controla a retomada do cofre e reconfirma seu vínculo. A rotação é a do SDK privado do ADR-0057, comum aos três aplicativos."
+    }
+  ]
+}

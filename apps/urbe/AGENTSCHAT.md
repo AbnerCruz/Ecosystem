@@ -1,3 +1,9 @@
+### 2027-01-02 UTC — Numa e Conta Abi, ECO-1107 P11/P25, RM-F0-14, REQ-066
+
+- Em revisão na branch `fix/numa-retomar-conta` sobre o SDK do PR #1359. O comando **Retomar Conta Abi** consulta o cofre selecionado sem reenviar a ativação. Um 401 na leitura permite renovar e repetir uma vez. A sessão encerrada no emissor ainda requer nova entrada.
+- Nos testes do cliente nativo, o botão retomava com POST ou voltava ao assistente de configuração. A nova cobertura inclui a pasta local fechada, a conferência de titular e vínculo, uma recusa persistente e a saída com o menu aberto.
+- Acompanhar o integrador e o catálogo privado. Os testes automatizados não incluem o aparelho. Consulte `docs/governance/handoffs/HO-20270102-numa-retomar-conta.json`.
+
 ### 2026-12-28 UTC — Codex — Numa móvel · modos e atalhos da nota
 
 - UC-37, UC-69, CST-043, CST-143, DEC-0045 e ADD-0030. Os três revisores apontaram a necessidade de uma troca explícita de modo, de alcance com uma mão e de proteção da seleção. Leitura, Edição e Fonte ficam na base do editor Markdown. O radial abre por toque ou arrasto e cede espaço à escrita. A busca respeita a proteção contra alteração.
