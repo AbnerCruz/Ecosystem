@@ -1,0 +1,92 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-integrador-fila-justa",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T23:06:15Z",
+  "agent": {
+    "id": "mai",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "integrator",
+  "state": "review",
+  "branch": "mai/integrador-fila-justa-20261229",
+  "base_commit": "1668dfda48063c8f67496d0f99938b1f494f9816",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    ".github/integrator/integrate.sh",
+    "tests/consistency/Check.cs",
+    "docs/governance/handoffs/HO-20261229-integrador-fila-justa.json"
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "extreme",
+      "control-plane"
+    ],
+    "reason": "Mudança do planejador e coleta da fila de integração; exige revisão formal do proprietário no head exato. Rascunho, sem mudança de política/ADR vigente ou ativação."
+  },
+  "work_completed": [
+    "Entre 21h32 e 22h50 UTC, 96 execuções: 72 canceladas, 19 startup_failure, 4 concluídas e uma em execução; cinco avaliações efetivas, reavaliação de #1307 após mudança da main no run 52629302617. #1311 e #1312 aguardavam avaliação combinada.",
+    "Proposta de justiça de seleção: land mantém precedência, evaluate seleciona pela espera desde abertura ou última tentativa observada por PR, desempata por número. Preserva guarda de head, combinação atual, main, checks e autorização do proprietário.",
+    "Revisão independente rejeitou otimização de redispatch por corrida pending/cancelled; redispatch original preservado. Revisão da Mai encontrou variável pr não definida na função de comentário; v2 corrige para feedback com argumento exato e testa entrada finish sob set -euo pipefail.",
+    "Minuta da seção Fila do ADR-0015 é proposta, não aprovada; não substituir a decisão vigente sem deliberação."
+  ],
+  "verification": [
+    {
+      "check": "Integridade do pacote final e base",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "ZIP SHA-256 a22a72563bd4269b6ee18633761fc00c1bf56e5ff078e7ea1c7e7039fb687cad; dois blobs e SHA-256 de arquivos conferidos com manifesto; base e modos reais confirmados. Árvore sem handoff a5f8db4ed56e87644ec7aaa419d533a9dec0bac4."
+    },
+    {
+      "check": "Planejador e isolamento do veredito",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Oito verificações focais na bancada incluindo cinco candidatos, novas mains, head alterado, empate, precedência land, prefixo inválido, combinação obsoleta e checks pendentes. Simulação 9→5 rodadas até três integrações sintéticas; 11→7 avaliações. Não mede tempo hospedado."
+    },
+    {
+      "check": "Comentário de feedback em finish",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Três testes focais sem rede: criação no PR correto, atualização exclusiva do bot com marcador e página posterior, erro de consulta sem escrever. Bug anterior reproduzido antes da correção."
+    },
+    {
+      "check": "CI oficial combinado e revisão formal do proprietário",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "Não executado nesta proposta local. PR em rascunho; não substituir review do proprietário, não integrar direto."
+    }
+  ],
+  "known_issues": [
+    "A coleta adiciona consulta paginada de comentários para cada PR elegível; se falhar, o planejamento falha visivelmente. A garantia de justiça limita-se aos PRs observados, dados de tentativa disponíveis e turnos efetivos.",
+    "Não foi comprovada a suite completa hospedada; corrigir somente regressões reais. Fluxo original de disparos e redispatch continua, cancelamentos pendentes do GitHub não foram eliminados.",
+    "A minuta ADR-0015 não faz parte da autorização vigente. O rascunho não muda a main."
+  ],
+  "blockers": [
+    "Classe extreme: avaliação e review do proprietário no head exato; minuta da fila deve ser reconciliada com ADR-0015 pela decisão registrada."
+  ],
+  "next_actions": [
+    "Revisar PR exato e a minuta, concluir checks conforme política vigente. Qualquer alteração da decisão canônica requer autorização antes de integrar; nunca fazer merge direto.",
+    "Depois de eventual integração, verificar comportamento hospedado com PRs reais, sem disparos extras ou alteração de budgets."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "AGENTS.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro de alteração e provas com pins exatos."
+    },
+    {
+      "id": "NN-011",
+      "evidence": "Nenhuma execução operacional sem aprovação vinculada ao head."
+    }
+  ]
+}
