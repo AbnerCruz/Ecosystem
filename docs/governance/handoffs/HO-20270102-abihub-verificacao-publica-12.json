@@ -8,7 +8,7 @@
     "kind": "ai-agent"
   },
   "task_id": "ECO-1107",
-  "component": "abi-site",
+  "component": "hub",
   "state": "verifying",
   "branch": "codex/abihub-verificacao-publica-12",
   "base_commit": "17f35d0dabe612be1f43df5b013be35869938af9",
@@ -39,8 +39,8 @@
     {
       "check": "Piloto público no Android 13",
       "kind": "automated",
-      "result": "pending",
-      "evidence": "Consultar a execução da branch, conferir o código 12, o hash e as duas linhas PASS launch em ordem, com o mesmo APK, pacote e certificado. Falha ou ausência da execução deixa a prova inconclusiva."
+      "result": "passed",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/actions/runs/53284466067 confirmou o GET, a assinatura, a instalação limpa e as duas aberturas a frio do código 12 em Android 13 emulado, com o mesmo SHA-256 nas duas partidas."
     }
   ],
   "known_issues": [
@@ -49,7 +49,7 @@
   ],
   "blockers": [],
   "next_actions": [
-    "Conferir as linhas de prova na execução original. Não integrar a definição de diagnóstico à main. Não repetir assinatura, reserva nem publicação."
+    "Preservar o resultado da execução 53284466067. A conferência do handoff 53284466023 identificou o componente inexistente abi-site e o rótulo foi corrigido para hub. Não integrar o diagnóstico à main. Não repetir assinatura, reserva nem publicação."
   ],
   "decisions_required": [],
   "normative_sources": [
