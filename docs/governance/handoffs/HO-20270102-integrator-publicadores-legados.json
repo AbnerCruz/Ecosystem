@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-integrator-publicadores-legados",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T09:01:38Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "integrator",
+  "state": "review",
+  "branch": "codex/abi-canais-privados-por-app",
+  "base_commit": "cdee4f9f7339073758b447b72e41877182a181aa",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1356",
+  "files_changed": [
+    ".github/integrator/legacy_release.py",
+    ".github/integrator/tests/test_legacy_release.py",
+    ".github/workflows/ecosystem-ai-release.yml",
+    ".github/workflows/lunet2d-release.yml",
+    ".github/workflows/product-package-release.yml",
+    "docs/distribution/direct-releases.md",
+    "docs/governance/handoffs/HO-20270102-integrator-publicadores-legados.json"
+  ],
+  "work_completed": [
+    "Os publicadores legados consultam o seletor do integrador na revisão do workflow, no commit que fornece os artefatos e na ponta atual da main. Conferem a política antes do empacotamento e antes de criar a release. Mudança de canal, troca de origem ou falha na consulta impedem a publicação.",
+    "As cinco rotas legadas autorizadas continuam separadas. As prévias de CI dos PRs permanecem disponíveis. Nenhum novo job, agendamento, produto, segredo ou privilégio. O empacotamento de bibliotecas e do Atlas Forge deixou de receber GH_TOKEN e a credencial Git persistente.",
+    "Os arquivos integrate.sh e lifecycle.py preservam os hashes da transição proposta para a VPS. A alteração isolada das receitas de publicação evita reemitir as versões em uso."
+  ],
+  "verification": [
+    {
+      "check": "Simulação dos publicadores e regressão do integrador",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "37 testes passaram com python3 -B -m unittest discover -s .github/integrator/tests. Os testes usam repositórios Git locais e executam os comandos de conferência dos três workflows antes e depois da migração. Nenhuma publicação, assinatura ou despesa de infraestrutura."
+    },
+    {
+      "check": "Estrutura dos workflows e sintaxe dos comandos",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "Leitura dos três arquivos com PyYAML e bash -n nos 34 blocos run com expressões substituídas por valores de teste. Validação local do handoff com o schema do repositório."
+    },
+    {
+      "check": "Consistência no repositório completo",
+      "kind": "automated",
+      "result": "pending",
+      "evidence": "O ambiente local contém cópia parcial e não dispõe de dotnet. O CI do head e o do estado combinado ainda precisam executar a verificação."
+    }
+  ],
+  "known_issues": [
+    "Uma execução iniciada antes da alteração usa sua definição original. A conferência da ponta da main e a criação de uma release são duas operações distintas. Esvaziar as execuções antes de migrar o canal e não repetir workflows antigos.",
+    "Os testes não acionaram runners de produção, a VPS nem um aparelho. A disponibilidade no Abihub exige inscrição e verificação independentes."
+  ],
+  "blockers": [
+    "A integração continua condicionada à revisão da classe extreme e à troca coordenada das medições da instalação do Numa na VPS."
+  ],
+  "next_actions": [
+    "Conferir o CI do novo head, a política da VPS e a ausência de publicações em andamento antes da transição. Conservar o canal atual até a inscrição de cada produto."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/architecture/distribution.md",
+    "docs/distribution/direct-releases.md",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "A política e a lista das rotas são lidas pelo seletor existente em lifecycle.py."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "A migração de um app não impede o envio de outro. Uma alteração isolada do workflow não republica a versão."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "A política vem do workflow integrado. Uma revisão histórica só pode vetar sua própria publicação. A permissão de publicação não foi ampliada."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "As provas locais são identificadas como simulações."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "extreme",
+      "control-plane",
+      "distribution"
+    ],
+    "reason": "O seletor usado nos publicadores integra a área protegida do integrador. As versões e a autorização de canal de cada produto permanecem inalteradas."
+  }
+}

@@ -13,8 +13,31 @@ da raiz. Nenhum app depende do Hub. Releases têm tags prefixadas por produto.
 | Lunet2D | lunet2d-release.yml | main ou dispatch, development | Mesma chave pública de desenvolvimento e pin de certificado; não é canal estável |
 | Urbe | urbe-build.yml / urbe-release.yml | tag urbe-v<package.version> | Mesma chave privada obrigatória para publicação Android; pipeline preparado |
 | Hub | hub-ci.yml | Somente validação no CI. Distribuição reservada à VPS Abi | Certificado de depuração conferido localmente no executor, sem upload |
-| Ecosystem AI | ecosystem-ai-ci.yml | sem artefato instalável nesta fase | Não criar release fictícia |
+| Ecosystem AI | ecosystem-ai-release.yml | Pré-release de desenvolvimento para desktop | Arquivos por plataforma com checksums |
+| Atlas Forge, Math Authoring e Tabletop RPG | product-package-release.yml | Disparo com produto e revisão da main | ZIP do projeto web ou das bibliotecas e checksums |
 | Instituição | institution-release.yml | main (pré-release imutável institution-v<VERSION>) | Chave beta PÚBLICA `apps/institution/tools/institution-dev.keystore` (DEC-0071; alias `institution`, senha `institution-dev`; keystore SHA-256 `9b302e28…b5ea`; certificado SHA-256 `43:89:54:1E:78:2F:AB:C4:83:9B:17:5F:C2:15:FD:AE:86:21:60:6D:21:D0:5F:34:78:C6:C4:41:DC:F4:1D:74`). Atualiza por cima; não prova autoria. |
+
+## Conferência dos canais legados
+
+A [política de publicação](automatic-releases.json) vale também para o disparo direto
+e para repetições da fila. Lunet2D, Ecosystem AI e os três produtos de
+`product-package-release.yml` usam o mesmo seletor do integrador. Para publicar,
+o workflow precisa vir da `main`. A política do produto deve ser igual e automática
+na revisão desse workflow, no commit de origem e na ponta da `main` consultada
+pelo executor. Outro produto pode mudar de canal independentemente.
+
+Se a origem ou a política vigente indicar `manual` ou `vps-only`, o disparo de
+publicação não empacota o produto. Uma mudança detectada depois do empacotamento
+interrompe a criação da release. As prévias de CI dos PRs continuam separadas.
+Alterar somente a receita do workflow preserva os testes sem reemitir uma versão.
+A indisponibilidade da origem ou uma política ambígua bloqueia a operação.
+
+Para migrar um canal, primeiro aguarde o encerramento de todas as execuções
+anteriores e confira a ausência de publicações em andamento. Uma definição antiga
+já iniciada usa o código anterior. A última leitura da `main` e a criação de uma
+release são operações distintas. Durante o corte, evite novos disparos e não
+reexecute definições antigas. A inscrição do app na VPS e a inclusão no Abihub
+continuam dependendo da identidade e da primeira publicação conferida.
 
 ## Hub
 
@@ -22,9 +45,9 @@ A política `vps-only` em `automatic-releases.json` mantém os testes, a versão
 
 ## Lunet
 
-Depois da integração, executar `gh workflow run lunet2d-release.yml --repo
-AbnerCruz/Ecosystem --ref main`. O integrador dispara automaticamente para mudanças
-do Product/workflow; documentos do Lunet também geram desenvolvimento, como antes.
+O integrador dispara automaticamente a conferência quando o produto, a dependência
+monitorada ou o workflow muda. Verifique a execução existente antes de qualquer
+tentativa de recuperação.
 Conferir os três jobs: test → apk → release. Downloads são standalone nas Releases
 do Ecosystem, tag lunet2d-vX.Y.Z-dev.N; APK, SHA256SUMS e manifest do Product.
 O versionCode e o sufixo dev passam para 1000000 + contador do workflow. A origem
