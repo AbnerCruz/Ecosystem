@@ -3,7 +3,7 @@
 ## Antes de acionar qualquer publicação
 
 1. Consulte a `main` de AbnerCruz/Ecosystem e os PRs abertos. Identifique o produto, a edição Android, o pacote, o certificado, a versão, o código e a última entrega que pode ser baixada. Preserve os trabalhos em curso. Uma reivindicação de autoria ou uma aprovação registrada em uma conversa não substitui a prova exigida pelo canal.
-2. Confira a [política por produto](automatic-releases.json), o [perfil de distribuição](current.profile.json), o [registro Android](../architecture/hub-android-products.json), as [decisões](../governance/decisions.json) e [ecosystem.json](../../ecosystem.json) na mesma revisão. Consulte o [índice publicado](https://abicruz.com.br/abi/control/current/index.json), sua validade e o último resultado na Qnax. Se esses documentos mudarem, coordenar a renovação das cinco medições com o operador antes do vencimento. Uma revisão parcial pode afetar outros produtos.
+2. Confira a [política por produto](automatic-releases.json), o [perfil de distribuição](current.profile.json), o [registro Android](../architecture/hub-android-products.json), as [decisões](../governance/decisions.json) e [ecosystem.json](../../ecosystem.json) na mesma revisão. Consulte o [índice publicado](https://abicruz.com.br/abi/control/current/index.json), sua validade e o último resultado na Qnax. Se esses documentos mudarem, coordene a renovação das cinco medições com o operador antes do vencimento. Uma revisão parcial pode afetar outros produtos.
 3. Localize a rota na tabela abaixo. Se não houver acesso operacional, deixe a verificação pendente e identifique a permissão exata que falta. Não cole segredos, logs de sessão, perfis privados ou APKs em Issues, handoffs ou artefatos de CI.
 4. Registre em handoff a origem, o canal, o último código consumido, o último código publicado, os testes e a próxima ação segura. Atualize as instruções quando mudar o processo.
 
@@ -39,6 +39,12 @@ O controlador do Eco-Deploy confere o inventário da Qnax a cada 15 minutos. Par
 | Atlas Forge, Math Authoring e Tabletop RPG | A distribuição atual é de pacotes web ou bibliotecas. |
 
 Na conferência inicial, o controlador reconheceu os oito produtos e não encontrou inscrições novas. A leitura dos canais existentes preservou o Numa e o histórico das versões anteriores. O funcionamento em aparelho não foi verificado nessa operação.
+
+### Última verificação do piloto 12
+
+Em 02/01/2027 a [sonda pública de Android 13](https://github.com/AbnerCruz/Ecosystem/actions/runs/53284466067) baixou o instalador de `https://abicruz.com.br/Abihub.apk` e validou os 5.968.326 bytes, a assinatura e o pacote `io.ecosystem.hub.pilot`, versão `0.0.1-alpha.1`, código 12. A instalação limpa e duas aberturas passaram no emulador API 33. O SHA-256 do APK foi `846104c189b68296055e364ffaaf3011fe3ad763820e6f0fea13b05b157a866b`. O registro da troca manual foi conferido separadamente na Qnax. O diário automático ainda apontava para o 10.
+
+Antes de preparar o sucessor, confira o código servido e o diário novamente. A sonda não testou a atualização do 10 com sessão ativa nem o aparelho físico. O histórico da exceção não permite assinar o 12 novamente.
 
 ## Entrada de um novo produto
 

@@ -13,7 +13,7 @@
   "branch": "codex/mai-abihub-roteiro-publicacao",
   "base_commit": "17f35d0dabe612be1f43df5b013be35869938af9",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1358",
   "files_changed": [
     "AGENTS.md",
     "docs/distribution/abi-fleet.md",
@@ -28,6 +28,12 @@
       "kind": "automated",
       "result": "passed",
       "evidence": "O GET HTTPS do Abihub confirmou o SHA-256 da edição 12. O histórico automático ainda registra o 10. A inscrição da Mai permanece ausente no controle. Nenhum código novo foi consumido."
+    },
+    {
+      "check": "Sonda do APK público do piloto 12",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "https://github.com/AbnerCruz/Ecosystem/actions/runs/53284466067 em Android 13 API 33 emulado, com instalação limpa, verificação de identidade e duas aberturas. A migração com sessão prévia não foi testada."
     }
   ],
   "known_issues": [
