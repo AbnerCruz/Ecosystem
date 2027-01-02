@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-abi-fleet",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T09:16:29Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "integrator",
+  "state": "review",
+  "branch": "codex/abihub-registro-automacao",
+  "base_commit": "4b06ce5c54408ef03a68cc7ebe31bc1410028e60",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "docs/distribution/abi-fleet.md",
+    "docs/governance/handoffs/HO-20270102-abi-fleet.json"
+  ],
+  "work_completed": [
+    "Registro dos canais de oito produtos, da distinção entre inventário e publicação e dos requisitos para inscrição e retomada. O documento preserva os contratos de instalação, integração e controle."
+  ],
+  "verification": [
+    {
+      "check": "Instalação do controlador e leitura do inventário",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "A Qnax concluiu duas execuções do serviço e uma nova conferência após identificar a prévia Android. O timer está ativo. Índice privado e público idênticos. A leitura HTTPS do APK do Numa confirmou o SHA-256 do catálogo."
+    },
+    {
+      "check": "Operação da fila e publicação em ambiente isolado",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "151 testes do Eco-Deploy passaram, com dados sintéticos e serviços simulados. Os 37 testes do integrador passaram localmente. Nenhum APK novo foi emitido."
+    }
+  ],
+  "known_issues": [
+    "Não houve teste em dispositivo. O controlador geral ainda não recebeu um canal adicional com as provas de primeira entrega, executores e piloto."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir as duas execuções oficiais na main, a renovação do índice e a leitura externa do catálogo antes de considerar a transição concluída."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/architecture/distribution.md",
+    "docs/distribution/direct-releases.md",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Registro de operação e escopo da documentação."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "A tabela discrimina o canal de cada produto."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "As evidências de servidor, simulação e dispositivo são distintas."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "distribution"
+    ],
+    "reason": "Documentação dos canais de distribuição, sem mudanças em perfis, permissões ou código."
+  }
+}
