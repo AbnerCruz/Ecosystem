@@ -75,23 +75,53 @@ def owner_approved(reviews, owner, head):
     return bool(own and own[-1].get('state') == 'APPROVED' and own[-1].get('commit_id') == head)
 
 
+def unique(items):
+    values = dict(items)
+    if len(values) != len(items):
+        raise ValueError('Ambiguous release metadata')
+    return values
+
+
+def products(raw):
+    data = json.loads(raw, object_pairs_hook=unique)
+    if not isinstance(data, dict) or not isinstance(data.get('products'), dict):
+        raise ValueError('Invalid release policy')
+    return data['products']
+
+
 def config():
-    return json.loads((ROOT / CONFIG).read_text())['products']
+    return products((ROOT / CONFIG).read_text())
 
 
-def publication_mode(product):
-    # DEC-0081: missing/unknown Numa policy must not resurrect automatic delivery.
+def revision_config(revision, cwd=None):
+    # An empty revision reads the staged merge, never an arbitrary path from the candidate.
+    return products(git('show', f'{revision}:{CONFIG}', cwd=cwd))
+
+
+# Only these legacy routes may use GitHub Releases. New identities have no implicit publisher.
+LEGACY_GITHUB = {
+    'lunet2d': 'lunet2d-release.yml',
+    'ecosystem-ai': 'ecosystem-ai-release.yml',
+    'atlas-forge': 'product-package-release.yml',
+    'math-authoring': 'product-package-release.yml',
+    'tabletop-rpg': 'product-package-release.yml',
+}
+
+
+def publication_mode(product, combined=None):
     cfg = config()[product]
-    # The historic Hub publisher is retired even if the policy is malformed.
-    if product == 'hub':
-        if cfg.get('publication') != 'vps-only':
-            raise ValueError('Invalid Hub publication policy')
-        return 'vps-only'
-    if product != 'urbe':
-        return 'automatic'
-    mode = cfg.get('publication')
-    if mode not in ('manual', 'automatic'):
-        raise ValueError('Invalid Numa publication policy')
+    mode = cfg.get('publication', 'automatic')
+    if product == 'hub' and mode != 'vps-only':
+        raise ValueError('Invalid Hub publication policy')
+    if mode in ('manual', 'vps-only'):
+        return mode
+    # DEC-0081 keeps the Numa beta manual. Account workflows never publish to GitHub.
+    if (mode != 'automatic' or product not in LEGACY_GITHUB or
+            cfg.get('workflow') != LEGACY_GITHUB[product] or cfg.get('tagPrefix') != product + '-v'):
+        raise ValueError('Unrecognized GitHub release route')
+    # The combined revision can only veto. It cannot grant authority to the trusted base.
+    if combined is not None and combined.get(product) != cfg:
+        return 'manual'  # never trust a changed workflow, channel or publication mode
     return mode
 
 
@@ -145,6 +175,7 @@ def prepare(work, base, head, files):
     # ADD-0035: which paths wait for the owner is the main's integration-policy.json ('extreme'), applied by Check.cs;
     # here only a change of stage (alfa/beta/estável, the owner's) does
     needs_owner = False
+    combined = revision_config('', work) if CONFIG in files else None
     for product in affected(files):
         cfg = config()[product]  # Always trusted configuration, not the candidate's.
         before = git('show', f'{base}:{cfg["versionFile"]}')
@@ -171,7 +202,7 @@ def prepare(work, base, head, files):
             codepath = work / cfg['versionCodeFile']
             oldcode = int(git('show', f'{base}:{cfg["versionCodeFile"]}'))
             codepath.write_text(str(max(oldcode + 1, int(codepath.read_text()))) + '\n')
-        if publication_mode(product) != 'automatic':
+        if publication_mode(product, combined) != 'automatic':
             continue  # keep version, stage approval and product checks, without a release intent
         plan = {'product':product, 'version':version, 'head':head, 'workflow':cfg['workflow'], 'tag':cfg['tagPrefix']+version}
         queue = work / 'docs/distribution/release-queue' / product / (version + '.json')
@@ -182,12 +213,15 @@ def prepare(work, base, head, files):
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('command', choices=['prepare','authorize','dispatch','checks','numa-publication'])
+    p = argparse.ArgumentParser(); p.add_argument('command', choices=['prepare','authorize','dispatch','checks','numa-publication','publication'])
+    p.add_argument('--product')
     p.add_argument('--work'); p.add_argument('--base'); p.add_argument('--head'); p.add_argument('--files')
     p.add_argument('--integrator-run'); p.add_argument('--checks'); p.add_argument('--statuses'); p.add_argument('--reviews'); p.add_argument('--owner'); p.add_argument('--repo'); p.add_argument('--sha')
     a = p.parse_args()
-    if a.command == 'numa-publication':
-        print(publication_mode('urbe'))
+    if a.command in ('numa-publication', 'publication'):
+        product = 'urbe' if a.command == 'numa-publication' else a.product
+        if not product: p.error('publication requires --product')
+        print(publication_mode(product, revision_config(a.sha) if a.sha else None))
         return
     if a.command == 'checks':
         checks = json.loads(Path(a.checks).read_text())
@@ -205,13 +239,19 @@ def main():
     # Immutable source and durable queue: both normal merges and GITHUB_TOKEN merges use this path.
     failures = []
     revision = a.sha or 'HEAD'
+    combined = revision_config(revision) if a.sha else None
     files = git('ls-tree', '-r', '--name-only', revision, '--', 'docs/distribution/release-queue').splitlines()
     for filename in files:
         if not filename.endswith('.json'): continue
-        plan = json.loads(git('show', f'{revision}:{filename}'))
-        if publication_mode(plan['product']) != 'automatic':
+        plan = json.loads(git('show', f'{revision}:{filename}'), object_pairs_hook=unique)
+        if publication_mode(plan['product'], combined) != 'automatic':
             continue  # historical intents stay immutable, including incomplete ones
         cfg = config()[plan['product']]
+        version = plan['version']
+        stage(version)
+        if (filename != f"docs/distribution/release-queue/{plan['product']}/{version}.json" or
+                plan['workflow'] != cfg['workflow'] or plan['tag'] != cfg['tagPrefix'] + version):
+            raise ValueError('Release intent does not match the approved route')
         view = subprocess.run(['gh','release','view',plan['tag'],'--repo',a.repo,'--json','assets'], capture_output=True, text=True)
         if view.returncode == 0 and len(json.loads(view.stdout)['assets']) >= cfg['minimumAssets']: continue
         sha = git('log','--first-parent','--diff-filter=A','--format=%H','-1',revision,'--',filename)

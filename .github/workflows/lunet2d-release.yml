@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   test:
+    outputs:
+      publish: ${{ steps.route.outputs.publish }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -40,6 +42,16 @@ jobs:
         run: |
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           git merge-base --is-ancestor "$SOURCE_SHA" origin/main
+      - name: Check the legacy release route before packaging
+        id: route
+        if: github.event_name != 'pull_request'
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git show "$GITHUB_WORKFLOW_SHA:.github/integrator/legacy_release.py" | python3 -ISB - lunet2d "$SOURCE_SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -53,7 +65,8 @@ jobs:
         run: dotnet test --project tests/Lunet.Tests
 
   apk:
-    needs: test
+    needs: [test]
+    if: github.event_name == 'pull_request' || needs.test.outputs.publish == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -271,8 +284,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: apk
+    if: needs.test.outputs.publish == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [test, apk]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -300,12 +313,15 @@ jobs:
       - name: Publish development release
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+        shell: bash
         run: |
+          set -euo pipefail
           tag="lunet2d-v$(tr -d '[:space:]' < VERSION)"
-          tools/make-release-files.sh dist/lunet.apk "${tag#lunet2d-v}" "$(python3 ../../.github/integrator/release-metadata.py stage "${tag#lunet2d-v}")" "${{ inputs.source_sha || github.sha }}" out
+          tools/make-release-files.sh dist/lunet.apk "${tag#lunet2d-v}" "$(python3 ../../.github/integrator/release-metadata.py stage "${tag#lunet2d-v}")" "$SOURCE_SHA" out
           if gh release view "$tag" >/dev/null 2>&1; then
             existing_sha="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" --jq '.target_commitish')"
-            requested_sha="${{ inputs.source_sha || github.sha }}"
+            requested_sha="$SOURCE_SHA"
             if [ "$existing_sha" != "$requested_sha" ]; then
               echo "::error::Release ${tag} is from ${existing_sha}, not ${requested_sha}. Bump VERSION and VERSION_CODE instead of silently reusing stale artifacts."
               exit 1
@@ -313,5 +329,7 @@ jobs:
             echo "Release ${tag} already published for exact source ${requested_sha}"
             exit 0
           fi
-          gh release create "$tag" out/* --target "${{ inputs.source_sha || github.sha }}" $(python3 ../../.github/integrator/release-metadata.py flags "${tag#lunet2d-v}") \
+          # Recheck the live channel after the build, even on delayed dispatch or retry.
+          test "$(git show "$GITHUB_WORKFLOW_SHA:.github/integrator/legacy_release.py" | python3 -ISB - lunet2d "$SOURCE_SHA")" = 'publish=true'
+          gh release create "$tag" out/* --target "$SOURCE_SHA" $(python3 ../../.github/integrator/release-metadata.py flags "${tag#lunet2d-v}") \
             --title "Lunet ${tag#lunet2d-v}" --notes-file out/release-notes.md
