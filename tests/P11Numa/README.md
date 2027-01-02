@@ -69,9 +69,7 @@ A credencial de renovação fica cifrada em `NoBackupFilesDir`, com chave do And
 
 O host de validação pode fornecer o par acima ou a descoberta pela origem HTTPS e instância conferidas na preparação. Não aceita ambos. Com a descoberta, o Numa consulta somente o vínculo canônico da sessão. Em um aparelho novo, monta uma área privada para os documentos e tabelas dessa conta. Se já houver uma pasta local aberta, a pessoa escolhe a mudança de cofre. O app nunca converte essa pasta em dados de conta.
 
-Um aparelho que já montou o cofre pode reabri-lo offline após falha de transporte. A seleção cifrada com a credencial só localiza a área existente e exige o mesmo perfil e geração. Ao enviar, o aplicativo sempre renova a sessão se necessário e exige a confirmação atual. Uma recusa do vínculo (403 ou 404) retira a seleção. Sair apaga a sessão local. Os arquivos e as operações pendentes permanecem separados pelo vínculo original.
-
-Se o Sync responder 401 à consulta do cofre, o Numa pede a renovação ao próprio emissor e repete o GET uma vez, verificando novamente todo o vínculo. Outro 401 bloqueia o acesso sem apagar a seleção nem liberar a abertura offline por esse motivo. A recusa definitiva da renovação pelo emissor encerra a sessão. Esse fluxo não repete o POST de ativação nem envia alterações.
+Um aparelho que já montou o cofre pode reabri-lo offline após falha de transporte. A seleção cifrada com a credencial só localiza a área existente e exige o mesmo perfil e geração. Ao enviar, o aplicativo sempre renova a sessão se necessário e exige a confirmação atual. Uma recusa retira a seleção. Sair apaga a sessão local. Os arquivos e as operações pendentes permanecem separados pelo vínculo original.
 
 O editor salva automaticamente. O estado da nota distingue gravação no aparelho, pendência, falta de conexão, envio, confirmação, erro e conflito. O recibo identifica a operação, nota e revisão. A confirmação de uma edição anterior não confirma a próxima. O menu da nota permite tentar outra vez após uma falha ou consultar a cópia em conflito. Uma pasta sem vínculo mostra somente o estado local.
 

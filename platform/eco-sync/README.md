@@ -130,6 +130,6 @@ Quando a tela fecha durante a renovação, o SDK termina a troca iniciada dentro
 
 O emissor pode encerrar a sessão com `invalid_grant`. Falha de autenticação do cliente (`invalid_client`), rede indisponível ou falha do emissor interrompem a operação e conservam a credencial para uma tentativa posterior. Veja [RFC 6749, seção 5.2](https://www.rfc-editor.org/rfc/rfc6749#section-5.2).
 
-Depois de um 401 na consulta do cofre, no UserInfo do Numa ou no whoami da Mai, o app pede outra credencial e repete a leitura uma vez. Respostas atrasadas para a mesma credencial recusada aproveitam a renovação já feita. O app confere os vínculos antes de conceder acesso. Na Mai a recusa persistente encerra a sessão de Mensagens. Nenhum envio ou ativação é repetido por esse mecanismo.
+Depois de um 401 no whoami da Mai, o app pede outra credencial e repete a leitura uma vez. Respostas atrasadas para a mesma credencial recusada aproveitam a renovação já feita. O app confere os vínculos antes de conceder acesso. Na Mai a recusa persistente encerra a sessão de Mensagens. Nenhum envio ou ativação é repetido por esse mecanismo.
 
 Para reproduzir, use a etapa de sessão portátil do [Hub](../../.github/workflows/hub-ci.yml), o [P11 do Numa](../../tests/P11Numa/README.md) e os cenários `--mai-reply-http` e `--cold` da Mai. A [auditoria de prazos](ops/SERVICO.md#prazos-da-conta-abi) distingue os limites do emissor das falhas locais.

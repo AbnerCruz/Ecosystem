@@ -13,7 +13,7 @@
   "branch": "fix/abi-session-rotation",
   "base_commit": "17f35d0dabe612be1f43df5b013be35869938af9",
   "commit": null,
-  "pr": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1359",
   "files_changed": [
     "apps/hub/tests/Hub.IdentityPilot.Tests/Program.cs",
     "apps/hub/tests/Hub.IdentityPilot.Tests/RenewalChecks.cs",
@@ -25,8 +25,6 @@
     "apps/institution/tests/Mai.Tests/MaiReplyHttpChecks.cs",
     "apps/institution/tests/Mai.Tests/packages.lock.json",
     "apps/institution/tools/check-mai.sh",
-    "apps/urbe/csharp/adapters/NumaAccount.cs",
-    "apps/urbe/csharp/adapters/NumaSyncDiscovery.cs",
     "docs/governance/handoffs/HO-20270102-abi-renovacao.json",
     "platform/eco-sync/README.md",
     "platform/eco-sync/ops/SERVICO.md",
@@ -35,23 +33,20 @@
     "platform/eco-sync/src/Ecosystem.Identity.Client/AccountSession.cs",
     "platform/eco-sync/tools/IdentityPackage.props",
     "platform/eco-sync/tools/pack-identity.py",
-    "tests/P11Numa/Program.cs",
-    "tests/P11Numa/README.md",
-    "tests/P11Numa/SubjectRenewalChecks.cs",
-    "tests/P11Numa/VaultRenewalChecks.cs",
     "tests/P11Numa/verify-feed.sh"
   ],
   "work_completed": [
     "S1/P11, P12, P25 e P32 da #1107. Dispensa de G2 para implementação e testes conforme #1107, comentário 7583537691. Correção de perda de sessão em rotação interrompida, respostas 401 e recriação da tela.",
-    "O SDK privado 0.2.0 preserva a rotação iniciada e o armazenamento por aplicativo. Distingue invalid_client de invalid_grant. Respostas atrasadas não invalidam a credencial nova. O Numa e a Mai repetem apenas as consultas de identidade e vínculo após um 401, uma vez.",
-    "Verificação offline dos prazos do emissor a partir de campos selecionados. Sem alteração de realm, privilégios, rotas, assinatura, chaves ou estágio por este PR."
+    "O SDK privado 0.2.0 preserva a rotação iniciada e o armazenamento por aplicativo. Distingue invalid_client de invalid_grant. A Mai reconfirma a identidade após um 401, uma vez. Respostas atrasadas não invalidam a credencial nova.",
+    "Verificação offline dos prazos do emissor a partir de campos selecionados. Sem alteração de realm, privilégios, rotas, assinatura, chaves ou estágio por este PR.",
+    "O pacote verificado é comum aos três apps. Os adaptadores e os testes novos do Numa seguem em uma integração de produto separada para manter a distinção entre empacotamento e entrega."
   ],
   "verification": [
     {
       "kind": "automated",
       "check": "TDD e pacote",
       "result": "passed",
-      "evidence": "As provas falharam com 0.1.0 no cancelamento depois do consumo, no GET do cofre e no whoami. Duas montagens 0.2.0 com SDK 10.0.405 idênticas por cmp. SHA-256 9e4c6c9c53bfd8664d5af23028d568b74f180070f6b3ad2084cddb32d75fa692."
+      "evidence": "As provas falharam com 0.1.0 no cancelamento depois do consumo e no whoami. Duas montagens 0.2.0 com SDK 10.0.405 idênticas por cmp. SHA-256 9e4c6c9c53bfd8664d5af23028d568b74f180070f6b3ad2084cddb32d75fa692."
     },
     {
       "kind": "automated",
@@ -63,7 +58,7 @@
       "kind": "automated",
       "check": "Numa P11 e Urbe.Client.Tests",
       "result": "passed",
-      "evidence": "Composição Release com o pacote privado. P11Numa normal e --store, 9 cenários de cofre, 4 de UserInfo e 21/21 testes headless de conta e área de trabalho."
+      "evidence": "Composição Release com pacote 0.2.0 e adaptadores existentes. P11Numa normal e --store. A cobertura específica das leituras do Numa acompanha os adaptadores em outro PR."
     },
     {
       "kind": "automated",
@@ -85,12 +80,12 @@
     }
   ],
   "known_issues": [
-    "Sem teste em dispositivo Android. O cenário --mai-unix-policy não abriu socket Unix no ambiente local (permissão negada). CI deve confirmar em Linux.",
+    "Sem teste em dispositivo Android. O cenário --mai-unix-policy ficou restrito ao Linux da CI. A verificação da Instituição passou na revisão anterior com os mesmos arquivos da Mai.",
     "Interrupção do processo ou perda da resposta na rede após a rotação pode exigir nova entrada. A sessão expirada no emissor não é recuperável. O prazo do provedor é operacional e separado do pacote."
   ],
   "blockers": [],
   "next_actions": [
-    "Verificar CI no estado combinado e a distribuição dos canais Conta Abi de cada aplicativo."
+    "Conferir o estado combinado e integrar a retomada da Conta Abi no Numa em seguida. Verificar os canais privados antes de afirmar disponibilidade em aparelho."
   ],
   "decisions_required": [],
   "normative_sources": [
