@@ -41,8 +41,11 @@ public sealed class StudioToolStripTests
         Assert.True(r.Left >= 0 && r.Right <= width + 0.5 && r.Top >= 0 && r.Bottom <= window.Height, $"Plano em {r}");
         Assert.True(r.Width >= LunetTokens.MinTouch && r.Height >= LunetTokens.MinTouch, $"Plano {r.Size}");
 
+        // Hit testing reads the rendered scene: draw a frame first, or a busy headless session finds nothing.
+        Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Settle(window);
         var hit = window.InputHitTest(r.Center) as Visual;
-        Assert.True(hit == plano || hit!.GetVisualAncestors().Contains(plano), "Plano coberto");
+        Assert.True(hit is not null && (hit == plano || hit.GetVisualAncestors().Contains(plano)), "Plano coberto");
 
         Click(plano);
         Assert.Equal("Plano", Assert.Single(view.Document.Objects).Name);

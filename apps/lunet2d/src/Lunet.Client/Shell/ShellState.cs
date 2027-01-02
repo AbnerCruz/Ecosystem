@@ -71,6 +71,18 @@ public sealed class ShellState
         Changed?.Invoke();
     }
 
+    /// <summary>Puts a just-opened game back on its saved tab and panel, as one change and with no Back history.</summary>
+    public void Restore(WorkspaceTab tab, SupportPanel panel)
+    {
+        if (Level != ShellLevel.Workspace || Project is null) return;
+        if (tab == Tab && panel == Panel) return;
+        Tab = tab;
+        _lastTab[Project] = tab;
+        _tabHistory.Clear();
+        SetPanel(panel);
+        Changed?.Invoke();
+    }
+
     public void GoHome()
     {
         if (Level == ShellLevel.Home) return;

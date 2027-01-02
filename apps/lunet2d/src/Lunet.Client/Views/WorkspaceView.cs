@@ -17,7 +17,7 @@ namespace Lunet.Client.Views;
 /// wide screen. No main flow uses a modal dialog. The heavy controls (editor, game) are created once and moved between
 /// layouts, so nothing is lost on resize.
 /// </summary>
-public sealed class WorkspaceView : UserControl
+public sealed partial class WorkspaceView : UserControl
 {
     /// <summary>Persistent workspace destinations — always reachable, including from an empty Blank project.</summary>
     private static readonly (WorkspaceTab Tab, string Icon, string Label)[] Tabs =
@@ -72,6 +72,15 @@ public sealed class WorkspaceView : UserControl
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        // A layout built before the workspace had a size (a restored panel, the first open) is redone once it has one.
+        if (_builtWithoutSize && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+        {
+            _builtWithoutSize = false;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_shell.State.Level == ShellLevel.Workspace && _studio is null) Rebuild();
+            });
+        }
         if (_shell.State.Panel == SupportPanel.Ai && _sheet is Border sheet)
             sheet.Height = CompactAiHeight(e.NewSize.Height);
         if (_bottomSupport is Border bottom)
@@ -86,13 +95,16 @@ public sealed class WorkspaceView : UserControl
     /// Height of the expanded support strip under the editor. Keeps at least ~120 dp for the code (top bar + tabs +
     /// status ≈ 152 dp of chrome); short windows never take this path (they dock beside instead).
     /// </summary>
-    private static double ExpandedSupportHeight(double height)
+    private const double Chrome = 56 + LunetTokens.MinTouch + LunetTokens.MinTouch; // top + tabs + status
+
+    private double ExpandedSupportHeight(double height)
     {
         if (height <= 0) return 240;
-        const double chrome = 56 + LunetTokens.MinTouch + LunetTokens.MinTouch; // top + tabs + status
-        var remaining = Math.Max(0, height - chrome);
+        var remaining = Math.Max(0, height - Chrome);
         var editorFloor = 120;
         var maxForSupport = Math.Max(0, remaining - editorFloor);
+        if (_supportFraction is { } fraction)
+            return Math.Min(Math.Max(120, Math.Round(remaining * fraction)), maxForSupport);
         return Math.Min(Math.Max(160, Math.Round(remaining * 0.32)), maxForSupport);
     }
 
@@ -112,6 +124,8 @@ public sealed class WorkspaceView : UserControl
             if (explorer + support + minBody > width)
                 explorer = Math.Max(WorkspaceLayout.MinExplorerWidth, width - support - Math.Min(minBody, Math.Floor(width / 3)));
         }
+        if (_explorerWidth is not null || _supportWidth is not null)
+            (explorer, support) = FitColumns(width, explorer, support);
         _leftColumn.Width = explorer;
         _rightColumn.Width = support;
     }
@@ -176,7 +190,7 @@ public sealed class WorkspaceView : UserControl
         _title.Text = _shell.State.Project ?? "";
         _code.OpenSession(_shell.Workspace.Project!.Manifest.EntryPoint);
         _notes.OpenSession(null);
-        Rebuild();
+        LoadLayout();
     }
 
     /// <summary>Reloads the open documents from disk (another screen may have changed them); unsaved edits here win.</summary>
@@ -221,6 +235,7 @@ public sealed class WorkspaceView : UserControl
         if (!notesSaved) LastSaveFailurePath ??= _notes.OpenPath;
         _code.SaveSession();
         _notes.SaveSession();
+        SaveLayout();
         var studioSaved = _shell.SaveStudio(_studio);
         if (!studioSaved && LastSaveFailurePath is null)
             LastSaveFailurePath = (_studio as ISaveable)?.DocumentPath ?? "Studio";
@@ -523,6 +538,7 @@ public sealed class WorkspaceView : UserControl
         // Same tab and panel (a game state change, turning the phone): the field being written keeps the focus. A new tab or
         // panel is the person going elsewhere, and the keyboard rightly goes.
         var place = (_shell.State.Tab, _shell.State.Panel);
+        RememberPanel(place.Panel);
         if (_place.Item1 == WorkspaceTab.Game && place.Tab != WorkspaceTab.Game) _panelFull = false;
         if (place.Tab == WorkspaceTab.Notes && _place.Item1 != WorkspaceTab.Notes) _notes.RefreshFileTabs();
         var focused = place == _place ? FocusedField() : null;
@@ -531,6 +547,8 @@ public sealed class WorkspaceView : UserControl
         _tabBar = _sheet = _bottomPanel = _bottomSupport = null;
         var state = _shell.State;
         var expanded = state.Layout == ShellLayout.Expanded && state.Tab != WorkspaceTab.Game;
+        _builtWithoutSize = _layoutStore is not null && (Bounds.Width <= 0 || Bounds.Height <= 0)
+            && (state.Panel != SupportPanel.None || _explorerWidth is not null);
         _support.HeaderInPanel = false;
         _rightColumn.IsVisible = true;
 
@@ -606,7 +624,7 @@ public sealed class WorkspaceView : UserControl
             children.Add(Body());
             Place(root, children);
             _support.Refresh();
-            ShowRoot(null);
+            ShowRoot(Splitters());
             Refocus(focused);
             return;
         }
@@ -640,6 +658,8 @@ public sealed class WorkspaceView : UserControl
             else
             {
                 panel.Height = Bounds.Height > 0 ? Math.Max(240, Math.Round(Bounds.Height * 0.45)) : 320;
+                if (inPanel && state.Tab != WorkspaceTab.Game && _supportFraction is { } fraction && Bounds.Height > 0)
+                    panel.Height = CompactPanelHeight(Bounds.Height, fraction);
                 DockPanel.SetDock(panel, Dock.Bottom);
                 children.Add(panel);
                 children.Add(state.Tab is WorkspaceTab.Notes ? _notes : _code);
@@ -971,6 +991,7 @@ public sealed class WorkspaceView : UserControl
         if (state.CodeAndGameSideBySide)
         {
             Grid.SetColumn(_code, 0); Grid.SetColumn(_sideDivider, 1); Grid.SetColumn(_game, 2);
+            SizeSideBySide();
             Place(_sideBySide, [_code, _sideDivider, _game]);
             return _sideBySide;
         }

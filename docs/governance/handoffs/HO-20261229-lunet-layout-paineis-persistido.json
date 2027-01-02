@@ -1,0 +1,135 @@
+{
+  "$schema": "../../contracts/schemas/handoff.schema.json",
+  "schemaVersion": 1,
+  "message_id": "HO-20261229-lunet-layout-paineis-persistido",
+  "category": "HANDOFF",
+  "timestamp": "2026-12-29T23:43:35Z",
+  "agent": {
+    "id": "cursor-doug-lunet-layout-paineis-persistido",
+    "kind": "ai-agent"
+  },
+  "task_id": "LUNET-561",
+  "component": "lunet2d",
+  "state": "review",
+  "branch": "doug/lunet-layout-paineis-persistido-20261229",
+  "base_commit": "f73ec84d85a90e4aac5d96ea598dc7c348e816a7",
+  "commit": null,
+  "pr": "https://github.com/AbnerCruz/Ecosystem/pull/1316",
+  "files_changed": [
+    "apps/lunet2d/docs/manual/editar-no-celular.md",
+    "apps/lunet2d/src/Lunet.Client/LunetShell.cs",
+    "apps/lunet2d/src/Lunet.Client/Shell/IdeLayout.cs",
+    "apps/lunet2d/src/Lunet.Client/Shell/ShellState.cs",
+    "apps/lunet2d/src/Lunet.Client/Ui/LayoutSplitter.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/CommandPaletteView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/ExplorerView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/LearnView.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.Layout.cs",
+    "apps/lunet2d/src/Lunet.Client/Views/WorkspaceView.cs",
+    "apps/lunet2d/src/Lunet.Host/UserTestRunner.cs",
+    "apps/lunet2d/tests/Lunet.Tests/IdeLayoutPersistenceTests.cs",
+    "apps/lunet2d/tests/Lunet.Tests/StudioToolStripTests.cs",
+    "docs/governance/handoffs/HO-20261229-lunet-layout-paineis-persistido.json"
+  ],
+  "work_completed": [
+    "FATO: a casca Avalonia não guardava o layout dos painéis nem tinha divisores arrastáveis; o LayoutStore legado do Lunet.Core só atende a MainActivity.",
+    "ENTREGA: um arquivo por jogo em ide-layouts/, ao lado de settings.json nos dados locais do app (fora da pasta do jogo e do lunet.json). Guarda a área ativa, Explorador aberto/fechado e modo de busca, gaveta compacta, painel de apoio aberto e sua aba, página Testes/Versões e os tamanhos dos divisores.",
+    "Divisores arrastáveis em tela larga para Explorador, painel de apoio (lateral ou inferior) e código/jogo. Ficam sobre a borda dos painéis, então o layout padrão mantém a geometria anterior.",
+    "Tamanhos salvos são limitados à janela atual, preservando espaço para o editor. As regras de compacto, 840–1200 dp, paisagem e teclado (#1305, #1310) continuam decidindo onde cada painel fica.",
+    "Arquivo corrompido abre com o layout padrão e registra um aviso no Console. «Restaurar layout padrão» na paleta volta painéis e tamanhos ao padrão e mantém os arquivos abertos.",
+    "Arquivos abertos e aba ativa continuam em .lunet/editor-session.json e .lunet/notes-session.json, que já eram a autoridade.",
+    "UserTestRunner executa cada teste do usuário numa thread dedicada: no CI, com o pool de threads ocupado, um teste ainda na fila estourava o timeout.",
+    "StudioToolStripTests desenha um quadro antes do hit-test de «Plano»: sem quadro renderizado, InputHitTest devolvia null de forma intermitente, também na main.",
+    "task_id LUNET-561, livre no repositório e nos PRs abertos (LUNET-560 está no PR #1314)."
+  ],
+  "verification": [
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo --filter FullyQualifiedName~IdeLayoutPersistenceTests",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "12/12: ida e volta por projeto, arraste dos divisores, Testes/Versões, gaveta em 320 dp, arquivo corrompido com aviso, limites após troca de tela e «Restaurar layout padrão»."
+    },
+    {
+      "check": "dotnet test --project tests/Lunet.Tests/Lunet.Tests.csproj --nologo (Debug e -c Release)",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "1824 aprovados, 1 ignorado, 0 falhas em cada configuração."
+    },
+    {
+      "check": "dotnet run --project src/Lunet.Desktop -- --screens <pasta>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "116 capturas headless da casca."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "22/22 PASS."
+    },
+    {
+      "check": "dotnet run tests/consistency/Check.cs -- --integration-gates --base-root <main> --combined-root . --files <diff>",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "gate=ok; criticality=routine; requires_owner=false; products=[lunet2d]; critical_classes=[]; handoff HO-20261229-lunet-layout-paineis-persistido."
+    }
+  ],
+  "known_issues": [
+    "FATO OBSERVADO: CI, emulador e headless ≠ validação em aparelho (ADD-0035 / NN-017). A restauração do layout, o arraste dos divisores e «Restaurar layout padrão» não foram testados em celular ou tablet físico.",
+    "Os divisores só são arrastáveis em tela larga (a partir de 840 dp). No compacto, uma altura de painel salva em tela larga é aplicada dentro dos limites da tela.",
+    "Testes e Versões são páginas de tela cheia sem abas internas; o layout guarda se a página estava aberta. A prévia do jogo reabre no código."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Integrar pelo fluxo governado quando CI do Product e consistency estiverem verdes no PR."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "apps/lunet2d/AGENTS.md",
+    "apps/lunet2d/docs/adr/0013-casca-unica-avalonia.md",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/addenda/ADD-0036-lunet-casca-avalonia.md",
+    "docs/governance/integration-policy.json",
+    "docs/contracts/schemas/handoff.schema.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "Layout dos painéis em ide-layouts/ por jogo; arquivos abertos seguem só nas sessões do editor; lunet.json intocado."
+    },
+    {
+      "id": "NN-002",
+      "evidence": "Modelo, persistência e UI em Lunet.Client; sem dependência entre Products."
+    },
+    {
+      "id": "NN-008",
+      "evidence": "Handoff HO-20261229-lunet-layout-paineis-persistido com verification e known_issues."
+    },
+    {
+      "id": "NN-010",
+      "evidence": "ADD-0035/0036, ADR 0013 e schema de handoff lidos na fonte."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "known_issues declara headless/CI ≠ DEVICE (ADD-0035)."
+    },
+    {
+      "id": "NN-018",
+      "evidence": "Testes e Check registrados com comando; sem alegar aparelho."
+    }
+  ],
+  "reuse_assessment": [
+    {
+      "subject": "lunet-ide-layout-persistence",
+      "status": "product-specific",
+      "rationale": "Layout específico da casca Avalonia do Lunet; sem segundo consumidor real."
+    }
+  ],
+  "criticality": {
+    "declared": "routine",
+    "classes": [],
+    "reason": "Layout local da casca Lunet.Client, correção de concorrência no UserTestRunner, testes, manual e handoff; não altera governança, assinatura, CI nem portão extreme."
+  }
+}

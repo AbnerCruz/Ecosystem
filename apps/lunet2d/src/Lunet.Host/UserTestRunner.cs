@@ -222,7 +222,15 @@ public sealed class UserTestRunner
                     ?? throw new InvalidOperationException("Não foi possível instanciar " + method.DeclaringType!.FullName);
 
             var args = method.GetParameters().Length == 0 ? Array.Empty<object?>() : new object?[] { game };
-            var task = Task.Run(() => method.Invoke(instance, args), CancellationToken.None);
+            // A dedicated thread: on a busy thread pool a queued test would time out before it even started,
+            // and a test stuck in a loop would hold a pool thread forever.
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var task = Task.Factory.StartNew(() =>
+            {
+                started.TrySetResult();
+                method.Invoke(instance, args);
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            started.Task.Wait(suiteCancel);
 
             try
             {

@@ -170,6 +170,9 @@ public sealed class LunetShell : UserControl
         set { _settingsPath = value; _settings = null; ApplySettings(); }
     }
     private string _settingsPath;
+
+    /// <summary>Per-game panel layouts, in the person's local app data beside <see cref="SettingsPath"/>.</summary>
+    public string IdeLayoutFolder => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_settingsPath)) ?? DiskAppRoot, "ide-layouts");
     private Lunet.Core.EditorSettings? _settings;
 
     /// <summary>The current settings (read once from <see cref="SettingsPath"/>; defaults when the file is missing or broken).</summary>
@@ -641,6 +644,7 @@ public sealed class LunetShell : UserControl
     {
         if (PlayGame is { } play) { play(name); return; }
         OpenProject(name);
+        _workspaceView.LeaveRestoredPage(name);
         _ = RunGame();
     }
 
