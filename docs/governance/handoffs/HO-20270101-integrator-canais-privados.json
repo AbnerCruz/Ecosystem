@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270101-integrator-canais-privados",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T01:14:12Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "integrator",
+  "state": "review",
+  "branch": "codex/abi-canais-privados-por-app",
+  "base_commit": "4b06ce5c54408ef03a68cc7ebe31bc1410028e60",
+  "commit": "a07fe66bdff5a31481249d6e54a1c89002844096",
+  "pr": null,
+  "files_changed": [
+    ".github/integrator/integrate.sh",
+    ".github/integrator/lifecycle.py",
+    ".github/integrator/tests/test_lifecycle.py",
+    ".github/integrator/tests/test_publication_policy.py",
+    "docs/governance/handoffs/HO-20270101-integrator-canais-privados.json"
+  ],
+  "work_completed": [
+    "O integrador respeita a política de publicação de cada produto ao preparar a versão, consultar a fila e decidir os despachos diretos. Só rotas legadas reconhecidas podem usar GitHub Releases. A revisão combinada pode impedir um envio, sem se conceder autorização.",
+    "A fila rejeita campos duplicados e divergência entre produto, caminho, versão, tag e workflow. O histórico, as identidades dos apps e as regras de estágio estão preservados."
+  ],
+  "verification": [
+    {
+      "check": "Regressão do integrador e validação das rotas de publicação",
+      "kind": "automated",
+      "result": "passed",
+      "tested_commit": "a07fe66bdff5a31481249d6e54a1c89002844096",
+      "evidence": "27 testes em python3 -B -m unittest discover -s .github/integrator/tests. bash -n .github/integrator/integrate.sh passou. Simulação local de nove pedidos históricos com gh substituído por um simulador, sem despachos reais."
+    }
+  ],
+  "known_issues": [
+    "O disparo por push do workflow legado do Lunet é independente do integrador. A migração para a identidade de produção ainda exige tratar esse caminho.",
+    "A entrada de cada app no catálogo privado depende de identidade, custódia e verificação do cliente. Esta alteração não inscreve aplicativos."
+  ],
+  "blockers": [
+    "A classe extreme exige a revisão do titular para alterar o próprio integrador."
+  ],
+  "next_actions": [
+    "Conferir o resultado da consistência e da política de integração. Preservar as rotas atuais até a validação de cada canal na VPS."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/architecture/distribution.md",
+    "docs/distribution/automatic-releases.json",
+    "docs/adr/0015-integrador-automatico.md"
+  ],
+  "invariants": [
+    {
+      "id": "NN-001",
+      "evidence": "As versões e as regras de estágio se aplicam mesmo quando não há despacho ao GitHub."
+    },
+    {
+      "id": "NN-016",
+      "evidence": "Os canais privados ficam fora de GitHub Releases. Nenhuma credencial ou binário foi introduzido."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "extreme",
+      "distribution"
+    ],
+    "reason": "A política de despacho faz parte do integrador e afeta a distribuição de atualizações."
+  }
+}
