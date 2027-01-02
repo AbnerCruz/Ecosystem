@@ -23,9 +23,10 @@ def _preview(native, review):
         proposal.require(hashlib.sha256(native).hexdigest() == proposal.ORIGINAL, "unexpected preview")
         return native
     profile = json.loads(review, object_pairs_hook=proposal.identity["unique"])
-    proposal.require(proposal.matches(native, profile), "unreviewed native profile")
-    before = native.replace(proposal._block(profile["installation"]), proposal.OFF)
-    proposal.require(proposal.source(before, profile) == native, "unexpected account delta")
+    replies = proposal.matches(native, profile, mai_replies=True)
+    proposal.require(replies or proposal.matches(native, profile), "unreviewed native profile")
+    before = native.replace(proposal._block(profile["installation"], mai_replies=replies), proposal.OFF)
+    proposal.require(proposal.source(before, profile, mai_replies=replies) == native, "unexpected account delta")
     return before
 
 
@@ -69,6 +70,43 @@ class Review(unittest.TestCase):
         self.assertNotIn(b"MaiReplies: true", updated)
         self.assertEqual(self.native, (self.root/"DeviceAccount.cs").read_bytes())
         self.assertFalse(proposal.matches(self.before, self.profile))
+
+    def test_replies_are_an_explicit_source_only_delta(self):
+        original = copy.deepcopy(self.profile)
+        standard = proposal.source(self.before, self.profile)
+        replies = proposal.source(self.before, self.profile, mai_replies=True)
+        self.assertEqual(replies.count(b", MaiReplies: true"), 1)
+        self.assertEqual(replies.replace(b", MaiReplies: true", b""), standard)
+        self.assertIn(b'MaiReplies: true);\n#else\n' + proposal.OFF + b'#endif', replies)
+        self.assertEqual(self.profile, original)
+        self.assertFalse(proposal.matches(replies, original))
+        self.assertTrue(proposal.matches(replies, original, mai_replies=True))
+        self.assertEqual(_preview(replies, json.dumps(original).encode()), self.before)
+        for value in (1, "true", None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                proposal.source(self.before, original, mai_replies=value)
+        with self.assertRaises(ValueError):
+            proposal.source(self.before, dict(original, installation=dict(self.info, MaiReplies=True)))
+        with self.assertRaises(ValueError):
+            proposal.source(self.before, dict(original, client=dict(original["client"], enabled=True)),
+                            mai_replies=True)
+
+    def test_replies_require_the_exact_reviewed_native_hash(self):
+        standard = proposal.source(self.before, self.profile)
+        replies = proposal.source(self.before, self.profile, mai_replies=True)
+        changed = replies.replace(b"MaiReplies: true", b"Management: null, MaiReplies: true")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(mai_runner, "APP", Path(tmp)):
+            root = Path(tmp)
+            (root/"Account.review.json").write_text(json.dumps(self.profile))
+            delegate = mai_runner.Admission.__new__(mai_runner.Admission)
+            (root/"DeviceAccount.cs").write_bytes(replies)
+            delegate.doc = {"native_sha256": mai_runner.sha(replies), "installation": self.info}
+            self.assertEqual(delegate.effective_installation(), self.info)
+            for raw, reviewed in [(standard, replies), (replies, standard), (changed, changed)]:
+                (root/"DeviceAccount.cs").write_bytes(raw)
+                delegate.doc["native_sha256"] = mai_runner.sha(reviewed)
+                with self.assertRaises(ValueError):
+                    delegate.effective_installation()
 
     def test_domain_order_and_canonical_encoding(self):
         rev = [dict(reversed(list(r.items()))) for r in reversed(self.links)]
@@ -136,26 +174,29 @@ class Review(unittest.TestCase):
         preview.write_bytes(self.before)
 
         def invoke(mode, data):
-            return subprocess.run([sys.executable, "-ISB", proposal.__file__, mode],
+            return subprocess.run([sys.executable, "-ISB", proposal.__file__, *mode.split()],
                           input=data, capture_output=True, timeout=15)
         raw = json.dumps(self.input).encode()
         # Synthetic domain pins are local to this test process. The unmodified
         # CLI must reject those same fixtures outside the test.
-        for mode, data in [("profile", raw), ("source", json.dumps(self.profile).encode())]:
+        review = json.dumps(self.profile).encode()
+        for mode, data in [("profile", raw), ("source", review), ("source --mai-replies", review)]:
             with patch.object(proposal, "APP", app), \
                     patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data))), \
                     patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())):
-                proposal.main([mode])
+                proposal.main(mode.split())
                 sys.stdout.flush()
                 emitted = sys.stdout.buffer.getvalue()
             if mode == "profile":
                 self.assertEqual(json.loads(emitted), self.profile)
             else:
-                self.assertEqual(emitted, proposal.source(self.before, self.profile))
+                self.assertEqual(emitted, proposal.source(self.before, self.profile,
+                                                          mai_replies=mode == "source --mai-replies"))
             refused = invoke(mode, data)
             self.assertNotEqual(refused.returncode, 0)
             self.assertFalse(refused.stdout)
         for mode, bad in [("profile", b"{}"),("source", raw),("deploy",raw),
+                          ("profile --mai-replies", raw), ("source --mai-replies --mai-replies", review),
                           ("profile",b'{"assetlinks":[],'+raw[1:]),("profile", b"X"*262145)]:
             result = invoke(mode,bad)
             self.assertNotEqual(result.returncode, 0)

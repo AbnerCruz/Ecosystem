@@ -101,46 +101,50 @@ def messages_candidate(before, before_pin, account, account_pin):
     return result
 
 
-def _block(installation):
+def _block(installation, *, mai_replies=False):
     instance, pin = fields(installation)
-    # These three fields are constrained to a fixed ASCII alphabet. No optional services.
+    # Only the reviewed Android source can select the optional text reply action.
+    require(type(mai_replies) is bool, "reply selection")
+    option = ", MaiReplies: true" if mai_replies else ""
     return (b"#if MAI_ACCOUNT_EDITION\n"
             b"    internal const bool LinkEnabled = true;\n"
             b"    private static Installation? Reviewed => new Installation(\n"
-            + f'        "{identity["PACKAGE"]}", "{pin}", "{instance}");\n'.encode("ascii")
+            + f'        "{identity["PACKAGE"]}", "{pin}", "{instance}"{option});\n'.encode("ascii")
             + b"#else\n" + OFF + b"#endif\n")
 
 
-def matches(native, profile):
+def matches(native, profile, *, mai_replies=False):
     identity["check"](profile)
     installation = profile["installation"]
     _, pin = fields(installation)
     preserved(profile["assetlinks"][:-1], pin)
-    block = _block(installation)
+    block = _block(installation, mai_replies=mai_replies)
     return type(native) is bytes and native.count(block) == 1 and sha256(native.replace(block, OFF)).hexdigest() == ORIGINAL
 
 
-def source(before, profile):
+def source(before, profile, *, mai_replies=False):
     """Only render the exact reviewed source delta. Never patch the checkout or alter a build."""
     require(sha256(before).hexdigest() == ORIGINAL and before.count(OFF) == 1, "review current native source")
     identity["check"](profile)
     installation = profile["installation"]
     require(profile == propose(dict(installation=installation, assetlinks=profile["assetlinks"][:-1])),
             "wrong proposed profile")
-    candidate = before.replace(OFF, _block(installation))
-    require(matches(candidate, profile), "review candidate")
+    candidate = before.replace(OFF, _block(installation, mai_replies=mai_replies))
+    require(matches(candidate, profile, mai_replies=mai_replies), "review candidate")
     return candidate
 
 
 def main(args):
-    require(args in (["profile"], ["source"]), "expected profile or source")
+    replies = args == ["source", "--mai-replies"]
+    require(replies or args in (["profile"], ["source"]), "expected profile or source [--mai-replies]")
     raw = sys.stdin.buffer.read(262145)
     require(0 < len(raw) <= 262144, "input size")
     doc = json.loads(raw.decode("utf8"), object_pairs_hook=identity["unique"])
     if args == ["profile"]:
         print(json.dumps(propose(doc), sort_keys=True, indent=2, allow_nan=False))
     else:
-        sys.stdout.buffer.write(source((APP/"src/Mai.Android/DeviceAccount.cs").read_bytes(), doc))
+        sys.stdout.buffer.write(source((APP/"src/Mai.Android/DeviceAccount.cs").read_bytes(), doc,
+                                       mai_replies=replies))
 
 
 if __name__ == "__main__":
