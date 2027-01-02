@@ -9,6 +9,10 @@ A [decisão de 10/12](https://github.com/AbnerCruz/Ecosystem/issues/1107#issueco
 > **Direção Eco (DEC-0072):** leia [ADD-0038](docs/governance/addenda/ADD-0038-fundacao-eco.md) e [a fundação](docs/eco/README.md). Nomes históricos no código e registro não constituem produtos adicionais. Hub orientado ao usuário; Lunet Hub com IDE code-first, lojas e launcher; Mai e Fantasy. [ADD-0039 / DEC-0073](docs/governance/addenda/ADD-0039-webook.md) inclui WeBook na direção aprovada; a restrição documental daquelas missões conserva seu escopo original. Lunet, Fantasy e WeBook ficam suspensos na #1107.
 
 
+## Publicação no Abihub
+
+Antes de preparar uma versão ou recuperar uma tentativa, leia o [procedimento de publicação e retomada](docs/distribution/abi-fleet.md). Identifique a edição e o canal, confira a última entrega pública e verifique a fila existente do Eco-Deploy. Informe a última etapa comprovada e o que falta. Não repita uma assinatura incerta nem publique em outro canal para compensar uma falha.
+
 ## Diretriz vigente: automação plena (DEC-0065 / ADD-0035)
 
 [ADD-0035](docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md) prevalece sobre o que divergir abaixo: **sem etapa de validação no aparelho e sem aprovações.** Tudo integra quando o estado combinado com a `main` está verde, inclusive governança, workflows, segurança, dados e distribuição; só a classe `extreme` (o próprio portão de integração, chaves de assinatura) e o estágio da versão esperam o proprietário. Não crie validação humana pendente: diga em `known_issues` o que não foi testado no aparelho, e nunca apresente CI, headless ou emulador como teste no aparelho. A cada integração, informe ao proprietário em linguagem simples o que de fato foi implementado.

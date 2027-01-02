@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "message_id": "HO-20270102-mai-abihub-publicacao",
+  "category": "HANDOFF",
+  "timestamp": "2027-01-02T10:21:06Z",
+  "agent": {
+    "id": "codex",
+    "kind": "ai-agent"
+  },
+  "task_id": "ECO-1107",
+  "component": "hub",
+  "state": "review",
+  "branch": "codex/mai-abihub-roteiro-publicacao",
+  "base_commit": "17f35d0dabe612be1f43df5b013be35869938af9",
+  "commit": null,
+  "pr": null,
+  "files_changed": [
+    "AGENTS.md",
+    "docs/distribution/abi-fleet.md",
+    "docs/governance/handoffs/HO-20270102-mai-abihub-publicacao.json"
+  ],
+  "work_completed": [
+    "Adicionado à entrada do AGENTS.md o guia de publicação e retomada dos canais do Abihub. Indica onde estão o fluxo do Numa, a verificação da primeira versão da Mai e o procedimento próprio do piloto."
+  ],
+  "verification": [
+    {
+      "check": "Conferência das rotas de distribuição",
+      "kind": "automated",
+      "result": "passed",
+      "evidence": "O GET HTTPS do Abihub confirmou o SHA-256 da edição 12. O histórico automático ainda registra o 10. A inscrição da Mai permanece ausente no controle. Nenhum código novo foi consumido."
+    }
+  ],
+  "known_issues": [
+    "O piloto 12 teve entrega manual. A consulta DEC-0089 depende de registro pelo proprietário. O texto não atesta lançamento de nova edição nem validação em aparelho."
+  ],
+  "blockers": [],
+  "next_actions": [
+    "Conferir os testes do integrador, o histórico do 12 e a primeira geração autorizada da Mai antes de habilitar o canal."
+  ],
+  "decisions_required": [],
+  "normative_sources": [
+    "MANIFEST.md",
+    "AGENTS.md",
+    "docs/governance/integration-policy.json",
+    "docs/governance/addenda/ADD-0035-automacao-plena-sem-validacao-no-aparelho.md",
+    "docs/governance/communication.md",
+    "docs/governance/definition-of-done.md",
+    "docs/adr/0015-integrador-automatico.md",
+    "docs/architecture/distribution.md",
+    "docs/distribution/direct-releases.md",
+    "docs/distribution/automatic-releases.json"
+  ],
+  "invariants": [
+    {
+      "id": "NN-008",
+      "evidence": "Fluxo de publicação registrado na entrada dos agentes."
+    },
+    {
+      "id": "NN-014",
+      "evidence": "Rotas e códigos distintos para cada produto e edição."
+    },
+    {
+      "id": "NN-017",
+      "evidence": "Download HTTPS distinguido de prova em aparelho."
+    }
+  ],
+  "criticality": {
+    "declared": "critical",
+    "classes": [
+      "constitution",
+      "distribution"
+    ],
+    "reason": "Instruções operacionais em AGENTS.md e docs/distribution. Nenhuma permissão ou regra do integrador alterada."
+  }
+}
